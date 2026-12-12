@@ -39,7 +39,9 @@ const (
 type Engine interface {
 	FormatContent(content []byte) ([]byte, error)
 	Format(paths []string) (fmt.Stringer, error)
-	Lint(paths []string) (fmt.Stringer, error)
+	// Lint returns the report, and whether a file differs from its
+	// formatted form.
+	Lint(paths []string) (report fmt.Stringer, differs bool, err error)
 	DryRun(paths []string) (fmt.Stringer, error)
 }
 

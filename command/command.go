@@ -52,6 +52,10 @@ type Config struct {
 	OutputFormat      engine.EngineOutputFormat `yaml:"output_format"`
 }
 
+// ErrDifferences is what Run returns for a lint that found a file that
+// differs from its formatted form. The report is on standard output.
+var ErrDifferences = errors.New("formatting differences found")
+
 type Command struct {
 	Operation yamlfmt.Operation
 	Registry  *yamlfmt.Registry
@@ -136,16 +140,15 @@ func (c *Command) Run() error {
 			return err
 		}
 	case yamlfmt.OperationLint:
-		out, err := eng.Lint(paths)
+		out, differs, err := eng.Lint(paths)
 		if err != nil {
 			return err
 		}
 
-		if out != nil {
-			// This will be picked up by log.Fatal in main() and
-			// cause an exit code of 1, which is a critical
-			// component of the lint functionality.
-			return errors.New(out.String())
+		fmt.Print(out)
+
+		if differs {
+			return ErrDifferences
 		}
 	case yamlfmt.OperationDry:
 		out, err := eng.DryRun(paths)

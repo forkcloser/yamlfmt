@@ -67,9 +67,9 @@ func TestLineOutputNamesChangedFilesOnly(t *testing.T) {
 	})
 
 	for range 5 {
-		out, err := lintEngine(t, engine.EngineOutputSingeLine).Lint(paths)
-		if err != nil || out == nil {
-			t.Fatalf("%v, %v", out, err)
+		out, differs, err := lintEngine(t, engine.EngineOutputSingeLine).Lint(paths)
+		if err != nil || !differs {
+			t.Fatalf("%v, %v, %v", out, differs, err)
 		}
 
 		want := filepath.Join(dir, "b.yaml") + ": formatting difference found\n" +
@@ -108,9 +108,9 @@ func TestGitlabOutputKeepsFindingsWhole(t *testing.T) {
 	})
 
 	for range 5 {
-		out, err := lintEngine(t, engine.EngineOutputGitlab).Lint(paths)
-		if err != nil || out == nil {
-			t.Fatalf("%v, %v", out, err)
+		out, differs, err := lintEngine(t, engine.EngineOutputGitlab).Lint(paths)
+		if err != nil || !differs {
+			t.Fatalf("%v, %v, %v", out, differs, err)
 		}
 
 		var findings []finding

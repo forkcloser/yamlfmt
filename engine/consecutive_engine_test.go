@@ -25,12 +25,12 @@ func TestLintReportsAPathGivenTwice(t *testing.T) {
 
 	eng := &engine.ConsecutiveEngine{LineSepCharacter: "\n", Formatter: formatter}
 
-	_, err = eng.Lint([]string{path})
+	_, _, err = eng.Lint([]string{path})
 	if err != nil {
 		t.Fatalf("once: %v", err)
 	}
 
-	_, err = eng.Lint([]string{path, path})
+	_, _, err = eng.Lint([]string{path, path})
 	if err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("twice: want the duplicate reported, got %v", err)
 	}

@@ -38,7 +38,7 @@ func TestContractAnUnknownOutputFormatIsRefusedBeforeAnyWork(t *testing.T) {
 			paths := writeFiles(t, t.TempDir(), map[string]string{"a.yaml": content})
 			eng := lintEngine(t, format)
 
-			if out, err := eng.Lint(paths); err == nil {
+			if out, _, err := eng.Lint(paths); err == nil {
 				t.Errorf("Lint of %q with the format %q: %v and no error", content, format, out)
 			}
 
@@ -69,14 +69,14 @@ func TestContractTheZeroOutputFormatIsTheDefaultOne(t *testing.T) {
 
 	paths := writeFiles(t, t.TempDir(), map[string]string{"a.yaml": "a:   1\n", "b.yaml": "b: 1\n"})
 
-	want, err := lintEngine(t, engine.EngineOutputDefault).Lint(paths)
-	if err != nil || want == nil {
-		t.Fatalf("the default format: %v, %v", want, err)
+	want, differs, err := lintEngine(t, engine.EngineOutputDefault).Lint(paths)
+	if err != nil || !differs {
+		t.Fatalf("the default format: %v, %v, %v", want, differs, err)
 	}
 
-	got, err := lintEngine(t, "").Lint(paths)
-	if err != nil || got == nil {
-		t.Fatalf("the zero format: %v, %v", got, err)
+	got, differs, err := lintEngine(t, "").Lint(paths)
+	if err != nil || !differs {
+		t.Fatalf("the zero format: %v, %v, %v", got, differs, err)
 	}
 
 	if got.String() != want.String() {
