@@ -503,6 +503,28 @@ func (e *encoder) emitScalar(
 	e.emit()
 }
 
+// inFlow reports whether node, a collection, is written in flow style: it
+// is marked so, or stands in a flow collection, or is empty. The emitter
+// writes all three so whatever the event says, and a collection's comments
+// go where its style puts them.
+func (e *encoder) inFlow(node *Node) bool {
+	return node.Style&FlowStyle != 0 || e.flowDepth > 0 || len(node.Content) == 0
+}
+
+// besideKey reports whether value, a mapping's, is written on its key's
+// line and not as a block under it: a scalar, an alias, a collection in
+// flow style.
+func (e *encoder) besideKey(value *Node) bool {
+	switch value.Kind {
+	case ScalarNode, AliasNode:
+		return true
+	case SequenceNode, MappingNode:
+		return e.inFlow(value)
+	default:
+		return false
+	}
+}
+
 func (e *encoder) nodev(in reflect.Value) {
 	e.node(in.Interface().(*Node), "")
 }
@@ -574,7 +596,7 @@ func (e *encoder) node(node *Node, tail string) {
 
 	case SequenceNode:
 		style := yaml_BLOCK_SEQUENCE_STYLE
-		if node.Style&FlowStyle != 0 {
+		if e.inFlow(node) {
 			style = yaml_FLOW_SEQUENCE_STYLE
 		}
 
@@ -623,7 +645,7 @@ func (e *encoder) node(node *Node, tail string) {
 
 	case MappingNode:
 		style := yaml_BLOCK_MAPPING_STYLE
-		if node.Style&FlowStyle != 0 {
+		if e.inFlow(node) {
 			style = yaml_FLOW_MAPPING_STYLE
 		}
 
@@ -664,11 +686,35 @@ func (e *encoder) node(node *Node, tail string) {
 				k = &kopy
 			}
 
+			v := node.Content[i+1]
+
+			// A key's line comment goes to a value written on the key's
+			// line, where the emitter has no place for the key's: in a
+			// block mapping it writes none before an alias, a flow
+			// collection or a scalar with a comment, and in a flow mapping
+			// it writes it, and the comma that ends the entry, between the
+			// key and a collection, which reads back as the next key. One
+			// line with the value's own: two do not read back as written.
+			if k.LineComment != "" && e.besideKey(v) {
+				kopy, vopy := *k, *v
+
+				vopy.LineComment = k.LineComment
+				if v.LineComment != "" {
+					vopy.LineComment += " " + v.LineComment
+				}
+
+				if vopy.LineCommentColumn == 0 {
+					vopy.LineCommentColumn = k.LineCommentColumn
+				}
+
+				kopy.LineComment = ""
+				k, v = &kopy, &vopy
+			}
+
 			e.keyNext = true
 			e.node(k, tail)
 			tail = foot
 
-			v := node.Content[i+1]
 			e.node(v, "")
 		}
 

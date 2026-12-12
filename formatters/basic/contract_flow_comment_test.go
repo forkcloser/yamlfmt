@@ -1,0 +1,82 @@
+// What forcing sequences into flow style makes of the comments on the keys
+// that hold them.
+
+package basic_test
+
+import (
+	"bytes"
+	"reflect"
+	"testing"
+
+	"github.com/forkcloser/yamlfmt/pkg/yaml"
+)
+
+// TestContractForcedFlowKeepsWhatACommentedKeyHolds: with force_array_style
+// set to flow, a key with a line comment keeps the collection that is its
+// value: the comment is written after the collection, the document holds
+// what it held, and is written the same again.
+func TestContractForcedFlowKeepsWhatACommentedKeyHolds(t *testing.T) {
+	t.Parallel()
+
+	f := formatter(t, map[string]any{"force_array_style": "flow"})
+
+	for in, want := range map[string]string{
+		"linters: # two\n  - a\n  - b\n":        "linters: [a, b] # two\n",
+		"- a: # c\n    - x\n":                   "[{a: [x] # c\n}]\n",
+		"- a: 1\n  b: # c\n    x: 1\n":          "[{a: 1, b: {x: 1} # c\n}]\n",
+		"- k: # c\n    - a: # d\n        - x\n": "[{k: [{a: [x] # d\n}] # c\n}]\n",
+	} {
+		out, err := f.Format([]byte(in))
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+
+		if string(out) != want {
+			t.Errorf("%q was written as %q, want %q", in, out, want)
+		}
+
+		var before, after any
+
+		if err = yaml.Unmarshal([]byte(in), &before); err != nil {
+			t.Fatal(err)
+		}
+
+		if err = yaml.Unmarshal(out, &after); err != nil {
+			t.Errorf("%q was written as %q, which does not parse: %v", in, out, err)
+
+			continue
+		}
+
+		if !reflect.DeepEqual(before, after) {
+			t.Errorf("%q was written as %q, which holds %v", in, out, after)
+		}
+
+		again, err := f.Format(out)
+		if err != nil || !bytes.Equal(again, out) {
+			t.Errorf("%q was written as %q, and that as %q (%v)", in, out, again, err)
+		}
+	}
+}
+
+// TestContractAMovedKeyCommentKeepsItsColumn: with preserve_comment_indents,
+// a key's line comment written after the value keeps the column it was
+// read at, after a collection as after a scalar.
+func TestContractAMovedKeyCommentKeepsItsColumn(t *testing.T) {
+	t.Parallel()
+
+	f := formatter(t, map[string]any{"preserve_comment_indents": true})
+
+	for in, want := range map[string]string{
+		"a:        # c\n  x\n":   "a: x      # c\n",
+		"a:        # c\n  [x]\n": "a: [x]    # c\n",
+	} {
+		out, err := f.Format([]byte(in))
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+
+		if string(out) != want {
+			t.Errorf("%q was written as %q, want %q", in, out, want)
+		}
+	}
+}
