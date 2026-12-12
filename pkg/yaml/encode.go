@@ -74,10 +74,6 @@ func (e *encoder) init() {
 		e.indent = 4
 	}
 
-	if e.array_indent == 0 {
-		e.array_indent = e.indent
-	}
-
 	e.emitter.best_indent = e.indent
 	e.emitter.best_array_indent = e.array_indent
 	e.emitter.indent_root_array = e.indent_root_array
