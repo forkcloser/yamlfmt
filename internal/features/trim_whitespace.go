@@ -15,29 +15,28 @@
 package features
 
 import (
-	"context"
+	"bytes"
 	"strings"
 
-	"github.com/forkcloser/yamlfmt"
 	"github.com/forkcloser/yamlfmt/internal/linescan"
 )
 
-func MakeFeatureTrimTrailingWhitespace(linebreakStr string) yamlfmt.Feature {
-	return yamlfmt.Feature{
-		Name:         "Trim Trailing Whitespace",
-		BeforeAction: trimTrailingWhitespaceFeature(linebreakStr),
+// TrimTrailingWhitespace is content with the spaces that end its lines
+// removed, its lines ended by linebreakStr, and its last line ended or not
+// as it was. It trims every line, a scalar's included: it is for a text
+// that holds no scalar, or for a line that is not one's.
+func TrimTrailingWhitespace(content []byte, linebreakStr string) []byte {
+	s := linescan.NewScanner(content)
+
+	newLines := []string{}
+	for s.Scan() {
+		newLines = append(newLines, strings.TrimRight(s.Text(), " "))
 	}
-}
 
-func trimTrailingWhitespaceFeature(linebreakStr string) yamlfmt.FeatureFunc {
-	return func(ctx context.Context, content []byte) (context.Context, []byte, error) {
-		s := linescan.NewScanner(content)
-
-		newLines := []string{}
-		for s.Scan() {
-			newLines = append(newLines, strings.TrimRight(s.Text(), " "))
-		}
-
-		return ctx, []byte(strings.Join(newLines, linebreakStr)), nil
+	trimmed := strings.Join(newLines, linebreakStr)
+	if bytes.HasSuffix(content, []byte("\n")) {
+		trimmed += linebreakStr
 	}
+
+	return []byte(trimmed)
 }

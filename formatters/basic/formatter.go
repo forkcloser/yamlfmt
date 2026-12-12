@@ -24,6 +24,7 @@ import (
 	"github.com/forkcloser/yamlfmt"
 	yamlFeature "github.com/forkcloser/yamlfmt/formatters/basic/features"
 	"github.com/forkcloser/yamlfmt/internal/configmap"
+	"github.com/forkcloser/yamlfmt/internal/features"
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
 
@@ -72,13 +73,15 @@ func (f *BasicFormatter) Format(input []byte) ([]byte, error) {
 	// No document (empty, whitespace, or comments alone): nothing to encode,
 	// but the features that act on the text still apply.
 	if len(documents) == 0 {
-		_, text, afterErr := f.Features.ApplyFeatures(ctx, yamlContent, yamlfmt.FeatureApplyAfter)
+		_, text, afterErr := f.Features.ApplyFeatures(ctx, f.trimText(yamlContent), yamlfmt.FeatureApplyAfter)
 		if afterErr != nil {
 			return nil, afterErr
 		}
 
 		return text, nil
 	}
+
+	f.trimComments(documents)
 
 	// Run all YAML features.
 	for _, d := range documents {
@@ -106,6 +109,51 @@ func (f *BasicFormatter) ConfigMap() (map[string]any, error) {
 	configMap["type"] = BasicFormatterType
 
 	return configMap, nil
+}
+
+// trimText is the text of a file with no document, trimmed when trimming is
+// asked for: it holds no scalar, so every line of it may be.
+func (f *BasicFormatter) trimText(text []byte) []byte {
+	if !f.Config.TrimTrailingWhitespace {
+		return text
+	}
+
+	return features.TrimTrailingWhitespace(text, f.lineBreak())
+}
+
+// trimComments trims the documents' comments when trimming is asked for.
+// It is done on the nodes, where a comment is told from a scalar: the
+// encoder writes no trailing space of its own, and a comment's are all that
+// the parse keeps besides a scalar's, which are its content.
+func (f *BasicFormatter) trimComments(documents []yaml.Node) {
+	if !f.Config.TrimTrailingWhitespace {
+		return
+	}
+
+	for i := range documents {
+		trimNodeComments(&documents[i])
+	}
+}
+
+// trimNodeComments removes the spaces that end the lines of every comment
+// of node and of the nodes under it.
+func trimNodeComments(node *yaml.Node) {
+	for _, comment := range []*string{&node.HeadComment, &node.LineComment, &node.FootComment} {
+		if !strings.Contains(*comment, " ") {
+			continue
+		}
+
+		lines := strings.Split(*comment, "\n")
+		for i, line := range lines {
+			lines[i] = strings.TrimRight(line, " ")
+		}
+
+		*comment = strings.Join(lines, "\n")
+	}
+
+	for _, child := range node.Content {
+		trimNodeComments(child)
+	}
 }
 
 func (f *BasicFormatter) getNewDecoder(reader io.Reader) *yaml.Decoder {
