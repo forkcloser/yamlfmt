@@ -19,6 +19,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/google/go-cmp/cmp"
@@ -67,38 +68,38 @@ func (g GoldenCtx) CompareDirectory(resultPath string) error {
 		return g.updateGoldenDirectory(resultPath)
 	}
 
-	// Compare the two directories by reading all paths.
-	resultPaths, err := readAllPaths(resultPath)
+	// The files of each tree by their path from its root: two files of one
+	// name in two directories are two files.
+	resultFiles, err := filesUnder(resultPath)
 	if err != nil {
 		return err
 	}
 
-	goldenPaths, err := readAllPaths(g.GoldenDir)
+	goldenFiles, err := filesUnder(g.GoldenDir)
 	if err != nil {
 		return err
 	}
 
-	// If the directories differ in paths then the test has failed.
-	if err := directoryFilesEqual(goldenPaths, resultPaths); err != nil {
-		return err
+	if !slices.Equal(goldenFiles, resultFiles) {
+		return fmt.Errorf(
+			"got different files in generated directory\nexpected: %v\nactual: %v",
+			goldenFiles, resultFiles,
+		)
 	}
 
-	// Compare each file and gather each error.
 	compareErrors := collections.Errors{}
 
-	for path := range resultPaths {
-		gotContent, err := os.ReadFile(path)
+	for _, file := range resultFiles {
+		gotContent, err := os.ReadFile(filepath.Join(resultPath, file))
 		if err != nil {
-			return fmt.Errorf("os.ReadFile(%q): %w", path, err)
+			return fmt.Errorf("os.ReadFile(%q): %w", file, err)
 		}
 
-		err = g.CompareGoldenFile(path, gotContent)
-		if err != nil {
-			return fmt.Errorf("CompareGoldenFile(%q): %w", g.basePath(path), err)
+		if err := g.CompareGoldenFile(file, gotContent); err != nil {
+			compareErrors = append(compareErrors, fmt.Errorf("CompareGoldenFile(%q): %w", file, err))
 		}
 	}
-	// If there are no errors this will be nil, otherwise will be a
-	// combination of every error that occurred.
+
 	return compareErrors.Combine()
 }
 
@@ -141,43 +142,32 @@ func (g GoldenCtx) updateGoldenDirectory(resultPath string) error {
 	return paths.CreateAll()
 }
 
-func readAllPaths(dirPath string) (collections.Set[string], error) {
-	paths := collections.Set[string]{}
-	allNamesButCurrentDirectory := func(path string, d fs.DirEntry, err error) error {
-		if d.IsDir() {
+// filesUnder returns the files under dir by their path from it, in the
+// walk's order, which is the same for two trees holding the same names.
+func filesUnder(dir string) ([]string, error) {
+	var files []string
+
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		// The entry is nil when the walk could not read it.
+		if err != nil {
+			return err
+		}
+
+		if entry.IsDir() {
 			return nil
 		}
 
-		paths.Add(path)
+		file, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+
+		files = append(files, file)
 
 		return nil
-	}
-	err := filepath.WalkDir(dirPath, allNamesButCurrentDirectory)
+	})
 
-	return paths, err
-}
-
-func directoryFilesEqual(expectedPaths, actualPaths collections.Set[string]) error {
-	expectedFiles := filenamesFromSet(expectedPaths)
-
-	actualFiles := filenamesFromSet(actualPaths)
-	if !expectedFiles.Equals(actualFiles) {
-		return fmt.Errorf(
-			"got different files in generated directory\nexpected: %v\nactual: %v",
-			expectedFiles, actualFiles,
-		)
-	}
-
-	return nil
-}
-
-func filenamesFromSet(paths collections.Set[string]) collections.Set[string] {
-	files := collections.Set[string]{}
-	for path := range paths {
-		files.Add(filepath.Base(path))
-	}
-
-	return files
+	return files, err
 }
 
 type GoldenDiffError struct {

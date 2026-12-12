@@ -18,6 +18,7 @@ package command
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -62,7 +63,14 @@ func (tc TestCase) run(t *testing.T) {
 	cmd := tc.command(&stdoutBuf, &stderrBuf)
 	err = cmd.Run()
 	if tc.IsError {
-		assert.NotNilErr(t, err)
+		// The command's own failure is exit 1; a crash of it is 2.
+		var exit *exec.ExitError
+		assert.Assert(
+			t,
+			errors.As(err, &exit) && exit.ExitCode() == 1,
+			"the command ended with %v, want exit status 1",
+			err,
+		)
 	} else {
 		assert.NilErr(t, err)
 	}
