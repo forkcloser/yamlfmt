@@ -39,6 +39,10 @@ func (e *ConsecutiveEngine) FormatContent(content []byte) ([]byte, error) {
 }
 
 func (e *ConsecutiveEngine) Format(paths []string) (fmt.Stringer, error) {
+	if err := e.OutputFormat.usable(); err != nil {
+		return nil, err
+	}
+
 	formatDiffs, formatErrs := e.formatAll(paths)
 
 	// The diff string is costly, so it is built only when debug records are
@@ -66,6 +70,10 @@ func (e *ConsecutiveEngine) Format(paths []string) (fmt.Stringer, error) {
 }
 
 func (e *ConsecutiveEngine) Lint(paths []string) (fmt.Stringer, error) {
+	if err := e.OutputFormat.usable(); err != nil {
+		return nil, err
+	}
+
 	formatDiffs, formatErrs := e.formatAll(paths)
 	if len(formatErrs) > 0 {
 		return nil, formatErrs
@@ -79,6 +87,10 @@ func (e *ConsecutiveEngine) Lint(paths []string) (fmt.Stringer, error) {
 }
 
 func (e *ConsecutiveEngine) DryRun(paths []string) (fmt.Stringer, error) {
+	if err := e.OutputFormat.usable(); err != nil {
+		return nil, err
+	}
+
 	formatDiffs, formatErrs := e.formatAll(paths)
 	if len(formatErrs) > 0 {
 		return nil, formatErrs
