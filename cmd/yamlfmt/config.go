@@ -142,7 +142,7 @@ func getConfigPathFromFlag() (string, error) {
 	// First check if the global configuration was explicitly requested as that takes precedence.
 	if *flagGlobalConf {
 		slog.Debug("using -global_conf flag", yamlfmt.DebugCodeAttr, yamlfmt.DebugCodeConfig)
-		return getConfigPathFromXdgConfigHome()
+		return getConfigPathFromConfigHome()
 	}
 	// If the global config wasn't explicitly requested, check if there was a specific configuration path supplied.
 	configPath := *flagConf
@@ -202,11 +202,12 @@ func getConfigPathFromConfigHome() (string, error) {
 }
 
 func getConfigPathFromXdgConfigHome() (string, error) {
-	configHome, configHomePresent := os.LookupEnv("XDG_CONFIG_HOME")
-	if !configHomePresent {
-		home, homePresent := os.LookupEnv("HOME")
-		if !homePresent {
-			// I fear whom's'tever does not have a $HOME set
+	// An empty value is no value and a relative one is ignored: joined as
+	// they are, they name a directory of the tree being formatted.
+	configHome := os.Getenv("XDG_CONFIG_HOME")
+	if !filepath.IsAbs(configHome) {
+		home := os.Getenv("HOME")
+		if home == "" {
 			return "", errNoConfigHome
 		}
 
@@ -219,10 +220,8 @@ func getConfigPathFromXdgConfigHome() (string, error) {
 }
 
 func getConfigPathFromAppDataLocal() (string, error) {
-	configHome, configHomePresent := os.LookupEnv("LOCALAPPDATA")
-	if !configHomePresent {
-		// I think you'd have to go out of your way to unset this,
-		// so this should only happen to sickos with broken setups.
+	configHome := os.Getenv("LOCALAPPDATA")
+	if configHome == "" {
 		return "", errNoConfigHome
 	}
 

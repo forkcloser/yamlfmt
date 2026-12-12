@@ -16,7 +16,7 @@ When not using one of the config file flags, it will be automatically discovered
 1. Specified in the `-conf` flag (if this is an invalid path or doesn't exist, the tool will fail)
 1. A config file in the current working directory
 1. The first config file found up the tree step by step from the current working directory
-1. A `yamlfmt` folder with a config file in the system config directory (`$XDG_CONFIG_HOME`, `$HOME/.config`, `%LOCALAPPDATA%`) e.g. `$HOME/.config/yamlfmt/.yamlfmt`
+1. A `yamlfmt` folder with a config file in the system config directory (`$XDG_CONFIG_HOME`, `$HOME/.config`, `%LOCALAPPDATA%`) e.g. `$HOME/.config/yamlfmt/.yamlfmt`. A variable that is empty counts as not set, and a `$XDG_CONFIG_HOME` that is not an absolute path is ignored.
 
 If none of these are found, the tool's default configuration will be used.
 
