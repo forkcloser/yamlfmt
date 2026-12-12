@@ -44,21 +44,21 @@ func FeatureForceQuoteStyle(style QuoteStyle) (YAMLFeatureFunc, error) {
 		return nil, fmt.Errorf("%w: %s", ErrUnrecognizedQuoteStyle, style)
 	}
 
-	var forceStyle YAMLFeatureFunc
+	return func(n yaml.Node) error {
+		requote(&n, fromStyle, toStyle)
 
-	forceStyle = func(n yaml.Node) error {
-		var err error
+		return nil
+	}, nil
+}
 
-		for _, c := range n.Content {
-			if c.Style == fromStyle {
-				c.Style = toStyle
-			}
-
-			err = forceStyle(*c)
+// requote turns the one quoting into the other. Style is a set of bits: a
+// scalar written with its tag has the tagged one beside its quoting.
+func requote(node *yaml.Node, from, into yaml.Style) {
+	for _, c := range node.Content {
+		if c.Style&from != 0 {
+			c.Style = c.Style&^from | into
 		}
 
-		return err
+		requote(c, from, into)
 	}
-
-	return forceStyle, nil
 }

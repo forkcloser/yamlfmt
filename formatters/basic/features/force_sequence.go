@@ -31,35 +31,60 @@ const (
 var ErrUnrecognizedSequenceStyle = errors.New("unrecognized sequence style")
 
 func FeatureForceSequenceStyle(style SequenceStyle) (YAMLFeatureFunc, error) {
-	var styleVal yaml.Style
-
 	switch style {
 	case SequenceStyleFlow:
-		styleVal = yaml.FlowStyle
+		return func(n yaml.Node) error {
+			flow(&n)
+
+			return nil
+		}, nil
 	case SequenceStyleBlock:
-		// In the AST, a Sequence node marked with no style
-		// is rendered in block style. So this functionally
-		// is force setting to 0 which causes it to be rendered
-		// as block style.
+		return func(n yaml.Node) error {
+			block(&n)
+
+			return nil
+		}, nil
 	default:
 		return nil, fmt.Errorf("%w: %s", ErrUnrecognizedSequenceStyle, style)
 	}
+}
 
-	var forceStyle YAMLFeatureFunc
-
-	forceStyle = func(n yaml.Node) error {
-		var err error
-
-		for _, c := range n.Content {
-			if c.Kind == yaml.SequenceNode {
-				c.Style = styleVal
-			}
-
-			err = forceStyle(*c)
+// flow has every sequence under the node written in flow style. Style is a
+// set of bits: the flow one is the only one that is this option's.
+func flow(node *yaml.Node) {
+	for _, c := range node.Content {
+		if c.Kind == yaml.SequenceNode {
+			c.Style |= yaml.FlowStyle
 		}
 
-		return err
+		flow(c)
+	}
+}
+
+// block has every sequence under the node written in block style, and
+// reports whether the node holds one with an item. Whatever is inside a
+// flow mapping is written in flow style, so a mapping that holds such a
+// sequence is written in block style too. A sequence with no item has one
+// spelling, [], and a mapping is not rewritten for it.
+func block(node *yaml.Node) bool {
+	holds := false
+
+	for _, c := range node.Content {
+		if block(c) {
+			holds = true
+		}
 	}
 
-	return forceStyle, nil
+	switch node.Kind {
+	case yaml.SequenceNode:
+		node.Style &^= yaml.FlowStyle
+		holds = holds || len(node.Content) > 0
+	case yaml.MappingNode:
+		if holds {
+			node.Style &^= yaml.FlowStyle
+		}
+	case yaml.DocumentNode, yaml.ScalarNode, yaml.AliasNode:
+	}
+
+	return holds
 }
