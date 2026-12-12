@@ -3,7 +3,10 @@
   "$id": "https://raw.githubusercontent.com/forkcloser/yamlfmt/main/schema.json",
   "title": "yamlfmt config file",
   "description": "The yamlfmt config file. For details, see https://github.com/forkcloser/yamlfmt/blob/main/docs/config-file.md.",
-  "type": "object",
+  "type": [
+    "object",
+    "null"
+  ],
   "properties": {
     "line_ending": {
       "type": "string",
@@ -23,6 +26,16 @@
       "type": "boolean",
       "default": false,
       "description": "Continue formatting and don't exit with code 1 when there is an invalid yaml file found."
+    },
+    "match_type": {
+      "type": "string",
+      "enum": [
+        "standard",
+        "doublestar",
+        "gitignore"
+      ],
+      "default": "standard",
+      "description": "Controls how include and exclude are interpreted. See Specifying Paths for more details."
     },
     "include": {
       "type": "array",
@@ -63,7 +76,10 @@
       "items": {
         "type": "string"
       },
-      "default": [],
+      "default": [
+        "yaml",
+        "yml"
+      ],
       "description": "The extensions to use for standard mode path collection. See Specifying Paths for more details."
     },
     "formatter": {
@@ -71,11 +87,146 @@
       "default": {
         "type": "basic"
       },
-      "description": "Formatter settings. See Formatter for more details.",
+      "description": "Formatter settings. Each formatter has its own options. See Formatter for more details.",
       "properties": {
         "type": {
           "type": "string",
-          "default": "basic"
+          "enum": [
+            "basic",
+            "kyaml"
+          ],
+          "default": "basic",
+          "description": "The formatter to use. The other options here are the basic formatter's; kyaml has none."
+        },
+        "indent": {
+          "type": "integer",
+          "default": 2,
+          "description": "The indentation level in spaces to use for the formatted YAML."
+        },
+        "include_document_start": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include --- at document start."
+        },
+        "line_ending": {
+          "type": "string",
+          "enum": [
+            "lf",
+            "crlf"
+          ],
+          "default": "lf",
+          "description": "Parse and write the file with 'lf' or 'crlf' line endings."
+        },
+        "retain_line_breaks": {
+          "type": "boolean",
+          "default": false,
+          "description": "Retain line breaks in formatted YAML."
+        },
+        "retain_line_breaks_single": {
+          "type": "boolean",
+          "default": false,
+          "description": "Retain line breaks in formatted YAML, but only keep a single line in groups of many blank lines. Takes precedence over retain_line_breaks."
+        },
+        "disallow_anchors": {
+          "type": "boolean",
+          "default": false,
+          "description": "Reject any YAML anchors or aliases found in the document."
+        },
+        "max_line_length": {
+          "type": "integer",
+          "default": 0,
+          "description": "The maximum line length. 0 means no limit."
+        },
+        "scan_folded_as_literal": {
+          "type": "boolean",
+          "default": false,
+          "description": "Preserve newlines in folded block scalars (blocks that start with >)."
+        },
+        "indentless_arrays": {
+          "type": "boolean",
+          "default": false,
+          "description": "Render - array items (block sequence items) without an increased indent."
+        },
+        "drop_merge_tag": {
+          "type": "boolean",
+          "default": false,
+          "description": "Assume that any well formed merge using just a << token will be a merge, and drop the !!merge tag from the formatted result."
+        },
+        "pad_line_comments": {
+          "type": "integer",
+          "default": 1,
+          "description": "The number of padding spaces to insert before line comments. 0 and negative values are written as 1."
+        },
+        "preserve_comment_indents": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep each line comment at the same column it had in the source. If the reformatted content would collide with the comment, use pad_line_comments spaces instead."
+        },
+        "trim_trailing_whitespace": {
+          "type": "boolean",
+          "default": false,
+          "description": "Trim trailing whitespace from lines."
+        },
+        "eof_newline": {
+          "type": "boolean",
+          "default": false,
+          "description": "Always add a newline at end of file."
+        },
+        "strip_directives": {
+          "type": "boolean",
+          "default": false,
+          "description": "Strip YAML directives before formatting and put them back. Use this feature at your own risk."
+        },
+        "array_indent": {
+          "type": "integer",
+          "default": 0,
+          "description": "A different indentation level for block sequences. 0 is the value of indent."
+        },
+        "indent_root_array": {
+          "type": "boolean",
+          "default": false,
+          "description": "Indent an array that is at the lowest indentation level of the document."
+        },
+        "disable_alias_key_correction": {
+          "type": "boolean",
+          "default": false,
+          "description": "Disable the correction of alias nodes used as keys."
+        },
+        "force_array_style": {
+          "type": "string",
+          "enum": [
+            "",
+            "flow",
+            "block"
+          ],
+          "default": "",
+          "description": "If set, forces arrays to be output in a particular style, either flow ([]) or block (- x). If empty, the style from the original document is used."
+        },
+        "force_quote_style": {
+          "type": "string",
+          "enum": [
+            "",
+            "single",
+            "double"
+          ],
+          "default": "",
+          "description": "If set, forces all nodes with quotes into either single or double quotes."
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "type": {
+            "const": "kyaml"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "propertyNames": {
+          "const": "type"
         }
       }
     },
@@ -83,7 +234,8 @@
       "type": "string",
       "enum": [
         "default",
-        "line"
+        "line",
+        "gitlab"
       ],
       "default": "default",
       "description": "The output format to use. See Output docs for more details."
