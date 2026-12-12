@@ -6,7 +6,7 @@
 
 In standard path mode, you can specify a file or directory path directly. If specifying a file, it will simply include the file. If specifying a directory, it will include every file with the correct extension (as specified in `extensions`, default is `yml` and `yaml`).
 
-A file found in a directory is left out when it is a FIFO, a device or a socket, or a symbolic link to one: only a path given by name is read whatever it is.
+A file found in a directory is left out when it is a FIFO, a device or a socket, or a symbolic link to one or to a directory: only a path given by name is read whatever it is.
 
 This mode does *not* support wildcards, aka. globbing. That means with `*.yaml` yamlfmt will look for a file named asterisk dot yaml. If you require globbing, use the [Doublestar mode](#doublestar) instead.
 
@@ -16,7 +16,7 @@ In Doublestar mode, paths are specified using wildcard patterns explained in the
 
 A pattern descends into the directories of a tree, not into its symbolic links to directories: a file is found once, by its own path. A link written in the pattern before its first wildcard is followed, as a path given by name.
 
-A file matched by a pattern is left out when it is a FIFO, a device or a socket, or a symbolic link to one. A path with no wildcard in it is a path given by name, and is read whatever it is.
+A pattern yields files: what it matches is left out when it is a directory, a FIFO, a device or a socket, or a symbolic link to one. A path with no wildcard in it is a path given by name, and is read whatever it is.
 
 To enable the doublestar mode, set `match_type: doublestar` in the config file or use the `-match_type doublestar` command line flag.
 
