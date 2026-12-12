@@ -71,6 +71,12 @@ func (c *Command) Run() error {
 		return err
 	}
 
+	// Before a path is collected: the configuration is printed as it was
+	// merged, whatever it names, and no other file is read for it.
+	if c.Operation == yamlfmt.OperationPrintConfig {
+		return c.printConfig(formatter)
+	}
+
 	eng := &engine.ConsecutiveEngine{
 		LineSepCharacter: lineSepChar,
 		Formatter:        formatter,
@@ -163,32 +169,36 @@ func (c *Command) Run() error {
 		}
 
 		fmt.Printf("%s", out)
-	case yamlfmt.OperationPrintConfig:
-		commandConfig := configmap.Map(c.Config)
-
-		delete(commandConfig, "formatter")
-
-		out, err := yaml.Marshal(commandConfig)
-		if err != nil {
-			return err
-		}
-
-		fmt.Printf("%s", out)
-
-		formatterConfigMap, err := formatter.ConfigMap()
-		if err != nil {
-			return err
-		}
-
-		out, err = yaml.Marshal(map[string]any{
-			"formatter": formatterConfigMap,
-		})
-		if err != nil {
-			return err
-		}
-
-		fmt.Printf("%s", out)
 	}
+
+	return nil
+}
+
+func (c *Command) printConfig(formatter yamlfmt.Formatter) error {
+	commandConfig := configmap.Map(c.Config)
+
+	delete(commandConfig, "formatter")
+
+	out, err := yaml.Marshal(commandConfig)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("%s", out)
+
+	formatterConfigMap, err := formatter.ConfigMap()
+	if err != nil {
+		return err
+	}
+
+	out, err = yaml.Marshal(map[string]any{
+		"formatter": formatterConfigMap,
+	})
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("%s", out)
 
 	return nil
 }
