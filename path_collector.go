@@ -244,8 +244,10 @@ func (c *DoublestarCollector) CollectPaths() ([]string, error) {
 		slog.Debug("trying pattern", DebugCodeAttr, DebugCodePaths, "pattern", pattern)
 
 		// A directory the glob cannot read is a file neither checked nor
-		// formatted: an error, not a quiet miss.
-		globMatches, err := doublestar.FilepathGlob(pattern, doublestar.WithFailOnIOErrors())
+		// formatted: an error, not a quiet miss. A link to a directory is
+		// not descended into: followed, the walk is every path through the
+		// links, not the tree, and has no end through a link to an ancestor.
+		globMatches, err := doublestar.FilepathGlob(pattern, doublestar.WithFailOnIOErrors(), doublestar.WithNoFollow())
 		if err != nil {
 			return nil, err
 		}
