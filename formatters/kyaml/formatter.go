@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 
 	yaml "go.yaml.in/yaml/v3"
 	"sigs.k8s.io/yaml/kyaml"
@@ -25,7 +26,14 @@ import (
 
 const KYAMLFormatterType string = "kyaml"
 
-var errAnchorHoldsItself = errors.New("an alias inside the node its anchor names has no KYAML form")
+const mergeTag = "!!merge"
+
+var (
+	errAnchorHoldsItself = errors.New("an alias inside the node its anchor names has no KYAML form")
+	errCollectionAsKey   = errors.New("a sequence or a mapping as a key has no KYAML form")
+	errAliasAsKey        = errors.New("an alias as a key is not written as what it names")
+	errMergeKey          = errors.New("a merge key is written as an ordinary key")
+)
 
 type KYAMLFormatter struct{}
 
@@ -34,8 +42,14 @@ func (f *KYAMLFormatter) Type() string {
 }
 
 func (f *KYAMLFormatter) Format(input []byte) ([]byte, error) {
-	if err := checkAliases(input); err != nil {
+	documents, err := check(input)
+	if err != nil {
 		return input, err
+	}
+
+	// The encoder writes nothing for no document, comments included.
+	if documents == 0 {
+		return input, nil
 	}
 
 	encoder := &kyaml.Encoder{}
@@ -49,38 +63,55 @@ func (f *KYAMLFormatter) Format(input []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// checkAliases refuses an input in which an anchor's node holds an alias to
-// it: KYAML has no aliases, the encoder writes each as a copy of its anchor's
-// node, and does not return from that one. The input is read by the parser
-// the encoder reads it with, so that the two see the same aliases; what that
-// parser refuses is left for the encoder to report.
-func checkAliases(input []byte) error {
+// check counts the documents of an input and refuses one the encoder writes
+// as something else or does not return from. The input is read by the parser
+// the encoder reads it with, so that the two see the same nodes; what that
+// parser refuses is counted as a document and left for the encoder to
+// report.
+func check(input []byte) (int, error) {
 	decoder := yaml.NewDecoder(bytes.NewReader(input))
+	documents := 0
 
 	for {
 		var doc yaml.Node
 
-		if err := decoder.Decode(&doc); err != nil {
-			return nil //nolint:nilerr // the encoder meets the same error and reports it
+		err := decoder.Decode(&doc)
+		if errors.Is(err, io.EOF) {
+			return documents, nil
 		}
 
-		if alias := aliasToAncestor(&doc, map[*yaml.Node]struct{}{}); alias != nil {
-			return fmt.Errorf("line %d: *%s: %w", alias.Line, alias.Value, errAnchorHoldsItself)
+		documents++
+
+		if err != nil {
+			return documents, nil //nolint:nilerr // the encoder meets the same error and reports it
+		}
+
+		if err := unwritable(&doc, map[*yaml.Node]struct{}{}); err != nil {
+			return documents, err
 		}
 	}
 }
 
-// aliasToAncestor is the first alias under node to a node it is inside of,
-// open being the anchored nodes around node. An alias refers to an anchor
-// before it, a node that is complete or one that is still open: only the
-// second makes a cycle, so the aliases' own nodes need no visit.
-func aliasToAncestor(node *yaml.Node, open map[*yaml.Node]struct{}) *yaml.Node {
+// unwritable is why the encoder does not write the first node under node,
+// itself included, as what it is. open is the anchored nodes around node: an
+// alias refers to an anchor before it, a node that is complete or one that
+// is still open, and only the second makes a cycle, so the aliases' own
+// nodes need no visit.
+func unwritable(node *yaml.Node, open map[*yaml.Node]struct{}) error {
 	if node.Kind == yaml.AliasNode {
 		if _, inside := open[node.Alias]; inside {
-			return node
+			return fmt.Errorf("line %d: *%s: %w", node.Line, node.Value, errAnchorHoldsItself)
 		}
 
 		return nil
+	}
+
+	if node.Kind == yaml.MappingNode {
+		for i := 0; i < len(node.Content); i += 2 {
+			if err := unwritableKey(node.Content[i]); err != nil {
+				return err
+			}
+		}
 	}
 
 	if node.Anchor != "" {
@@ -89,12 +120,28 @@ func aliasToAncestor(node *yaml.Node, open map[*yaml.Node]struct{}) *yaml.Node {
 	}
 
 	for _, child := range node.Content {
-		if alias := aliasToAncestor(child, open); alias != nil {
-			return alias
+		if err := unwritable(child, open); err != nil {
+			return err
 		}
 	}
 
 	return nil
+}
+
+// unwritableKey is why the encoder does not write a key as what it is: a
+// collection is written as the empty string, an alias as its anchor's name,
+// and a merge as a key named <<.
+func unwritableKey(key *yaml.Node) error {
+	switch {
+	case key.Kind == yaml.AliasNode:
+		return fmt.Errorf("line %d: *%s: %w", key.Line, key.Value, errAliasAsKey)
+	case key.Kind == yaml.SequenceNode, key.Kind == yaml.MappingNode:
+		return fmt.Errorf("line %d: %w", key.Line, errCollectionAsKey)
+	case key.ShortTag() == mergeTag:
+		return fmt.Errorf("line %d: %w", key.Line, errMergeKey)
+	default:
+		return nil
+	}
 }
 
 func (f *KYAMLFormatter) ConfigMap() (map[string]any, error) {

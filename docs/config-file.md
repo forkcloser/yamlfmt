@@ -118,6 +118,8 @@ In addition, while with this feature the `%YAML` directive may work, the formatt
 
 The `kyaml` formatter will read any YAML file and output it in [KYAML format](https://kubernetes.io/docs/reference/encodings/kyaml/). This formatter can read any valid YAML document and output it in KYAML format (this includes KYAML documents, which are themselves valid YAML documents).
 
+KYAML holds what JSON holds. What has no form in it is refused with an error, and the file is left as it is: a key that is a sequence or a mapping, an alias used as a key, a merge key (`<<`), an anchor whose node holds an alias to itself, and a tag KYAML does not have (`!!binary`, or a tag of your own). What has a form is written in it: every key as a string (`1`, `true` and `null` become `"1"`, `"true"` and `"null"`), a timestamp as a string, `!!float 1` as `1`, and an alias as a copy of what its anchor holds. A file that holds no document, such as one of comments only, is left as it is.
+
 As of writing, this formatter takes no configuration; as it is a completely separate formatter, it does not accept any of the [Basic Formatter config options](#configuration) and `yamlfmt` will fail if you attempt to provide those options to the `kyaml` formatter.
 
 [1]: ../pkg/yaml/
