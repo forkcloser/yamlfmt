@@ -14,6 +14,8 @@ This mode does *not* support wildcards, aka. globbing. That means with `*.yaml` 
 
 In Doublestar mode, paths are specified using wildcard patterns explained in the [doublestar](https://github.com/bmatcuk/doublestar) package. It is almost identical to bash and git's style of glob pattern specification.
 
+A pattern descends into the directories of a tree, not into its symbolic links to directories: a file is found once, by its own path. A link written in the pattern before its first wildcard is followed, as a path given by name.
+
 A file matched by a pattern is left out when it is a FIFO, a device or a socket, or a symbolic link to one. A path with no wildcard in it is a path given by name, and is read whatever it is.
 
 To enable the doublestar mode, set `match_type: doublestar` in the config file or use the `-match_type doublestar` command line flag.
