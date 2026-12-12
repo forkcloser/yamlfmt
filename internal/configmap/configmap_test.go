@@ -60,11 +60,11 @@ func TestDecode(t *testing.T) {
 			Indent: 4, Style: "plain", Nested: &nested{Extra: map[string]any{}},
 		}},
 		{"a null leaves the default", "indent:\nstyle: null\nnested: ~", defaults()},
-		{"a float truncates into an integer", "indent: 4.7", &config{
+		{"a float with no fraction is an integer", "indent: 4.0", &config{
 			Indent: 4, Style: "plain", Nested: &nested{Extra: map[string]any{}},
 		}},
-		{"a null element keeps its place", "paths: [a, ~, b]", &config{
-			Indent: 2, Style: "plain", Paths: []string{"a", "", "b"}, Nested: &nested{Extra: map[string]any{}},
+		{"an exponent with no fraction too", "indent: 4e0", &config{
+			Indent: 4, Style: "plain", Nested: &nested{Extra: map[string]any{}},
 		}},
 		{"unclaimed keys go to the inline map, folded keys to their field", "nested: {Kind: k, other: 1, Deep: {X: 1}}", &config{
 			Indent: 2, Style: "plain", Nested: &nested{Kind: "k", Extra: map[string]any{"other": 1, "Deep": map[string]any{"X": 1}}},
@@ -102,6 +102,12 @@ func TestDecodeRefusesTheWrongType(t *testing.T) {
 		{"nested: {kind: true}", "'nested.kind' expected type 'string', got unconvertible type 'bool'"},
 		{"nested: [a]", "'nested' expected a map, got 'slice'"},
 		{"indent: 99999999999999999999", "cannot unmarshal !!float"},
+		{"indent: 4.7", "'indent' expected type 'int', got unconvertible type 'float64', value: '4.7'"},
+		{"indent: -0.5", "'indent' expected type 'int', got unconvertible type 'float64', value: '-0.5'"},
+		{"indent: .nan", "'indent' expected type 'int', got unconvertible type 'float64'"},
+		{"paths: [a, ~, b]", "'paths[1]' is null"},
+		{"paths: [~]", "'paths[0]' is null"},
+		{"paths:\n  -\n", "'paths[0]' is null"},
 	} {
 		t.Run(tc.document, func(t *testing.T) {
 			t.Parallel()

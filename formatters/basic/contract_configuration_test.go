@@ -148,7 +148,7 @@ func TestContractNegativeIndentIsWrittenAsOne(t *testing.T) {
 			t.Errorf("indent 0: %q was written as %q (%v), and as %q with an indent of 4", document, zero, err, four)
 		}
 
-		for _, indent := range []any{-1, -2, -100000, math.MinInt64, -1.5} {
+		for _, indent := range []any{-1, -2, -100000, math.MinInt64} {
 			out, err := formatter(t, map[string]any{"indent": indent}).Format([]byte(document))
 			if err != nil {
 				t.Fatalf("indent %v: %q: %v", indent, document, err)
