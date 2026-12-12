@@ -19,11 +19,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/forkcloser/go-xos"
 
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
@@ -93,7 +94,7 @@ func (tc formatTestCase) Run(t *testing.T) {
 func (tc formatTestCase) readTestdataFile(path string) ([]byte, error) {
 	fullPath := filepath.Join("testdata", tc.folder, path)
 
-	content, err := os.ReadFile(fullPath)
+	content, err := xos.ReadFile(fullPath)
 	if err != nil {
 		return nil, fmt.Errorf("path %s not found", fullPath)
 	}

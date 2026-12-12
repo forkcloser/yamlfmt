@@ -19,6 +19,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/forkcloser/go-xos"
+
 	"github.com/forkcloser/yamlfmt/internal/collections"
 )
 
@@ -38,7 +40,7 @@ func (p *Path) Create() error {
 	if p.IsDir {
 		err = os.Mkdir(file, os.ModePerm)
 	} else {
-		err = os.WriteFile(file, p.Content, os.ModePerm)
+		err = xos.WriteFile(file, p.Content, os.ModePerm)
 	}
 
 	return err
@@ -78,7 +80,7 @@ func ReplicateDirectory(dir, newBase string) (Paths, error) {
 		content := []byte{}
 
 		if !info.IsDir() {
-			readContent, err := os.ReadFile(path)
+			readContent, err := xos.ReadFile(path)
 			if err != nil {
 				return err
 			}

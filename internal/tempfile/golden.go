@@ -24,6 +24,8 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
+	"github.com/forkcloser/go-xos"
+
 	"github.com/forkcloser/yamlfmt/internal/collections"
 )
 
@@ -37,15 +39,15 @@ func (g GoldenCtx) CompareGoldenFile(path string, gotContent []byte) error {
 	// If we are updating, just rewrite the file.
 	if g.Update {
 		fmt.Println("writing file: ", path)
-		return os.WriteFile(g.goldenPath(path), gotContent, os.ModePerm)
+		return xos.WriteFile(g.goldenPath(path), gotContent, os.ModePerm)
 	}
 
 	// If we are not updating, check that the content is the same.
 	goldenPath := g.goldenPath(path)
 
-	expectedContent, err := os.ReadFile(goldenPath)
+	expectedContent, err := xos.ReadFile(goldenPath)
 	if err != nil {
-		return fmt.Errorf("os.ReadFile(%q): %w", goldenPath, err)
+		return fmt.Errorf("xos.ReadFile(%q): %w", goldenPath, err)
 	}
 	// Edge case for empty stdout.
 	if gotContent == nil {
