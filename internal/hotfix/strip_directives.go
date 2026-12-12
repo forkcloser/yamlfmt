@@ -47,15 +47,19 @@ func DirectivesFromContext(ctx context.Context) []Directive {
 	return ctx.Value(contextDirectivesKey).([]Directive)
 }
 
-func MakeFeatureStripDirectives(lineSepChar string) yamlfmt.Feature {
+// MakeFeatureStripDirectives sets the directives aside before the format
+// and puts them back after it; with trim, without the spaces that end their
+// lines, which nothing else gets to trim: the directives are out of the
+// text that is formatted.
+func MakeFeatureStripDirectives(lineSepChar string, trim bool) yamlfmt.Feature {
 	return yamlfmt.Feature{
 		Name:         "Strip Directives",
-		BeforeAction: stripDirectivesFeature(lineSepChar),
+		BeforeAction: stripDirectivesFeature(lineSepChar, trim),
 		AfterAction:  restoreDirectivesFeature(lineSepChar),
 	}
 }
 
-func stripDirectivesFeature(lineSepChar string) yamlfmt.FeatureFunc {
+func stripDirectivesFeature(lineSepChar string, trim bool) yamlfmt.FeatureFunc {
 	return func(ctx context.Context, content []byte) (context.Context, []byte, error) {
 		directives := []Directive{}
 		scanner := linescan.NewScanner(content)
@@ -68,9 +72,14 @@ func stripDirectivesFeature(lineSepChar string) yamlfmt.FeatureFunc {
 		for scanner.Scan() {
 			line := scanner.Text()
 			if strings.HasPrefix(line, "%") {
+				content := line
+				if trim {
+					content = strings.TrimRight(line, " ")
+				}
+
 				directives = append(directives, Directive{
 					line:      currLine,
-					content:   line,
+					content:   content,
 					endBefore: isDocumentEnd(previous),
 				})
 			} else {
