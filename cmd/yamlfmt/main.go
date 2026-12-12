@@ -15,6 +15,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -33,7 +34,14 @@ var (
 )
 
 func main() {
-	if err := run(); err != nil {
+	err := run()
+
+	if usage, wrong := errors.AsType[*usageError](err); wrong {
+		fmt.Fprint(os.Stderr, usage.text)
+		os.Exit(2)
+	}
+
+	if err != nil {
 		// The command's own failure is its output, as before: the lint and
 		// format diffs are reported this way, not a log record.
 		fmt.Fprintln(os.Stderr, err)
@@ -44,7 +52,10 @@ func main() {
 func run() error {
 	bindArrayFlags()
 	configureHelp()
-	flag.Parse()
+
+	if asked, err := parseFlags(); asked || err != nil {
+		return err
+	}
 
 	// Every package logs through slog's default logger; the command decides
 	// what is written, where, and which -debug codes get through.
