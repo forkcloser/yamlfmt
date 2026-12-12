@@ -63,15 +63,30 @@ func tree(t *testing.T, files map[string]string) string {
 	return dir
 }
 
-// run runs the binary in dir with stdin: exit status, stdout, stderr.
+// run runs the binary in dir with stdin: exit status, stdout, stderr. No
+// configuration of the machine's is in its reach.
 func run(t *testing.T, dir, stdin string, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+
+	return runWith(t, dir, stdin, map[string]string{
+		"XDG_CONFIG_HOME": t.TempDir(), "HOME": t.TempDir(), "LOCALAPPDATA": t.TempDir(),
+	}, args...)
+}
+
+// runWith is run with the environment's variables set as given.
+func runWith(
+	t *testing.T, dir, stdin string, env map[string]string, args ...string,
+) (code int, stdout, stderr string) {
 	t.Helper()
 
 	cmd := exec.CommandContext(t.Context(), contractBinary, args...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(stdin)
 
-	cmd.Env = append(os.Environ(), "XDG_CONFIG_HOME="+t.TempDir(), "HOME="+t.TempDir())
+	cmd.Env = os.Environ()
+	for name, value := range env {
+		cmd.Env = append(cmd.Env, name+"="+value)
+	}
 
 	var out, errOut strings.Builder
 
