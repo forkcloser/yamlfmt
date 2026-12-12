@@ -39,7 +39,7 @@ The command package defines the main command engine that `cmd/yamlfmt` uses. It 
 | `line_ending`            | `lf` or `crlf` | `lf` | Parse and write the file with "lf" or "crlf" line endings. This global setting will override any formatter `line_ending` options. |
 | `doublestar`             | bool                | false         | Use [doublestar](https://github.com/bmatcuk/doublestar) for include and exclude paths. (This was the default before 0.7.0) |
 | `continue_on_error`      | bool                | false         | Continue formatting and don't exit with code 1 when there is an invalid YAML file found. |
-| `match_type`             | string              | `standard`    | Controls how `include` and `exclude` are interpreted. See [Specifying Paths][] for more details. |
+| `match_type`             | `standard`, `doublestar` or `gitignore` | `standard` | Controls how `include` and `exclude` are interpreted. Any other value fails the run. See [Specifying Paths][] for more details. |
 | `include`                | []string            | []            | The paths for the command to include for formatting. See [Specifying Paths][] for more details. |
 | `exclude`                | []string            | []            | The paths for the command to exclude from formatting. See [Specifying Paths][] for more details. |
 | `gitignore_excludes`     | bool                | false         | Use gitignore files for exclude paths. This is in addition to the patterns from the `exclude` option. |
@@ -47,7 +47,7 @@ The command package defines the main command engine that `cmd/yamlfmt` uses. It 
 | `regex_exclude`          | []string            | []            | Regex patterns to match file contents for, if the file content matches the regex the file will be excluded. Use [Go regexes](https://regex101.com/). |
 | `extensions`             | []string            | []            | The extensions to use for standard mode path collection. See [Specifying Paths][] for more details. |
 | `formatter`              | map[string]any      | `type: basic` | Formatter settings. See [Formatter](#formatter) for more details. |
-| `output_format`          | `default` or `line` | `default`     | The output format to use. See [Output docs](./output.md) for more details. |
+| `output_format`          | `default`, `line` or `gitlab` | `default` | The output format to use. Any other value fails the run. See [Output docs](./output.md) for more details. |
 
 ## Formatter
 

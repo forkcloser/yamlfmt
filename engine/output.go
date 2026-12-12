@@ -39,7 +39,7 @@ func getEngineOutput(
 	quiet, verbose bool,
 ) (fmt.Stringer, error) {
 	switch t {
-	case EngineOutputDefault:
+	case EngineOutputDefault, "":
 		return engineOutput{Operation: operation, Files: files, Quiet: quiet, Verbose: verbose}, nil
 	case EngineOutputSingeLine:
 		return engineOutputSingleLine{Operation: operation, Files: files, Quiet: quiet}, nil
@@ -48,7 +48,17 @@ func getEngineOutput(
 
 	}
 
-	return nil, fmt.Errorf("unknown output type: %s", t)
+	return nil, fmt.Errorf("unknown output_format %q: it is one of %s, %s, %s", t,
+		EngineOutputDefault, EngineOutputSingeLine, EngineOutputGitlab)
+}
+
+// usable is asked before a file is read: an unknown format found when there
+// is something to print is found after Format has rewritten the files, and
+// not at all when no file differs.
+func (t EngineOutputFormat) usable() error {
+	_, err := getEngineOutput(t, yamlfmt.OperationFormat, nil, false, false)
+
+	return err
 }
 
 type engineOutput struct {

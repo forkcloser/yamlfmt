@@ -86,7 +86,19 @@ func (c *Command) Run() error {
 	if c.Operation == yamlfmt.OperationStdin {
 		paths = []string{}
 	} else {
-		collectedPaths, err := c.collectPaths()
+		// Both are made before a path is collected: what the configuration
+		// gets wrong is the run's failure, not one more file left out.
+		collector, err := c.makePathCollector()
+		if err != nil {
+			return err
+		}
+
+		analyzer, err := c.makeAnalyzer()
+		if err != nil {
+			return err
+		}
+
+		collectedPaths, err := collector.CollectPaths()
 		if err != nil {
 			return err
 		}
@@ -98,7 +110,7 @@ func (c *Command) Run() error {
 			}
 		}
 
-		paths, err = c.analyzePaths(collectedPaths)
+		paths, _, err = analyzer.ExcludePathsByContent(collectedPaths)
 		if err != nil {
 			fmt.Printf("path analysis found the following errors:\n%v", err)
 			fmt.Println("Continuing...")
@@ -205,26 +217,6 @@ func (c *Command) getFormatter() (yamlfmt.Formatter, error) {
 	return factory.NewFormatter(c.Config.FormatterConfig.FormatterSettings)
 }
 
-func (c *Command) collectPaths() ([]string, error) {
-	collector, err := c.makePathCollector()
-	if err != nil {
-		return nil, err
-	}
-
-	return collector.CollectPaths()
-}
-
-func (c *Command) analyzePaths(paths []string) ([]string, error) {
-	analyzer, err := c.makeAnalyzer()
-	if err != nil {
-		return nil, err
-	}
-
-	includePaths, _, err := analyzer.ExcludePathsByContent(paths)
-
-	return includePaths, err
-}
-
 func (c *Command) makePathCollector() (yamlfmt.PathCollector, error) {
 	switch c.Config.MatchType {
 	case yamlfmt.MatchTypeDoublestar:
@@ -244,17 +236,25 @@ func (c *Command) makePathCollector() (yamlfmt.PathCollector, error) {
 		}
 
 		return patternFile, nil
-	default:
+	case yamlfmt.MatchTypeStandard, "":
 		return &yamlfmt.FilepathCollector{
 			Include:    c.Config.Include,
 			Exclude:    c.Config.Exclude,
 			Extensions: c.Config.Extensions,
 		}, nil
+	default:
+		return nil, fmt.Errorf("unknown match_type %q: it is one of %s, %s, %s", c.Config.MatchType,
+			yamlfmt.MatchTypeStandard, yamlfmt.MatchTypeDoublestar, yamlfmt.MatchTypeGitignore)
 	}
 }
 
 func (c *Command) makeAnalyzer() (yamlfmt.ContentAnalyzer, error) {
-	return yamlfmt.NewBasicContentAnalyzer(c.Config.RegexExclude)
+	analyzer, err := yamlfmt.NewBasicContentAnalyzer(c.Config.RegexExclude)
+	if err != nil {
+		return nil, fmt.Errorf("regex_exclude: %w", err)
+	}
+
+	return analyzer, nil
 }
 
 func readFromStdin() ([]byte, error) {
