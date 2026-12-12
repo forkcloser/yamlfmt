@@ -16,6 +16,7 @@ package yamlfmt
 
 import (
 	"regexp"
+	"slices"
 
 	"github.com/forkcloser/go-xos"
 
@@ -47,8 +48,14 @@ func NewBasicContentAnalyzer(patterns []string) (BasicContentAnalyzer, error) {
 	return analyzer, compileErrs.Combine()
 }
 
+// ExcludePathsByContent answers in path order, each path once, whatever
+// order paths came in: what it keeps is what a run reads and reports, file
+// after file. A path that cannot be read is an error and is kept, for the run
+// to report by its name.
 func (a BasicContentAnalyzer) ExcludePathsByContent(paths []string) ([]string, []string, error) {
-	pathsToFormat := collections.SliceToSet(paths)
+	paths = slices.Compact(slices.Sorted(slices.Values(paths)))
+
+	pathsToFormat := []string{}
 	pathsExcluded := []string{}
 	pathErrs := collections.Errors{}
 
@@ -56,6 +63,8 @@ func (a BasicContentAnalyzer) ExcludePathsByContent(paths []string) ([]string, [
 		content, err := xos.ReadFile(path)
 		if err != nil {
 			pathErrs = append(pathErrs, err)
+			pathsToFormat = append(pathsToFormat, path)
+
 			continue
 		}
 
@@ -76,7 +85,6 @@ func (a BasicContentAnalyzer) ExcludePathsByContent(paths []string) ([]string, [
 
 		if ignoreFound {
 			pathsExcluded = append(pathsExcluded, path)
-			pathsToFormat.Remove(path)
 
 			continue
 		}
@@ -92,9 +100,12 @@ func (a BasicContentAnalyzer) ExcludePathsByContent(paths []string) ([]string, [
 
 		if matched {
 			pathsExcluded = append(pathsExcluded, path)
-			pathsToFormat.Remove(path)
+
+			continue
 		}
+
+		pathsToFormat = append(pathsToFormat, path)
 	}
 
-	return pathsToFormat.ToSlice(), pathsExcluded, pathErrs.Combine()
+	return pathsToFormat, pathsExcluded, pathErrs.Combine()
 }
