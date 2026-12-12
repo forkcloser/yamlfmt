@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 
 	"github.com/forkcloser/yamlfmt"
@@ -183,18 +184,21 @@ func (c *Command) Run() error {
 func (c *Command) getFormatter() (yamlfmt.Formatter, error) {
 	var factoryType string
 
-	// In the existing codepaths, this value is always set. But
-	// it's a habit of mine to check anything that can possibly be nil
-	// if I remember that to be the case. :)
+	// A map of this call's own: the caller's may be nil, and is the
+	// caller's to keep as it wrote it.
+	settings := map[string]any{}
+
 	if c.Config.FormatterConfig != nil {
 		factoryType = c.Config.FormatterConfig.Type
 
-		// The line ending set within the formatter settings takes precedence over setting
-		// it from the top level config. If it's not set in formatter settings, then
-		// we use the value from the top level.
-		if _, ok := c.Config.FormatterConfig.FormatterSettings["line_ending"]; !ok {
-			c.Config.FormatterConfig.FormatterSettings["line_ending"] = c.Config.LineEnding
-		}
+		maps.Copy(settings, c.Config.FormatterConfig.FormatterSettings)
+	}
+
+	// The line ending set within the formatter settings takes precedence over setting
+	// it from the top level config. If it's not set in formatter settings, then
+	// we use the value from the top level.
+	if _, ok := settings["line_ending"]; !ok {
+		settings["line_ending"] = c.Config.LineEnding
 	}
 
 	factory, err := c.Registry.GetFactory(factoryType)
@@ -202,7 +206,7 @@ func (c *Command) getFormatter() (yamlfmt.Formatter, error) {
 		return nil, err
 	}
 
-	return factory.NewFormatter(c.Config.FormatterConfig.FormatterSettings)
+	return factory.NewFormatter(settings)
 }
 
 func (c *Command) collectPaths() ([]string, error) {
