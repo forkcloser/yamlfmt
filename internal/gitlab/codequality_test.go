@@ -57,8 +57,8 @@ func TestCodeQuality(t *testing.T) {
 				},
 			},
 			wantOK: true,
-			// SHA256 of diff.Diff.Original
-			wantFingerprint: "05088f1c296b4fd999a1efe48e4addd0f962a8569afbacc84c44630d47f09330",
+			// SHA256 of the path, a zero byte and diff.Diff.Original
+			wantFingerprint: "c1626bac9575df57119ac08a7532fda40b190a14131513213a3f36e7d24125a5",
 		},
 	}
 
@@ -178,8 +178,8 @@ func TestCodeQuality_DetectChangedLines_FromTestdata(t *testing.T) {
 			name:      "only change is appending a last line",
 			dir:       "append_last_line",
 			wantOK:    true,
-			wantBegin: 3,
-			wantEnd:   3,
+			wantBegin: 2,
+			wantEnd:   2,
 		},
 	}
 

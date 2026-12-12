@@ -44,14 +44,24 @@ Example:
   {
     "description": "Not formatted correctly, run yamlfmt to resolve.",
     "check_name": "yamlfmt",
-    "fingerprint": "c1dddeed9a8423b815cef59434fe3dea90d946016c8f71ecbd7eb46c528c0179",
+    "fingerprint": "a134d39f4bf29b4a8bf979fc00a7f7b7ed0e4f200da83bbe5eaae7e9b88b2a81",
     "severity": "major",
     "location": {
-      "path": ".gitlab-ci.yml"
+      "path": "needs_format.yaml",
+      "lines": {
+        "begin": 3,
+        "end": 4
+      }
     }
-  },
+  }
 ]
 ```
+
+Each file that is not formatted is one finding:
+
+* `fingerprint` is a hash of the file's path and of its content, so two files that hold the same bytes are two findings.
+* `location.path` is the path the file was found at, with forward slashes and without a leading `./`. GitLab expects a path relative to the repository: run `yamlfmt` from the repository's root, on relative paths.
+* `location.lines` are the first and the last line of the file that formatting would change. Where formatting only adds lines, it is the line they would be added at.
 
 To use in a GitLab CI pipeline, first write the Code Quality report to a file, then upload the file as a Code Quality artifact.
 Abbreviated example:
