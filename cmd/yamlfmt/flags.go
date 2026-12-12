@@ -15,8 +15,11 @@
 package main
 
 import (
+	"bytes"
+	"errors"
 	"flag"
 	"fmt"
+	"os"
 	"runtime"
 	"strings"
 
@@ -97,9 +100,47 @@ func (a *arrayFlag) Set(value string) error {
 	return nil
 }
 
+// usageError is a command line the flags cannot be read from: its text, the
+// error and the usage, is the whole of what the command says, with exit 2.
+type usageError struct {
+	text string
+}
+
+func (e *usageError) Error() string {
+	return e.text
+}
+
+// parseFlags reads the command line. The usage text goes to one stream, all
+// of it: stdout when it was asked for, in which case asked is true and there
+// is nothing more to do, and into the error when the command line is wrong.
+func parseFlags() (asked bool, err error) {
+	var said bytes.Buffer
+
+	flag.CommandLine.Init(os.Args[0], flag.ContinueOnError)
+	flag.CommandLine.SetOutput(&said)
+
+	// Whatever is printed after this is asked for.
+	defer flag.CommandLine.SetOutput(os.Stdout)
+
+	err = flag.CommandLine.Parse(os.Args[1:])
+
+	switch {
+	case err == nil:
+		return false, nil
+	case errors.Is(err, flag.ErrHelp):
+		if _, err := os.Stdout.Write(said.Bytes()); err != nil {
+			return true, fmt.Errorf("writing the usage: %w", err)
+		}
+
+		return true, nil
+	default:
+		return false, &usageError{text: said.String()}
+	}
+}
+
 func configureHelp() {
 	flag.Usage = func() { //nolint:reassign // flag.Usage is the flag package's documented hook for custom help
-		fmt.Println(`yamlfmt is a simple command line tool for formatting yaml files.
+		fmt.Fprintln(flag.CommandLine.Output(), `yamlfmt is a simple command line tool for formatting yaml files.
 
 	Arguments:
 
