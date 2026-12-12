@@ -47,6 +47,8 @@ cat x.yaml | yamlfmt -in
 
 This mode is enabled through the `-dry` flag. This will collect all paths that match the include patterns and run them through formatting, printing each file that had a formatting diff to stdout. This mode is affected by the `-quiet` flag, where only the paths of the files with diffs will be printed.
 
+Standard output carries that report and nothing else, in the [output format](./output.md) asked for: what a run has to say beside it (a file whose metadata is not understood, a file `continue_on_error` passes over) goes to standard error. When no file differs, the report is `No files will be changed.` in the `default` format (nothing with `-quiet`), nothing in the `line` format, and the empty array `[]` in the `gitlab` format.
+
 ### Lint
 
 This mode is enabled through the `-lint` flag. This will collect all paths that match the include patterns and run them through formatting, and will exit with code 1 (fail) if any files have formatting differences, outputting the diffs to stdout. This mode is also affected by the `-quiet` flag, where only the paths of the files with diffs will be printed.

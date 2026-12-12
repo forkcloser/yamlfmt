@@ -88,12 +88,16 @@ func (eo engineOutput) String() string {
 			msg = "The following files had formatting differences:"
 		}
 	case yamlfmt.OperationDry:
-		if len(eo.Files) > 0 {
+		if eo.Files.ChangedCount() == 0 {
 			if eo.Quiet {
-				msg = "The following files would be formatted:"
+				return ""
 			}
-		} else {
-			return "No files will be formatted."
+
+			return "No files will be changed.\n"
+		}
+
+		if eo.Quiet {
+			msg = "The following files would be formatted:"
 		}
 	}
 
@@ -145,16 +149,14 @@ type engineOutputGitlab struct {
 }
 
 func (eo engineOutputGitlab) String() string {
-	var findings []gitlab.CodeQuality
+	// Not nil: a report with no finding is the array [], a file a reader of
+	// JSON takes.
+	findings := []gitlab.CodeQuality{}
 
 	for _, file := range eo.Files {
 		if cq, ok := gitlab.NewCodeQuality(*file); ok {
 			findings = append(findings, cq)
 		}
-	}
-
-	if len(findings) == 0 {
-		return ""
 	}
 
 	slices.SortFunc(findings, func(a, b gitlab.CodeQuality) int {

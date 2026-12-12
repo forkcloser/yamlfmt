@@ -119,8 +119,9 @@ func (c *Command) Run() error {
 
 		paths, _, err = analyzer.ExcludePathsByContent(collectedPaths)
 		if err != nil {
-			fmt.Printf("path analysis found the following errors:\n%v", err)
-			fmt.Println("Continuing...")
+			// Standard output is the report's, whole.
+			fmt.Fprintf(os.Stderr, "path analysis found the following errors:\n%v", err)
+			fmt.Fprintln(os.Stderr, "Continuing...")
 		}
 	}
 
@@ -152,11 +153,7 @@ func (c *Command) Run() error {
 			return err
 		}
 
-		if out != nil {
-			fmt.Print(out)
-		} else if !c.Quiet {
-			fmt.Println("No files will be changed.")
-		}
+		fmt.Print(out)
 	case yamlfmt.OperationStdin:
 		stdinYaml, err := readFromStdin()
 		if err != nil {
