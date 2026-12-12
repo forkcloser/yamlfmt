@@ -77,7 +77,7 @@ The `basic` formatter is the default formatter that takes the data provided, ser
 
 | Key                         | Type           | Default | Description |
 |:----------------------------|:---------------|:--------|:------------|
-| `indent`                    | int            | 2       | The indentation level in spaces to use for the formatted YAML. |
+| `indent`                    | int            | 2       | The indentation level in spaces to use for the formatted YAML, from 2 to 9. 0 is written as 4, and any other value outside that range as 2. |
 | `include_document_start`    | bool           | false   | Include `---` at document start. |
 | `line_ending`               | `lf` or `crlf` | `lf` | Parse and write the file with "lf" or "crlf" line endings. This setting will be overwritten by the global `line_ending`. |
 | `retain_line_breaks`        | bool           | false   | Retain line breaks in formatted YAML. |

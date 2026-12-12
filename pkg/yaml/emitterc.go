@@ -374,6 +374,13 @@ func yaml_emitter_emit_stream_start(emitter *yaml_emitter_t, event *yaml_event_t
 		emitter.best_indent = 2
 	}
 
+	// An array indent that is not set is the indent as it is written, not
+	// as it was asked for: set from that, sequences alone would be indented
+	// by an indent outside 2 to 9.
+	if emitter.best_array_indent < 1 {
+		emitter.best_array_indent = emitter.best_indent
+	}
+
 	if emitter.best_width >= 0 && emitter.best_width <= emitter.best_indent*2 {
 		emitter.best_width = 80
 	}

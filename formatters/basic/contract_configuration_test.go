@@ -63,7 +63,7 @@ func documents() []string {
 func TestContractNoConfigurationValueCrashes(t *testing.T) {
 	t.Parallel()
 
-	spaces := []string{"pad_line_comments", "array_indent", "indent"}
+	spaces := []string{"pad_line_comments", "array_indent"}
 
 	beside := []map[string]any{
 		nil,
@@ -80,13 +80,12 @@ func TestContractNoConfigurationValueCrashes(t *testing.T) {
 	for name, factory := range factories {
 		for _, option := range options() {
 			for _, value := range values() {
-				// Not tried, at the end of an int's range: none of the
-				// three crashes. pad_line_comments writes spaces without
-				// end before a comment. array_indent, and indent when no
-				// array_indent is set, do so before the items of a
-				// sequence at the root under indent_root_array; under a
-				// mapping the count overflows and the items are written at
-				// column 0, which no longer parses.
+				// Not tried, at the end of an int's range: neither of the
+				// two crashes. pad_line_comments writes spaces without
+				// end before a comment. array_indent does so before the
+				// items of a sequence at the root under indent_root_array;
+				// under a mapping the count overflows and the items are
+				// written at column 0, which no longer parses.
 				if value == math.MaxInt64 && slices.Contains(spaces, option) {
 					continue
 				}
