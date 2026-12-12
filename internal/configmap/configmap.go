@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"reflect"
 	"slices"
 	"strings"
@@ -126,21 +127,15 @@ func normalizeValue(value any, fieldType reflect.Type, name string) (any, []stri
 		return normalize(nested, target, name+".")
 	}
 
-	if problems := check(value, fieldType, name); len(problems) > 0 {
-		return value, problems
-	}
-
-	if items, isList := value.([]any); isList && target.Kind() == reflect.Slice {
-		return zeroNulls(items, target.Elem()), nil
-	}
-
-	return value, nil
+	return value, check(value, fieldType, name)
 }
 
 // check refuses a value its field's type cannot hold as it is: a string field
-// takes a string, a bool field a bool, an integer field a number (a float
-// truncates), a list a list of what its elements take, and a struct only the
-// map normalizeValue already took.
+// takes a string, a bool field a bool, an integer field a number with no
+// fraction, a list a list of what its elements take and no null, and a struct
+// only the map normalizeValue already took. YAML would cut 2.9 down to 2, and
+// a null element read as the empty string is a pattern that matches
+// everything where the list is one of patterns.
 func check(value any, fieldType reflect.Type, name string) []string {
 	fieldType = indirectType(fieldType)
 	valueType := reflect.TypeOf(value)
@@ -153,7 +148,7 @@ func check(value any, fieldType reflect.Type, name string) []string {
 	case reflect.Bool:
 		accepted = valueType.Kind() == reflect.Bool
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		accepted = isNumber(valueType.Kind())
+		accepted = isNumber(valueType.Kind()) && whole(value)
 	case reflect.Struct:
 		return []string{fmt.Sprintf("'%s' expected a map, got '%s'", name, valueType.Kind())}
 	case reflect.Slice:
@@ -165,9 +160,12 @@ func check(value any, fieldType reflect.Type, name string) []string {
 		var problems []string
 
 		for i, item := range items {
-			if item != nil {
-				problems = append(problems, check(item, fieldType.Elem(), fmt.Sprintf("%s[%d]", name, i))...)
+			if item == nil {
+				problems = append(problems, fmt.Sprintf("'%s[%d]' is null", name, i))
+				continue
 			}
+
+			problems = append(problems, check(item, fieldType.Elem(), fmt.Sprintf("%s[%d]", name, i))...)
 		}
 
 		return problems
@@ -194,20 +192,11 @@ func isNumber(kind reflect.Kind) bool {
 	}
 }
 
-// zeroNulls returns items with each null replaced by the element type's zero
-// value: YAML would drop a null element from the list instead of keeping its
-// place.
-func zeroNulls(items []any, elemType reflect.Type) []any {
-	out := make([]any, len(items))
-	for i, item := range items {
-		if item == nil {
-			item = reflect.Zero(elemType).Interface()
-		}
+// whole says whether value, a number, has no fraction.
+func whole(value any) bool {
+	number := reflect.ValueOf(value)
 
-		out[i] = item
-	}
-
-	return out
+	return !number.CanFloat() || number.Float() == math.Trunc(number.Float())
 }
 
 // match finds the key of data that names the tag: the tag itself, else the
