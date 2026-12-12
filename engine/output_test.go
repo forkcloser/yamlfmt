@@ -122,11 +122,13 @@ func TestGitlabOutputKeepsFindingsWhole(t *testing.T) {
 			t.Fatalf("%d findings, want 2", len(findings))
 		}
 
-		if findings[0].Location.Path != filepath.Join(dir, "a.yaml") || findings[0].Location.Lines.Begin != 1 {
+		if findings[0].Location.Path != filepath.ToSlash(filepath.Join(dir, "a.yaml")) ||
+			findings[0].Location.Lines.Begin != 1 {
 			t.Fatalf("first finding: %+v; want a.yaml at line 1", findings[0])
 		}
 
-		if findings[1].Location.Path != filepath.Join(dir, "b.yaml") || findings[1].Location.Lines.Begin != 3 {
+		if findings[1].Location.Path != filepath.ToSlash(filepath.Join(dir, "b.yaml")) ||
+			findings[1].Location.Lines.Begin != 3 {
 			t.Fatalf("second finding: %+v; want b.yaml at line 3", findings[1])
 		}
 

@@ -16,10 +16,10 @@
 package gitlab
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
-	"strings"
+	"path/filepath"
 
 	"github.com/forkcloser/yamlfmt"
 )
@@ -55,15 +55,17 @@ func NewCodeQuality(diff yamlfmt.FileDiff) (CodeQuality, bool) {
 		return CodeQuality{}, false
 	}
 
-	begin, end := detectChangedLines(&diff)
+	// GitLab matches a finding to a file by this path: no "./" before it, forward slashes.
+	path := filepath.ToSlash(filepath.Clean(diff.Path))
+	begin, end := changedLines(diff.Diff.Original, diff.Diff.Formatted)
 
 	return CodeQuality{
 		Description: "Not formatted correctly, run yamlfmt to resolve.",
 		Name:        "yamlfmt",
-		Fingerprint: fingerprint(diff),
+		Fingerprint: fingerprint(path, diff.Diff.Original),
 		Severity:    Major,
 		Location: Location{
-			Path: diff.Path,
+			Path: path,
 			Lines: &Lines{
 				Begin: begin,
 				End:   &end,
@@ -72,51 +74,45 @@ func NewCodeQuality(diff yamlfmt.FileDiff) (CodeQuality, bool) {
 	}, true
 }
 
-// detectChangedLines finds the first and last lines that differ between original and formatted content.
-func detectChangedLines(diff *yamlfmt.FileDiff) (begin, end int) {
-	original := strings.Split(string(diff.Diff.Original), "\n")
-	formatted := strings.Split(string(diff.Diff.Formatted), "\n")
+// changedLines returns the first and the last line of original that formatted
+// does not keep as it is. Where formatted only adds lines, both are the line
+// they are added at, or the last line when they are added after it: a line the
+// file does not have is nowhere to show a finding.
+func changedLines(original, formatted []byte) (begin, end int) {
+	was, now := lines(original), lines(formatted)
 
-	maxLines := max(len(original), len(formatted))
-
-	begin = -1
-	end = -1
-
-	for i := 0; i < maxLines; i++ {
-		origLine := ""
-		fmtLine := ""
-
-		if i < len(original) {
-			origLine = original[i]
-		}
-
-		if i < len(formatted) {
-			fmtLine = formatted[i]
-		}
-
-		if origLine != fmtLine {
-			if begin == -1 {
-				begin = i + 1
-			}
-
-			end = i + 1
-		}
+	head := 0
+	for head < len(was) && head < len(now) && bytes.Equal(was[head], now[head]) {
+		head++
 	}
 
-	if begin == -1 {
-		begin = 1
-		end = 1
+	tail := 0
+	for tail < len(was)-head && tail < len(now)-head && bytes.Equal(was[len(was)-1-tail], now[len(now)-1-tail]) {
+		tail++
 	}
+
+	begin = min(head+1, len(was))
+	end = max(len(was)-tail, begin)
 
 	return begin, end
 }
 
-// fingerprint returns a 256-bit SHA256 hash of the original unformatted file.
-// This is used to uniquely identify a code quality finding.
-func fingerprint(diff yamlfmt.FileDiff) string {
+// lines returns the lines of text, of which there is always one: an empty file
+// has a first line as far as a report goes.
+func lines(text []byte) [][]byte {
+	return bytes.Split(bytes.TrimSuffix(text, []byte("\n")), []byte("\n"))
+}
+
+// fingerprint identifies the finding of one file. GitLab shows the findings
+// that share a fingerprint as a single entry, so the path is part of it: two
+// files often hold the same bytes.
+func fingerprint(path string, original []byte) string {
 	hash := sha256.New()
 
-	fmt.Fprint(hash, diff.Diff.GetOriginal())
+	hash.Write([]byte(path))
+	// No path holds a zero byte, so no path and content read as another pair.
+	hash.Write([]byte{0})
+	hash.Write(original)
 
 	return hex.EncodeToString(hash.Sum(nil))
 }
