@@ -6,6 +6,8 @@
 
 In standard path mode, you can specify a file or directory path directly. If specifying a file, it will simply include the file. If specifying a directory, it will include every file with the correct extension (as specified in `extensions`, default is `yml` and `yaml`).
 
+A symbolic link to a directory, given by name, is the directory it leads to. One found in a directory is not followed.
+
 A file found in a directory is left out when it is a FIFO, a device or a socket, or a symbolic link to one or to a directory: only a path given by name is read whatever it is.
 
 This mode does *not* support wildcards, aka. globbing. That means with `*.yaml` yamlfmt will look for a file named asterisk dot yaml. If you require globbing, use the [Doublestar mode](#doublestar) instead.
