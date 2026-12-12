@@ -21,7 +21,7 @@ func TestPathInPatternForm(t *testing.T) {
 
 	for _, tc := range []struct{ name, pattern, path, want string }{
 		{"under the directory, relative pattern", "z/**/*.yaml", filepath.Join(cwd, "z", "a.yaml"), filepath.Join("z", "a.yaml")},
-		{"outside the directory, relative pattern", "z/**/*.yaml", outside, outside},
+		{"outside the directory, relative pattern", "../other/**", outside, filepath.Join("..", "other", "z", "a.yaml")},
 		{"a two-dot sibling, relative pattern", "..x/**", sibling, filepath.Join("..x", "a.yaml")},
 		{"the directory itself, relative pattern", "**", cwd, "."},
 		{"relative path, absolute pattern", filepath.Join(cwd, "**"), filepath.Join("z", "a.yaml"), filepath.Join(cwd, "z", "a.yaml")},

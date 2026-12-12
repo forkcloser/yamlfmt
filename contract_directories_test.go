@@ -23,7 +23,12 @@ func under(t *testing.T, root string, collector yamlfmt.PathCollector) []string 
 	names := make([]string, 0, len(paths))
 
 	for _, path := range paths {
-		rel, err := filepath.Rel(root, path)
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		rel, err := filepath.Rel(root, abs)
 		if err != nil {
 			t.Fatal(err)
 		}
