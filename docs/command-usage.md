@@ -63,7 +63,7 @@ These flags adjust the command's mode of operation. All of these flags are boole
 | :------------ | :--------------- | :-------------------------- | :-------------------------------------------------------- |
 | Help          | `-help`          | `yamlfmt -help`             | Print the command usage information.                      |
 | Print Version | `-version`       | `yamlfmt -version`          | Print the yamlfmt version.                                |
-| Print Config  | `-print_conf`    | `yamlfmt -print_conf`       | Print the merged configuration to use.                    |
+| Print Config  | `-print_conf`    | `yamlfmt -print_conf`       | Print the merged configuration to use. No path is collected and no other file is read. |
 | Dry Run       | `-dry`           | `yamlfmt -dry .`            | Use [Dry Run](#dry-run) mode                              |
 | Lint          | `-lint`          | `yamlfmt -lint .`           | Use [Lint](#lint) mode                                    |
 | Read Stdin    | `-in`            | `cat x.yaml \| yamlfmt -in` | Read input from stdin and output result to stdout.        |
