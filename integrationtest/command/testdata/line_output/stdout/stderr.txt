@@ -1,2 +1,1 @@
-x.yaml: formatting difference found
-
+formatting differences found

@@ -176,7 +176,7 @@ func TestContractStdin(t *testing.T) {
 }
 
 // TestContractLintAndDry: -lint exits 1 with the differing files and
-// their diffs on stderr and rewrites nothing, 0 when none differs; -dry
+// their diffs on stdout and rewrites nothing, 0 when none differs; -dry
 // prints each differing file's formatted output on stdout and rewrites
 // nothing; -q names the files alone.
 func TestContractLintAndDry(t *testing.T) {
@@ -185,7 +185,8 @@ func TestContractLintAndDry(t *testing.T) {
 	dir := tree(t, map[string]string{"a.yaml": messy, "b.yaml": tidy})
 
 	code, stdout, stderr := run(t, dir, "", "-lint", ".")
-	if code != 1 || stdout != "" || !strings.Contains(stderr, "a.yaml") || strings.Contains(stderr, "b.yaml") {
+	if code != 1 || !strings.Contains(stdout, "a.yaml") || strings.Contains(stdout, "b.yaml") ||
+		strings.Contains(stderr, "a.yaml") {
 		t.Errorf("-lint: exit %d stdout %q stderr %q", code, stdout, stderr)
 	}
 

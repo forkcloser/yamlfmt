@@ -53,6 +53,8 @@ Standard output carries that report and nothing else, in the [output format](./o
 
 This mode is enabled through the `-lint` flag. This will collect all paths that match the include patterns and run them through formatting, and will exit with code 1 (fail) if any files have formatting differences, outputting the diffs to stdout. This mode is also affected by the `-quiet` flag, where only the paths of the files with diffs will be printed.
 
+The report on standard output is in the [output format](./output.md) asked for, and alone there, as a dry run's is; standard error says `formatting differences found`. When no file differs, the exit code is 0 and the report is nothing in the `default` and `line` formats, and `[]` in the `gitlab` format.
+
 ## Flags
 
 All flags must be specified **before** any path arguments.

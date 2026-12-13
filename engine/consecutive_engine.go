@@ -71,21 +71,19 @@ func (e *ConsecutiveEngine) Format(paths []string) (fmt.Stringer, error) {
 	return getEngineOutput(e.OutputFormat, yamlfmt.OperationFormat, formatDiffs, e.Quiet, e.Verbose)
 }
 
-func (e *ConsecutiveEngine) Lint(paths []string) (fmt.Stringer, error) {
+func (e *ConsecutiveEngine) Lint(paths []string) (fmt.Stringer, bool, error) {
 	if err := e.OutputFormat.usable(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
 	formatDiffs, formatErrs := e.formatAll(paths)
 	if len(formatErrs) > 0 {
-		return nil, formatErrs
+		return nil, false, formatErrs
 	}
 
-	if formatDiffs.ChangedCount() == 0 {
-		return nil, nil //nolint:nilnil // a nil result is the Engine's "nothing changed"; for Lint, a non-nil one fails the run
-	}
+	report, err := getEngineOutput(e.OutputFormat, yamlfmt.OperationLint, formatDiffs, e.Quiet, e.Verbose)
 
-	return getEngineOutput(e.OutputFormat, yamlfmt.OperationLint, formatDiffs, e.Quiet, e.Verbose)
+	return report, formatDiffs.ChangedCount() > 0, err
 }
 
 func (e *ConsecutiveEngine) DryRun(paths []string) (fmt.Stringer, error) {

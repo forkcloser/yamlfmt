@@ -69,50 +69,48 @@ type engineOutput struct {
 }
 
 func (eo engineOutput) String() string {
-	var msg string
-
-	switch eo.Operation {
-	case yamlfmt.OperationFormat:
+	if eo.Operation == yamlfmt.OperationFormat {
 		// Formatting only produces output in verbose mode.
 		if !eo.Verbose {
 			return ""
 		}
 
-		msg = "The following files were modified:\n"
-		msg += eo.Files.StrOutputQuiet()
+		return "The following files were modified:\n" + eo.Files.StrOutputQuiet()
+	}
 
-		return msg
-	case yamlfmt.OperationLint:
-		msg = "The following formatting differences were found:"
-		if eo.Quiet {
-			msg = "The following files had formatting differences:"
-		}
-	case yamlfmt.OperationDry:
-		if eo.Files.ChangedCount() == 0 {
-			if eo.Quiet {
-				return ""
-			}
-
-			return "No files will be changed.\n"
+	if eo.Files.ChangedCount() == 0 {
+		// A lint that finds nothing says nothing; a dry run says so.
+		if eo.Quiet || eo.Operation != yamlfmt.OperationDry {
+			return ""
 		}
 
-		if eo.Quiet {
-			msg = "The following files would be formatted:"
-		}
+		return "No files will be changed.\n"
 	}
 
 	var result string
-	if msg != "" {
-		result += msg + "\n\n"
+	if header := eo.header(); header != "" {
+		result = header + "\n\n"
 	}
 
 	if eo.Quiet {
-		result += eo.Files.StrOutputQuiet()
-	} else {
-		result += eo.Files.StrOutput() + "\n"
+		return result + eo.Files.StrOutputQuiet()
 	}
 
-	return result
+	return result + eo.Files.StrOutput() + "\n"
+}
+
+// header is the line above the files that differ.
+func (eo engineOutput) header() string {
+	switch {
+	case eo.Operation == yamlfmt.OperationLint && eo.Quiet:
+		return "The following files had formatting differences:"
+	case eo.Operation == yamlfmt.OperationLint:
+		return "The following formatting differences were found:"
+	case eo.Quiet:
+		return "The following files would be formatted:"
+	default:
+		return ""
+	}
 }
 
 type engineOutputSingleLine struct {
