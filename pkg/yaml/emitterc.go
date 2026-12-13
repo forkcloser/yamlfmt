@@ -664,6 +664,10 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 			return false
 		}
 
+		if !yaml_emitter_trail_nested_flow(emitter) {
+			return false
+		}
+
 		if !yaml_emitter_process_foot_comment(emitter) {
 			return false
 		}
@@ -795,6 +799,10 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		}
 
 		if !yaml_emitter_process_line_comment(emitter) {
+			return false
+		}
+
+		if !yaml_emitter_trail_nested_flow(emitter) {
 			return false
 		}
 
@@ -1010,6 +1018,29 @@ func yaml_emitter_release_flow_head(emitter *yaml_emitter_t) {
 	if len(head) > 0 {
 		emitter.head_comment = yaml_emitter_join_comments(head, emitter.head_comment)
 	}
+}
+
+// yaml_emitter_trail_nested_flow writes the comma after a flow collection
+// that is another's item or value, when its foot comment is pending, as the
+// comma is written before a scalar's foot there. The foot written first
+// read back as the next item's head.
+func yaml_emitter_trail_nested_flow(emitter *yaml_emitter_t) bool {
+	if len(emitter.foot_comment) == 0 {
+		return true
+	}
+
+	top := len(emitter.states) - 1
+
+	switch emitter.states[top] {
+	case yaml_EMIT_FLOW_SEQUENCE_ITEM_STATE:
+		emitter.states[top] = yaml_EMIT_FLOW_SEQUENCE_TRAIL_ITEM_STATE
+	case yaml_EMIT_FLOW_MAPPING_KEY_STATE:
+		emitter.states[top] = yaml_EMIT_FLOW_MAPPING_TRAIL_KEY_STATE
+	default:
+		return true
+	}
+
+	return yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false)
 }
 
 // yaml_emitter_join_comments is a and b as one comment, on their own lines.

@@ -111,3 +111,41 @@ func TestContractCommentsBeforeTheLastFlowValueAreKept(t *testing.T) {
 		}
 	}
 }
+
+// TestContractANestedFlowCollectionsFootFollowsItsComma: the foot comment
+// of a flow collection that is an item of another is written after the
+// comma that follows the collection, as a scalar's is, with an empty line
+// before the next item; written before the comma it read back as that
+// item's head. A line comment stays after the closing bracket. What is
+// written is written the same again.
+func TestContractANestedFlowCollectionsFootFollowsItsComma(t *testing.T) {
+	t.Parallel()
+
+	f := formatter(t, nil)
+
+	for in, want := range map[string]string{
+		"[{a: 0}\n#y\n\n#z\n, 1]":          "[{a: 0},\n  #y\n\n  #z\n  1]\n",
+		"[{a: 0,\n  #x\n\n  #y\n}, 1]":     "[{a: 0,\n    #x\n},\n  #y\n\n  1]\n",
+		"[[0]\n#y\n\n, 1]":                 "[[0],\n  #y\n\n  1]\n",
+		"[{a: 0}\n#y\n]":                   "[{a: 0},\n  #y\n]\n",
+		"[{a: 0} #l\n#y\n\n, 1]":           "[{a: 0} #l\n,\n  #y\n\n  1]\n",
+		"[[0] #l\n#y\n\n, 1]":              "[[0] #l\n,\n  #y\n\n  1]\n",
+		"[[{a: 0}\n#y\n\n, 1]\n#z\n\n, 2]": "[[{a: 0},\n    #y\n\n    1],\n  #z\n\n  2]\n",
+		"k: [{a: 0}\n#y\n\n, 1]\nl: 2\n":   "k: [{a: 0},\n  #y\n\n  1]\nl: 2\n",
+		"{a: [{b: 0}\n#y\n\n, 1], c: 2}":   "{a: [{b: 0},\n    #y\n\n    1], c: 2}\n",
+	} {
+		out, err := f.Format([]byte(in))
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+
+		if string(out) != want {
+			t.Errorf("%q was written as %q, want %q", in, out, want)
+		}
+
+		again, err := f.Format(out)
+		if err != nil || !bytes.Equal(again, out) {
+			t.Errorf("%q was written as %q, and that as %q (%v)", in, out, again, err)
+		}
+	}
+}
