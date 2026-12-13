@@ -14,7 +14,16 @@
 
 package kyaml
 
-import "github.com/forkcloser/yamlfmt"
+import (
+	"github.com/forkcloser/yamlfmt"
+	"github.com/forkcloser/yamlfmt/internal/configmap"
+)
+
+// settings is what the formatter is given: the line ending the command
+// hands every formatter, and nothing of its own.
+type settings struct {
+	LineEnding yamlfmt.LineBreakStyle `yaml:"line_ending"`
+}
 
 type KYAMLFormatterFactory struct{}
 
@@ -22,6 +31,10 @@ func (f *KYAMLFormatterFactory) Type() string {
 	return KYAMLFormatterType
 }
 
-func (f *KYAMLFormatterFactory) NewFormatter(configData map[string]interface{}) (yamlfmt.Formatter, error) {
+func (f *KYAMLFormatterFactory) NewFormatter(configData map[string]any) (yamlfmt.Formatter, error) {
+	if err := configmap.Decode(configData, &settings{}); err != nil {
+		return nil, err //nolint:wrapcheck // the problems are worded for whoever wrote the keys
+	}
+
 	return &KYAMLFormatter{}, nil
 }

@@ -1,7 +1,9 @@
 package configmap_test
 
 import (
+	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,12 +18,17 @@ type nested struct {
 	Extra map[string]any `yaml:",inline"`
 }
 
+type closed struct {
+	Kind string `yaml:"kind"`
+}
+
 type config struct {
 	Indent int      `yaml:"indent"`
 	Strict bool     `yaml:"strict"`
 	Style  style    `yaml:"style"`
 	Paths  []string `yaml:"paths"`
 	Nested *nested  `yaml:"nested,omitempty"`
+	Closed *closed  `yaml:"closed,omitempty"`
 }
 
 func defaults() *config {
@@ -56,9 +63,6 @@ func TestDecode(t *testing.T) {
 		{"a key matches its tag regardless of case", "Indent: 4\nSTRICT: true", &config{
 			Indent: 4, Strict: true, Style: "plain", Nested: &nested{Extra: map[string]any{}},
 		}},
-		{"the exact key wins over a folded one", "INDENT: 6\nindent: 4", &config{
-			Indent: 4, Style: "plain", Nested: &nested{Extra: map[string]any{}},
-		}},
 		{"a null leaves the default", "indent:\nstyle: null\nnested: ~", defaults()},
 		{"a float with no fraction is an integer", "indent: 4.0", &config{
 			Indent: 4, Style: "plain", Nested: &nested{Extra: map[string]any{}},
@@ -69,7 +73,6 @@ func TestDecode(t *testing.T) {
 		{"unclaimed keys go to the inline map, folded keys to their field", "nested: {Kind: k, other: 1, Deep: {X: 1}}", &config{
 			Indent: 2, Style: "plain", Nested: &nested{Kind: "k", Extra: map[string]any{"other": 1, "Deep": map[string]any{"X": 1}}},
 		}},
-		{"unknown keys are ignored", "unknown: 1", defaults()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -115,6 +118,45 @@ func TestDecodeRefusesTheWrongType(t *testing.T) {
 			_, err := decode(t, tc.document)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want an error containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestDecodeRefusesAKeyNoFieldClaims: where the struct has no inline map, a
+// key that names no field is a problem, null or not, and with or without
+// one so are two keys that name one field, each in its case: neither is a
+// setting left at its default.
+func TestDecodeRefusesAKeyNoFieldClaims(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		document string
+		want     []string
+	}{
+		{"unknown: 1", []string{"'unknown' is not a key of the configuration"}},
+		{"unknown: ~", []string{"'unknown' is not a key of the configuration"}},
+		{"indnet: 4\nstrict: true\npath: [a]", []string{
+			"'indnet' is not a key of the configuration", "'path' is not a key of the configuration",
+		}},
+		{"closed: {kindd: k}", []string{"'closed.kindd' is not a key of the configuration"}},
+		{"INDENT: 6\nindent: 4", []string{"'INDENT' and 'indent' are one key"}},
+		{"INDENT: 6\nIndent: ~", []string{"'INDENT' and 'Indent' are one key"}},
+		{"closed: {Kind: a, KIND: b, kind: c}", []string{"'closed.KIND' and 'closed.Kind' and 'closed.kind' are one key"}},
+		{"nested: {Kind: a, kind: b, other: 1}", []string{"'nested.Kind' and 'nested.kind' are one key"}},
+	} {
+		t.Run(tc.document, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := decode(t, tc.document)
+
+			problems, ok := errors.AsType[*configmap.Error](err)
+			if !ok {
+				t.Fatalf("got %v, want the problems %q", err, tc.want)
+			}
+
+			if got := slices.Sorted(slices.Values(problems.Problems)); !slices.Equal(got, tc.want) {
+				t.Errorf("got %q, want %q", got, tc.want)
 			}
 		})
 	}

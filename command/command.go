@@ -20,6 +20,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"strings"
 
 	"github.com/forkcloser/yamlfmt"
 	"github.com/forkcloser/yamlfmt/engine"
@@ -219,7 +220,13 @@ func (c *Command) getFormatter() (yamlfmt.Formatter, error) {
 	// The line ending set within the formatter settings takes precedence over setting
 	// it from the top level config. If it's not set in formatter settings, then
 	// we use the value from the top level.
-	if _, ok := settings["line_ending"]; !ok {
+	// In whatever case the key is written: the settings name it once.
+	given := false
+	for key := range settings {
+		given = given || strings.EqualFold(key, "line_ending")
+	}
+
+	if !given {
 		settings["line_ending"] = c.Config.LineEnding
 	}
 

@@ -34,6 +34,8 @@ The command package defines the main command engine that `cmd/yamlfmt` uses. It 
 
 ### Configuration
 
+A key is read in whatever case it is written. A key that names no setting, at the top level or under `formatter`, in the file or in the `-formatter` flag, fails the run and is named in the error, and so do two keys that name one setting in two cases: a mistyped key is not a setting left at its default.
+
 | Key                      | Type           | Default      | Description |
 |:-------------------------|:---------------|:-------------|:------------|
 | `line_ending`            | `lf` or `crlf` | `lf` | Parse and write the file with "lf" or "crlf" line endings. This global setting will override any formatter `line_ending` options. |
@@ -120,7 +122,7 @@ The `kyaml` formatter will read any YAML file and output it in [KYAML format](ht
 
 KYAML holds what JSON holds. What has no form in it is refused with an error, and the file is left as it is: a key that is a sequence or a mapping, an alias used as a key, a merge key (`<<`), an anchor whose node holds an alias to itself, and a tag KYAML does not have (`!!binary`, or a tag of your own). What has a form is written in it: every key as a string (`1`, `true` and `null` become `"1"`, `"true"` and `"null"`), a timestamp as a string, `!!float 1` as `1`, and an alias as a copy of what its anchor holds. A file that holds no document, such as one of comments only, is left as it is.
 
-As of writing, this formatter takes no configuration; as it is a completely separate formatter, it does not accept any of the [Basic Formatter config options](#configuration) and `yamlfmt` will fail if you attempt to provide those options to the `kyaml` formatter.
+This formatter takes no configuration of its own; as it is a completely separate formatter, it does not accept the [Basic Formatter config options](#configuration), and `yamlfmt` fails if you give it one. `line_ending` alone is accepted, as every formatter is handed it, and is not applied: KYAML is written with `lf`.
 
 [1]: ../pkg/yaml/
 [Specifying Paths]: ./paths.md

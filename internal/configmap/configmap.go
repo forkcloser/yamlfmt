@@ -36,9 +36,10 @@ func (e *Error) Error() string {
 }
 
 // Decode fills the struct out points to from data. A key matches the field
-// whose tag names it, regardless of case, an exact match first; a null value
-// leaves its field as it was, so a default survives an empty setting; keys no
-// field claims go to the struct's inline map, when it has one.
+// whose tag names it, regardless of case, and two keys that match one field
+// are a problem; a null value leaves its field as it was, so a default
+// survives an empty setting; keys no field claims go to the struct's inline
+// map, when it has one, and are a problem each when it has none.
 func Decode(data map[string]any, out any) error {
 	target := reflect.TypeOf(out)
 	if target == nil || target.Kind() != reflect.Pointer || target.Elem().Kind() != reflect.Struct {
@@ -82,26 +83,35 @@ func Map(in any) map[string]any {
 
 // normalize renames data's keys to the tags of the struct type they match and
 // drops the null ones, then does the same for every value that decodes into a
-// nested struct.
+// nested struct. What is left is the inline map's, or a problem each.
 func normalize(data map[string]any, structType reflect.Type, prefix string) (map[string]any, []string) {
-	var problems []string
+	var (
+		problems []string
+		names    []string
+		inline   bool
+	)
 
 	out := make(map[string]any, len(data))
 	maps.Copy(out, data)
 
 	for field := range structType.Fields() {
 		info, ok := tag(field)
-		if !ok || info.inline {
+		if !ok {
 			continue
 		}
 
-		key, found := match(out, info.name)
-		if !found {
+		if info.inline {
+			inline = inline || field.Type.Kind() == reflect.Map
+
 			continue
 		}
 
-		value := out[key]
-		delete(out, key)
+		names = append(names, info.name)
+
+		keys, value := claim(out, info.name)
+		if len(keys) > 1 {
+			problems = append(problems, fmt.Sprintf("'%s%s' are one key", prefix, strings.Join(keys, "' and '"+prefix)))
+		}
 
 		if value == nil {
 			continue
@@ -112,7 +122,24 @@ func normalize(data map[string]any, structType reflect.Type, prefix string) (map
 		out[info.name] = value
 	}
 
+	if !inline {
+		problems = append(problems, unclaimed(out, names, prefix)...)
+	}
+
 	return out, problems
+}
+
+// unclaimed is a problem for each key of data that is none of names.
+func unclaimed(data map[string]any, names []string, prefix string) []string {
+	var problems []string
+
+	for key := range data {
+		if !slices.Contains(names, key) {
+			problems = append(problems, fmt.Sprintf("'%s%s' is not a key of the configuration", prefix, key))
+		}
+	}
+
+	return problems
 }
 
 // normalizeValue prepares one field's value: a nested struct's map is
@@ -199,22 +226,31 @@ func whole(value any) bool {
 	return !number.CanFloat() || number.Float() == math.Trunc(number.Float())
 }
 
-// match finds the key of data that names the tag: the tag itself, else the
-// first key equal to it under case folding, in sorted order.
-func match(data map[string]any, name string) (string, bool) {
-	if _, found := data[name]; found {
-		return name, true
-	}
-
-	best, found := "", false
+// claim takes out of data every key that names the field name, in whatever
+// case, and returns them sorted with the value of the first: nil when there
+// is none, as when the value is null.
+func claim(data map[string]any, name string) ([]string, any) {
+	var keys []string
 
 	for key := range data {
-		if strings.EqualFold(key, name) && (!found || key < best) {
-			best, found = key, true
+		if strings.EqualFold(key, name) {
+			keys = append(keys, key)
 		}
 	}
 
-	return best, found
+	if len(keys) == 0 {
+		return nil, nil
+	}
+
+	slices.Sort(keys)
+
+	value := data[keys[0]]
+
+	for _, key := range keys {
+		delete(data, key)
+	}
+
+	return keys, value
 }
 
 type tagInfo struct {
