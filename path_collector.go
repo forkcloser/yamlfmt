@@ -81,22 +81,16 @@ func (c *FilepathCollector) CollectPaths() ([]string, error) {
 		pathsFound = append(pathsFound, paths...)
 	}
 
+	// Excludes are compared as absolute, cleaned paths: as written they may be
+	// relative or absolute, carry "./", or use "/" where the walk returned "\".
+	pathsFound, absFound, err := distinct(pathsFound)
+	if err != nil {
+		return nil, err
+	}
+
 	slog.Debug("found paths", DebugCodeAttr, DebugCodePaths, "paths", pathsFound)
 
 	pathsToFormat := collections.SliceToSet(pathsFound)
-
-	// Excludes are compared as absolute, cleaned paths: as written they may be
-	// relative or absolute, carry "./", or use "/" where the walk returned "\".
-	absFound := make(map[string]string, len(pathsFound))
-
-	for _, foundPath := range pathsFound {
-		absPath, err := filepath.Abs(foundPath)
-		if err != nil {
-			return nil, fmt.Errorf("filepath.Abs: %w", err)
-		}
-
-		absFound[foundPath] = absPath
-	}
 
 	for _, exclPath := range c.Exclude {
 		info, err := xos.Stat(exclPath)
@@ -144,6 +138,34 @@ func (c *FilepathCollector) CollectPaths() ([]string, error) {
 	slog.Debug("paths to format", DebugCodeAttr, DebugCodePaths, "paths", pathsToFormat.ToSlice())
 
 	return pathsToFormatSlice, nil
+}
+
+// distinct is paths without those that name a file an earlier one names,
+// and the absolute, cleaned path of each that is kept: "a.yaml", "./a.yaml"
+// and the absolute path of the same are one file, under the name it was
+// first found at.
+func distinct(paths []string) ([]string, map[string]string, error) {
+	names := make([]string, 0, len(paths))
+	absolutes := make(map[string]string, len(paths))
+	seen := make(collections.Set[string], len(paths))
+
+	for _, path := range paths {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return nil, nil, fmt.Errorf("filepath.Abs: %w", err)
+		}
+
+		if seen.Contains(abs) {
+			continue
+		}
+
+		seen.Add(abs)
+
+		names = append(names, path)
+		absolutes[path] = abs
+	}
+
+	return names, absolutes, nil
 }
 
 func (c *FilepathCollector) walkDirectoryForYaml(dir string) ([]string, error) {
@@ -271,6 +293,11 @@ func (c *DoublestarCollector) CollectPaths() ([]string, error) {
 
 			includedPaths = append(includedPaths, match)
 		}
+	}
+
+	includedPaths, _, err := distinct(includedPaths)
+	if err != nil {
+		return nil, err
 	}
 
 	pathsToFormatSet := collections.Set[string]{}
