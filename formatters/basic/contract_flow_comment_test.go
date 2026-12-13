@@ -80,3 +80,34 @@ func TestContractAMovedKeyCommentKeepsItsColumn(t *testing.T) {
 		}
 	}
 }
+
+// TestContractCommentsBeforeTheLastFlowValueAreKept: the comment blocks
+// between the last key of a flow mapping and its value are all written, the
+// first inside the braces as the key's foot when it has none, the others
+// after the closing brace, before the mapping's own foot and in the order
+// they came in; and what is written is written the same again.
+func TestContractCommentsBeforeTheLastFlowValueAreKept(t *testing.T) {
+	t.Parallel()
+
+	f := formatter(t, nil)
+
+	for in, want := range map[string]string{
+		"{:\n#x\n\n#y\n0}":               "{null: 0,\n  #x\n}\n#y\n",
+		"{a:\n\n#x\n\n#y\n0}":            "{a: 0,\n  #x\n}\n#y\n",
+		"{a:\n#x\n\n#y\n0,\n#v\n\n#z\n}": "{a: 0,\n  #x\n  #v\n}\n#y\n#z\n",
+	} {
+		out, err := f.Format([]byte(in))
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+
+		if string(out) != want {
+			t.Errorf("%q was written as %q, want %q", in, out, want)
+		}
+
+		again, err := f.Format(out)
+		if err != nil || !bytes.Equal(again, out) {
+			t.Errorf("%q was written as %q, and that as %q (%v)", in, out, again, err)
+		}
+	}
+}

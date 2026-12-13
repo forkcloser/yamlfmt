@@ -787,6 +787,26 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 	}
 
 	if event.typ == yaml_MAPPING_END_EVENT {
+		// A head comment with nothing left to head, the one a value written
+		// on its key's line left pending, is the last key's foot when that
+		// key has none, as in a block mapping. Its first block only: written
+		// after the key's foot, or after an empty line, it read back as the
+		// mapping's own foot, and is written as that, after the closing brace.
+		if len(emitter.head_comment) > 0 {
+			var first, rest []byte
+			if len(emitter.tail_comment) > 0 {
+				rest = append(rest, emitter.head_comment...)
+			} else {
+				first, rest, _ = bytes.Cut(append([]byte(nil), emitter.head_comment...), []byte("\n\n"))
+			}
+
+			emitter.head_comment = append(emitter.head_comment[:0], first...)
+
+			if len(rest) > 0 {
+				emitter.foot_comment = yaml_emitter_join_comments(rest, emitter.foot_comment)
+			}
+		}
+
 		// A comma before a comment that belongs inside the mapping (an
 		// entry's head or tail) puts the comment on a line of its own; the
 		// mapping's own foot comment is written after the closing brace and
