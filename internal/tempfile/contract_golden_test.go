@@ -17,6 +17,7 @@ package tempfile_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -116,5 +117,46 @@ func TestContractCompareDirectoryFailsOnADirectoryThatIsNotThere(t *testing.T) {
 
 	if err := (tempfile.GoldenCtx{GoldenDir: there, ResultDir: missing}).CompareDirectory(missing); err == nil {
 		t.Error("a result directory that is not there: no error")
+	}
+}
+
+// TestContractUpdateWritesGoldensAsData: a golden the update writes is a
+// file nothing runs, whatever the mode of the result it is copied from: an
+// update that changes no content changes no mode either.
+func TestContractUpdateWritesGoldensAsData(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS == "windows" {
+		t.Skip("no execute bit to hold")
+	}
+
+	result := write(t, map[string]string{"a.yaml": "a: 1\n", "sub/b.yaml": "b: 2\n"})
+	golden := filepath.Join(t.TempDir(), "golden")
+
+	for _, name := range []string{"a.yaml", "sub/b.yaml"} {
+		if err := os.Chmod(filepath.Join(result, filepath.FromSlash(name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	update := tempfile.GoldenCtx{GoldenDir: golden, ResultDir: result, Update: true}
+
+	if err := update.CompareDirectory(result); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := update.CompareGoldenFile("stdout.txt", []byte("out\n")); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, name := range []string{"a.yaml", "sub/b.yaml", "stdout.txt"} {
+		info, err := os.Stat(filepath.Join(golden, filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if info.Mode().Perm()&0o111 != 0 {
+			t.Errorf("%s: written %v; want no execute bit", name, info.Mode().Perm())
+		}
 	}
 }

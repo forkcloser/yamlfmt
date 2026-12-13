@@ -24,6 +24,10 @@ import (
 	"github.com/forkcloser/yamlfmt/internal/collections"
 )
 
+// dataMode is the mode of a file this package writes, a golden or a test's
+// input: data, which nothing runs. The umask may take from it.
+const dataMode = 0o644
+
 type Path struct {
 	// BasePath is the new location for the file represented by this Path.
 	BasePath string
@@ -40,7 +44,7 @@ func (p *Path) Create() error {
 	if p.IsDir {
 		err = os.Mkdir(file, os.ModePerm)
 	} else {
-		err = xos.WriteFile(file, p.Content, os.ModePerm)
+		err = xos.WriteFile(file, p.Content, dataMode)
 	}
 
 	return err
