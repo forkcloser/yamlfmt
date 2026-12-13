@@ -39,7 +39,7 @@ func (g GoldenCtx) CompareGoldenFile(path string, gotContent []byte) error {
 	// If we are updating, just rewrite the file.
 	if g.Update {
 		fmt.Println("writing file: ", path)
-		return xos.WriteFile(g.goldenPath(path), gotContent, os.ModePerm)
+		return xos.WriteFile(g.goldenPath(path), gotContent, dataMode)
 	}
 
 	// If we are not updating, check that the content is the same.
