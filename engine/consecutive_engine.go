@@ -18,6 +18,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
 
 	"github.com/forkcloser/go-xos"
 
@@ -54,8 +55,9 @@ func (e *ConsecutiveEngine) Format(paths []string) (fmt.Stringer, error) {
 
 	if len(formatErrs) > 0 {
 		if e.ContinueOnError {
-			fmt.Print(formatErrs)
-			fmt.Println("Continuing...")
+			// Standard output is the report's, whole.
+			fmt.Fprint(os.Stderr, formatErrs)
+			fmt.Fprintln(os.Stderr, "Continuing...")
 		} else {
 			return nil, formatErrs
 		}
@@ -94,10 +96,6 @@ func (e *ConsecutiveEngine) DryRun(paths []string) (fmt.Stringer, error) {
 	formatDiffs, formatErrs := e.formatAll(paths)
 	if len(formatErrs) > 0 {
 		return nil, formatErrs
-	}
-
-	if formatDiffs.ChangedCount() == 0 {
-		return nil, nil //nolint:nilnil // a nil result is the Engine's "nothing changed"; DryRun prints a non-nil one
 	}
 
 	return getEngineOutput(e.OutputFormat, yamlfmt.OperationDry, formatDiffs, e.Quiet, e.Verbose)

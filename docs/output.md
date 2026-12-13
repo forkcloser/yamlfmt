@@ -77,3 +77,5 @@ yamlfmt:
 ```
 
 With `-quiet`, the GitLab format will omit unnecessary whitespace to produce a more compact output.
+
+With `-dry`, and when formatting, the report is always a JSON array: when no file differs, it is `[]`.
