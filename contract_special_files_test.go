@@ -18,8 +18,8 @@ import (
 
 // specialTree is a directory with, all named as YAML: a regular file, a
 // link to a regular file outside the directory, a FIFO, a link to the
-// FIFO, a link to a device and a link to a socket. It returns the
-// directory.
+// FIFO, a link to a device, a link to a socket and a link to a directory.
+// It returns the directory.
 func specialTree(t *testing.T) string {
 	t.Helper()
 
@@ -58,6 +58,7 @@ func specialTree(t *testing.T) string {
 		"fifolink.yaml": filepath.Join(root, "fifo.yaml"),
 		"device.yaml":   os.DevNull,
 		"socket.yaml":   socket,
+		"dirlink.yaml":  filepath.Dir(outside),
 	} {
 		if err := os.Symlink(target, filepath.Join(root, link)); err != nil {
 			t.Fatal(err)
@@ -89,7 +90,7 @@ func collected(t *testing.T, collector yamlfmt.PathCollector) []string {
 // TestContractCollectorsLeaveOutEndlessFiles: a file found in a directory,
 // or by a pattern, is left out when it is a FIFO, a device or a socket,
 // itself or through links: reading one ends when its writer likes, or
-// never, or fails. A
+// never, or fails. So is a link to a directory, which is no file. A
 // regular file is collected, itself or through a link. A path given by
 // name is collected whatever it is.
 func TestContractCollectorsLeaveOutEndlessFiles(t *testing.T) {

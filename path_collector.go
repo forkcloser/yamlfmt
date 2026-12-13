@@ -176,11 +176,7 @@ func (c *FilepathCollector) walkDirectoryForYaml(dir string) ([]string, error) {
 			return nil
 		}
 
-		if info.IsDir() {
-			return nil
-		}
-
-		if c.extensionMatches(info.Name()) && !endless(path, info) {
+		if c.extensionMatches(info.Name()) && !leftOut(path, info) {
 			paths = append(paths, path)
 		}
 
@@ -196,12 +192,13 @@ func (c *FilepathCollector) walkDirectoryForYaml(dir string) ([]string, error) {
 	return paths, errors.Join(walkErrs...)
 }
 
-// endless reports whether a file found in a tree is one whose reading ends
-// when its writer likes, or never: a FIFO, a device or a socket, or a link
-// to one, info being the file's own. Nobody named it, so it is left out. A
-// link that does not resolve is not, for the error its reading reports.
-func endless(path string, info fs.FileInfo) bool {
-	const kinds = fs.ModeNamedPipe | fs.ModeDevice | fs.ModeCharDevice | fs.ModeSocket
+// leftOut reports whether what a tree holds at path is not a file to read: a
+// directory, or a file whose reading ends when its writer likes, or never (a
+// FIFO, a device or a socket), or a link to one of these, info being the
+// path's own. Nobody named it, so it is left out. A link that does not
+// resolve is not, for the error its reading reports.
+func leftOut(path string, info fs.FileInfo) bool {
+	const kinds = fs.ModeDir | fs.ModeNamedPipe | fs.ModeDevice | fs.ModeCharDevice | fs.ModeSocket
 
 	if info.Mode()&fs.ModeSymlink != 0 {
 		target, err := xos.Stat(path)
@@ -259,8 +256,8 @@ func (c *DoublestarCollector) CollectPaths() ([]string, error) {
 		named := !strings.ContainsAny(pattern, `*?[{`)
 
 		for _, match := range globMatches {
-			if info, err := os.Lstat(match); !named && err == nil && endless(match, info) {
-				slog.Debug("not a file with an end, leaving out", DebugCodeAttr, DebugCodePaths, "path", match)
+			if info, err := os.Lstat(match); !named && err == nil && leftOut(match, info) {
+				slog.Debug("not a file to read, leaving out", DebugCodeAttr, DebugCodePaths, "path", match)
 
 				continue
 			}
