@@ -377,19 +377,21 @@ func pathInPatternForm(cwd, pattern, path string) string {
 }
 
 // pathFromRoot is path as git sees it from the gitignore's directory:
-// slash-separated and relative to root. A path outside root stays as it is.
-func pathFromRoot(root, path string) (string, error) {
+// slash-separated and relative to root. It reports false for a path outside
+// root, where a gitignore has no say.
+func pathFromRoot(root, path string) (string, bool, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return "", fmt.Errorf("resolve %s: %w", path, err)
+		return "", false, fmt.Errorf("resolve %s: %w", path, err)
 	}
 
+	// A name may start with two dots: outside is ".." as a whole element.
 	rel, err := filepath.Rel(root, abs)
-	if err != nil || strings.HasPrefix(rel, "..") {
-		return filepath.ToSlash(path), nil //nolint:nilerr // outside the root, the path is matched as given
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false, nil //nolint:nilerr // no path from the root is a path outside it
 	}
 
-	return filepath.ToSlash(rel), nil
+	return filepath.ToSlash(rel), true, nil
 }
 
 // errNoGitignore is a repository, or a tree outside one, with no gitignore
@@ -439,8 +441,8 @@ func findGitIgnorePath(gitignorePath string) (string, error) {
 
 // ExcludeWithGitignore drops the paths the gitignore ignores. The patterns
 // are git's, relative to the gitignore's own directory, so each path is
-// matched as its path from there, wherever the command runs; a tree with no
-// gitignore ignores nothing.
+// matched as its path from there, wherever the command runs, and a path
+// outside that directory is kept; a tree with no gitignore ignores nothing.
 func ExcludeWithGitignore(gitignorePath string, paths []string) ([]string, error) {
 	gitignorePath, err := findGitIgnorePath(gitignorePath)
 	if errors.Is(err, errNoGitignore) {
@@ -468,9 +470,15 @@ func ExcludeWithGitignore(gitignorePath string, paths []string) ([]string, error
 	pathsToFormat := []string{}
 
 	for _, path := range paths {
-		fromRoot, err := pathFromRoot(root, path)
+		fromRoot, inside, err := pathFromRoot(root, path)
 		if err != nil {
 			return nil, err
+		}
+
+		if !inside {
+			pathsToFormat = append(pathsToFormat, path)
+
+			continue
 		}
 
 		if ok, pattern := ignorer.MatchesPathHow(fromRoot); !ok {
