@@ -325,8 +325,9 @@ func (c *DoublestarCollector) CollectPaths() ([]string, error) {
 }
 
 // pathInPatternForm is path in the form pattern has: absolute for an
-// absolute pattern, relative to cwd for a relative one. A path that cannot
-// take the form, outside cwd or unresolvable, stays as given.
+// absolute pattern, relative to cwd for a relative one, which starts with
+// ".." outside cwd as a pattern written from there does. A path that cannot
+// take the form stays as given.
 func pathInPatternForm(cwd, pattern, path string) string {
 	if filepath.IsAbs(pattern) {
 		if filepath.IsAbs(path) {
@@ -341,7 +342,7 @@ func pathInPatternForm(cwd, pattern, path string) string {
 	}
 
 	rel, err := filepath.Rel(cwd, path)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if err != nil {
 		return path
 	}
 
