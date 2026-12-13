@@ -10,7 +10,8 @@ import (
 // the one written, whatever the top-level one; where formatter names none,
 // or a null one, the top-level one is. A file that holds no document is
 // written with it as any other is, a carriage return alone being a line's
-// end there as it is to the parser.
+// end there as it is to the parser. The kyaml formatter writes it as the
+// basic one does.
 func TestContractOneLineEndingIsWritten(t *testing.T) {
 	t.Parallel()
 
@@ -30,6 +31,24 @@ func TestContractOneLineEndingIsWritten(t *testing.T) {
 		{"comments only, as written", "line_ending: crlf\n", "# c\r\n# d\r\n", "# c\r\n# d\r\n"},
 		{"comments only, a carriage return alone, lf", "", "# c\r# d\r\r\n", "# c\n# d\n\n"},
 		{"comments only, a carriage return alone, crlf", "line_ending: crlf\n", "# c\r# d\r\r\n", "# c\r\n# d\r\n\r\n"},
+		{"kyaml, neither", "formatter: {type: kyaml}\n", "a:   1\r\n", "---\n{\n  a: 1,\n}\n"},
+		{
+			"kyaml, the top-level one", "line_ending: crlf\nformatter: {type: kyaml}\n",
+			"a:   1\n", "---\r\n{\r\n  a: 1,\r\n}\r\n",
+		},
+		{
+			"kyaml, the formatter's", "formatter: {type: kyaml, line_ending: crlf}\n",
+			"a:   1\n", "---\r\n{\r\n  a: 1,\r\n}\r\n",
+		},
+		{
+			"kyaml, lf under crlf", "line_ending: crlf\nformatter: {type: kyaml, line_ending: lf}\n",
+			"a:   1\r\n", "---\n{\n  a: 1,\n}\n",
+		},
+		{
+			"kyaml, null under crlf", "line_ending: crlf\nformatter: {type: kyaml, line_ending: ~}\n",
+			"a:   1\n", "---\r\n{\r\n  a: 1,\r\n}\r\n",
+		},
+		{"kyaml, comments only", "line_ending: crlf\nformatter: {type: kyaml}\n", "# c\n# d\n", "# c\r\n# d\r\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -65,6 +84,7 @@ func TestContractADifferenceIsShownByTheLineEndingWritten(t *testing.T) {
 
 	for name, config := range map[string]string{
 		"top": "line_ending: crlf\n", "formatter": "formatter: {line_ending: crlf}\n",
+		"kyaml": "formatter: {type: kyaml, line_ending: crlf}\n",
 	} {
 		dir := tree(t, map[string]string{".yamlfmt": config, "a.yaml": messy})
 

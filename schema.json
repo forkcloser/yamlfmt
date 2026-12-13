@@ -96,7 +96,7 @@
             "kyaml"
           ],
           "default": "basic",
-          "description": "The formatter to use. The other options here are the basic formatter's; kyaml has none."
+          "description": "The formatter to use. The other options here are the basic formatter's; of them kyaml takes line_ending alone."
         },
         "indent": {
           "type": "integer",
@@ -226,7 +226,10 @@
       },
       "then": {
         "propertyNames": {
-          "const": "type"
+          "enum": [
+            "type",
+            "line_ending"
+          ]
         }
       }
     },

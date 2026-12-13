@@ -19,8 +19,8 @@ import (
 	"github.com/forkcloser/yamlfmt/internal/configmap"
 )
 
-// settings is what the formatter is given: the line ending the command
-// hands every formatter, and nothing of its own.
+// settings is what the formatter is given: the line ending, and nothing of
+// its own.
 type settings struct {
 	LineEnding yamlfmt.LineBreakStyle `yaml:"line_ending"`
 }
@@ -32,9 +32,14 @@ func (f *KYAMLFormatterFactory) Type() string {
 }
 
 func (f *KYAMLFormatterFactory) NewFormatter(configData map[string]any) (yamlfmt.Formatter, error) {
-	if err := configmap.Decode(configData, &settings{}); err != nil {
+	given := settings{LineEnding: yamlfmt.LineBreakStyleLF}
+	if err := configmap.Decode(configData, &given); err != nil {
 		return nil, err //nolint:wrapcheck // the problems are worded for whoever wrote the keys
 	}
 
-	return &KYAMLFormatter{}, nil
+	if _, err := given.LineEnding.Separator(); err != nil {
+		return nil, err //nolint:wrapcheck // the error names the value
+	}
+
+	return &KYAMLFormatter{crlf: given.LineEnding == yamlfmt.LineBreakStyleCRLF}, nil
 }
