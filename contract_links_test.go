@@ -1,6 +1,6 @@
 //go:build unix
 
-// What the doublestar collector makes of the symbolic links of a tree.
+// What the collectors make of the symbolic links of a tree.
 
 package yamlfmt_test
 
@@ -110,5 +110,48 @@ func TestContractDoublestarWalksTheTreeNotItsLinks(t *testing.T) {
 	if len(paths) != depth+2 || !slices.Contains(paths, linked) {
 		t.Errorf("with a link to a file: %d paths, the link among them: %t; want %d and true",
 			len(paths), slices.Contains(paths, linked), depth+2)
+	}
+}
+
+// TestContractStandardWalksALinkGivenByName: a symbolic link to a directory,
+// given by name, is the directory it leads to, and its files are collected
+// under the name given, with or without a separator at its end. A link met
+// inside the tree is still not followed.
+func TestContractStandardWalksALinkGivenByName(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	inner := filepath.Join(root, "real", "inner")
+
+	if err := os.MkdirAll(inner, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, file := range []string{filepath.Join(root, "real", "r.yaml"), filepath.Join(inner, "i.yaml")} {
+		if err := os.WriteFile(file, []byte("a: 1\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for link, target := range map[string]string{
+		filepath.Join(root, "linkdir"):           "real",
+		filepath.Join(root, "real", "innerlink"): "inner",
+	} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	want := []string{"linkdir/inner/i.yaml", "linkdir/r.yaml"}
+
+	for _, name := range []string{"linkdir", "linkdir" + string(filepath.Separator)} {
+		collector := &yamlfmt.FilepathCollector{
+			Include:    []string{root + string(filepath.Separator) + name},
+			Extensions: []string{"yaml"},
+		}
+
+		if got := under(t, root, collector); !slices.Equal(got, want) {
+			t.Errorf("%s: collected %v, want %v", name, got, want)
+		}
 	}
 }

@@ -152,7 +152,14 @@ func (c *FilepathCollector) walkDirectoryForYaml(dir string) ([]string, error) {
 		walkErrs []error
 	)
 
-	err := filepath.Walk(dir, func(path string, info fs.FileInfo, err error) error {
+	// A link to a directory, given by name, is walked as the directory it
+	// leads to: the walk resolves its root only when a separator ends it.
+	root := dir
+	if !os.IsPathSeparator(root[len(root)-1]) {
+		root += string(filepath.Separator)
+	}
+
+	err := filepath.Walk(root, func(path string, info fs.FileInfo, err error) error {
 		if err != nil {
 			walkErrs = append(
 				walkErrs,
