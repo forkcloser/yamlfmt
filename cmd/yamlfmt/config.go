@@ -19,6 +19,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -294,13 +295,9 @@ func makeCommandConfigFromData(configData map[string]any) (*command.Config, erro
 			return nil, err
 		}
 
-		for k, v := range overrides {
-			// A type names a formatter, whatever the flag parsing read it as.
-			if k == "type" {
-				config.FormatterConfig.Type = fmt.Sprint(v)
-			}
-
-			config.FormatterConfig.FormatterSettings[k] = v
+		config.FormatterConfig, err = override(config.FormatterConfig, overrides)
+		if err != nil {
+			return nil, err
 		}
 	}
 
@@ -358,6 +355,40 @@ func pickFirst[T ~string](ss ...T) T {
 	}
 
 	return ""
+}
+
+// override is the formatter configuration with the flag's settings over
+// it: a key of the flag takes the place of the one that names the same
+// setting, in whatever case either is written, the type as any other.
+func override(configured *command.FormatterConfig, flagged map[string]any) (*command.FormatterConfig, error) {
+	settings := maps.Clone(configured.FormatterSettings)
+	settings["type"] = configured.Type
+
+	maps.DeleteFunc(settings, func(key string, _ any) bool {
+		for given := range flagged {
+			if strings.EqualFold(given, key) {
+				return true
+			}
+		}
+
+		return false
+	})
+
+	for key, value := range flagged {
+		// A type names a formatter, whatever the flag parsing read it as.
+		if strings.EqualFold(key, "type") {
+			value = fmt.Sprint(value)
+		}
+
+		settings[key] = value
+	}
+
+	out := command.NewFormatterConfig()
+	if err := configmap.Decode(settings, out); err != nil {
+		return nil, err
+	}
+
+	return out, nil
 }
 
 func parseFormatterConfigFlag(flagValues []string) (map[string]any, error) {
