@@ -66,12 +66,18 @@ type Command struct {
 }
 
 func (c *Command) Run() error {
-	formatter, err := c.getFormatter()
+	// The top-level line ending is checked even where the formatter's own
+	// stands in its place: a value that is none is refused wherever given.
+	if _, err := c.Config.LineEnding.Separator(); err != nil {
+		return err
+	}
+
+	formatter, lineEnding, err := c.getFormatter()
 	if err != nil {
 		return err
 	}
 
-	lineSepChar, err := c.Config.LineEnding.Separator()
+	lineSepChar, err := lineEnding.Separator()
 	if err != nil {
 		return err
 	}
@@ -204,7 +210,10 @@ func (c *Command) printConfig(formatter yamlfmt.Formatter) error {
 	return nil
 }
 
-func (c *Command) getFormatter() (yamlfmt.Formatter, error) {
+// getFormatter makes the configured formatter, and returns with it the
+// line ending it was given: its own, where its settings name one, and the
+// top-level one where they name none or a null one.
+func (c *Command) getFormatter() (yamlfmt.Formatter, yamlfmt.LineBreakStyle, error) {
 	var factoryType string
 
 	// A map of this call's own: the caller's may be nil, and is the
@@ -217,25 +226,40 @@ func (c *Command) getFormatter() (yamlfmt.Formatter, error) {
 		maps.Copy(settings, c.Config.FormatterConfig.FormatterSettings)
 	}
 
-	// The line ending set within the formatter settings takes precedence over setting
-	// it from the top level config. If it's not set in formatter settings, then
-	// we use the value from the top level.
-	// In whatever case the key is written: the settings name it once.
-	given := false
-	for key := range settings {
-		given = given || strings.EqualFold(key, "line_ending")
+	// In whatever case the key is written: the settings name it once, and
+	// a second key beside it is the factory's to refuse.
+	var given any
+
+	named := false
+
+	for key, value := range settings {
+		if !strings.EqualFold(key, "line_ending") {
+			continue
+		}
+
+		if value == nil {
+			settings[key] = c.Config.LineEnding
+		}
+
+		named, given = true, settings[key]
 	}
 
-	if !given {
-		settings["line_ending"] = c.Config.LineEnding
+	if !named {
+		settings["line_ending"], given = c.Config.LineEnding, c.Config.LineEnding
 	}
 
 	factory, err := c.Registry.GetFactory(factoryType)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	return factory.NewFormatter(settings)
+	formatter, err := factory.NewFormatter(settings)
+	if err != nil {
+		return nil, "", err
+	}
+
+	// A string, or the factory refused it.
+	return formatter, yamlfmt.LineBreakStyle(fmt.Sprint(given)), nil
 }
 
 func (c *Command) makePathCollector() (yamlfmt.PathCollector, error) {

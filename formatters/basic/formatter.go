@@ -73,7 +73,7 @@ func (f *BasicFormatter) Format(input []byte) ([]byte, error) {
 	// No document (empty, whitespace, or comments alone): nothing to encode,
 	// but the features that act on the text still apply.
 	if len(documents) == 0 {
-		_, text, afterErr := f.Features.ApplyFeatures(ctx, f.trimText(yamlContent), yamlfmt.FeatureApplyAfter)
+		_, text, afterErr := f.Features.ApplyFeatures(ctx, f.trimText(f.ended(yamlContent)), yamlfmt.FeatureApplyAfter)
 		if afterErr != nil {
 			return nil, afterErr
 		}
@@ -109,6 +109,17 @@ func (f *BasicFormatter) ConfigMap() (map[string]any, error) {
 	configMap["type"] = BasicFormatterType
 
 	return configMap, nil
+}
+
+// ended is the text of a file with no document, each of its lines ended as
+// configured: it holds no scalar, so every line break of it is a line's end.
+// A carriage return alone is a line break too; left in, it makes one with
+// the line feed after it on the next pass.
+func (f *BasicFormatter) ended(text []byte) []byte {
+	lines := bytes.ReplaceAll(text, []byte("\r\n"), []byte("\n"))
+	lines = bytes.ReplaceAll(lines, []byte("\r"), []byte("\n"))
+
+	return bytes.ReplaceAll(lines, []byte("\n"), []byte(f.lineBreak()))
 }
 
 // trimText is the text of a file with no document, trimmed when trimming is
