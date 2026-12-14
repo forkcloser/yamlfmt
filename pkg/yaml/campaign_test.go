@@ -54,7 +54,7 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		crlf bool
 		want string
 	}{
-		{"comment after a trailing comment", "0: #\n#\n 0", false, "0: 0 #\n\n#\n"},
+		{"comment after a trailing comment", "0: #\n#\n 0", false, "0: #\n    #\n    0\n"},
 		{"keep-chomped item then a comment", "- |+\n\n#", false, "- |2+\n\n#\n"},
 		{"keep-chomped value then a comment", "a: |+\n    x\n\n#", false, "a: |+\n    x\n\n#\n"},
 		// An empty block scalar is written as "", and the comment after a
@@ -80,14 +80,12 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"nested empty value, its comment, then a sibling", "a:\n  b:\n  # c\nd: 1\n", false, "a:\n    b:\n    # c\nd: 1\n"},
 		{"nested empty value after a value, its comment, then a sibling", "a:\n  b: 1\n  c:\n  # d\ne: 2\n", false, "a:\n    b: 1\n    c:\n    # d\ne: 2\n"},
 		{"nested explicit null key, its comment, then a sibling", "a:\n  ?\n  # c\nd: 1\n", false, "a:\n    null:\n    # c\nd: 1\n"},
-		{"inline value's head comment in a nested mapping, then a sibling", "a:\n  0: #\n  #\n   0\nd: 1\n", false, "a:\n    0: 0 #\n    #\nd: 1\n"},
+		{"inline value's head comment in a nested mapping, then a sibling", "a:\n  0: #\n  #\n   0\nd: 1\n", false, "a:\n    0: #\n        #\n        0\nd: 1\n"},
 		// The same with nothing after the mapping, and after the key's own
-		// foot: the pending head joins that foot, where written apart it
-		// read back as the document's.
-		{"inline value's head after the key's foot in a nested mapping", "- 0: \n#\n #\n  >\n", false, "- 0: \"\"\n  #\n  #\n"},
-		// Of a pending head of several blocks only the first joins the key's
-		// foot; the block after an empty line is the document's.
-		{"inline value's two head blocks in a nested mapping", "- 0: \n\n#\n\n#\n  >\n", false, "- 0: \"\"\n  #\n\n#\n"},
+		// foot: the head stays over its value, and the foot follows it.
+		{"inline value's head after the key's foot in a nested mapping", "- 0: \n#\n #\n  >\n", false, "- 0:\n    #\n    \"\"\n  #\n"},
+		// A head of several blocks stays whole over its value.
+		{"inline value's two head blocks in a nested mapping", "- 0: \n\n#\n\n#\n  >\n", false, "- 0:\n    #\n\n    #\n    \"\"\n"},
 		// A comment on a bare dash with no entry after it in its sequence
 		// heads that null entry, as a null entry's line comment is written;
 		// queued for whatever followed, it ended on the enclosing key as a
@@ -210,9 +208,9 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"comment inside a flow mapping and one after", "{? #\n}#\n", false, "{null: null} #\n#\n"},
 		// A flow collection's own head comment has no line inside its
 		// brackets, where it was written and then read back as nothing; it
-		// is placed as the head of a value written on its key's line is.
-		{"head comment on an empty flow mapping value", "0:\n#\n {}\n", false, "0: {}\n\n#\n"},
-		{"head comment on a flow sequence value", "0:\n#\n [1]\n", false, "0: [1]\n\n#\n"},
+		// stays over the collection, which takes a line of its own.
+		{"head comment on an empty flow mapping value", "0:\n#\n {}\n", false, "0:\n    #\n    {}\n"},
+		{"head comment on a flow sequence value", "0:\n#\n [1]\n", false, "0:\n    #\n    [1]\n"},
 		// Inside a flow mapping, the first comment block before the closing
 		// brace is the last entry's foot and a block after an empty line
 		// the mapping's, as written back; as one foot the second block

@@ -1020,8 +1020,8 @@ func yaml_emitter_hold_flow_head(emitter *yaml_emitter_t) {
 }
 
 // yaml_emitter_release_flow_head puts the head set aside at the collection's
-// opening back among the pending heads, for the enclosing block context to
-// place as it places the head of a value written on its key's line.
+// opening back among the pending heads, for the enclosing context to place
+// as it places the head of a value written as nothing.
 func yaml_emitter_release_flow_head(emitter *yaml_emitter_t) {
 	n := len(emitter.flow_heads)
 	if n == 0 {
@@ -1082,8 +1082,9 @@ func yaml_emitter_emit_block_mapping_key(emitter *yaml_emitter_t, event *yaml_ev
 
 	// At the root mapping's end, a comment that would read back as the
 	// document's foot is written as one, so the document formats to itself:
-	// a head comment with nothing left to head (a value written on its
-	// key's line leaves its head comment pending), and the last key's foot
+	// a head comment with nothing left to head (a value written as nothing,
+	// or inside a flow collection, leaves its head comment pending), and
+	// the last key's foot
 	// comment when that key's value was written as nothing, since a comment
 	// after "key:" is not the key's on reading. Only at the root: a nested
 	// mapping's foot is written after the enclosing mapping's remaining
@@ -1113,7 +1114,7 @@ func yaml_emitter_emit_block_mapping_key(emitter *yaml_emitter_t, event *yaml_ev
 		emitter.empty_value = false
 
 		// Below the root, a head comment with nothing left to head, the one
-		// a value written on its key's line left pending, is the last key's
+		// a value written as nothing left pending, is the last key's
 		// foot, with the foot already there: written apart, at the mapping's
 		// indent after an empty line, it read back as the document's. Its
 		// first block only: a block after an empty line is not a foot, and
@@ -1199,20 +1200,33 @@ func yaml_emitter_emit_block_mapping_value(emitter *yaml_emitter_t, event *yaml_
 		emitter.explicit_value_open = true
 	}
 
+	// A value written on its key's line has no line for the comment over
+	// it, which stayed pending and headed the next key, or closed the
+	// mapping as a foot: another node's comment on the next pass. Such a
+	// value takes a line of its own under its comment, as it was read.
+	apart := len(emitter.head_comment) > 0 && yaml_emitter_shares_key_line(event)
+
 	if len(emitter.key_line_comment) > 0 {
 		// [Go] Line comments are generally associated with the value, but when there's
 		//      no value on the same line as a mapping key they end up attached to the
 		//      key itself.
-		if event.typ == yaml_SCALAR_EVENT {
-			if len(emitter.line_comment) == 0 {
-				// A scalar is coming and it has no line comments by itself yet,
-				// so just let it handle the line comment as usual. If it has a
-				// line comment, we can't have both so the one from the key is lost.
-				emitter.line_comment = emitter.key_line_comment
-				emitter.line_comment_column = emitter.key_line_comment_column
-				emitter.key_line_comment = nil
-				emitter.key_line_comment_column = 0
+		if apart {
+			// The value leaves the key's line, and the comment stays on it.
+			if !yaml_emitter_process_key_line_comment(emitter) {
+				return false
 			}
+		} else if event.typ == yaml_SCALAR_EVENT {
+			// A scalar is coming, and writes the line comment as its own:
+			// before its own, if it has one, on the one line there is.
+			if len(emitter.line_comment) > 0 {
+				emitter.key_line_comment = append(append(emitter.key_line_comment, ' '), emitter.line_comment...)
+			} else {
+				emitter.line_comment_column = emitter.key_line_comment_column
+			}
+
+			emitter.line_comment = emitter.key_line_comment
+			emitter.key_line_comment = nil
+			emitter.key_line_comment_column = 0
 		} else if event.sequence_style() != yaml_FLOW_SEQUENCE_STYLE && (event.typ == yaml_MAPPING_START_EVENT || event.typ == yaml_SEQUENCE_START_EVENT) &&
 			(len(event.anchor) > 0 || len(event.tag) > 0 && !event.implicit) && len(emitter.line_comment) == 0 {
 			// The block that follows opens with properties on this line, and
@@ -1225,21 +1239,40 @@ func yaml_emitter_emit_block_mapping_value(emitter *yaml_emitter_t, event *yaml_
 			emitter.key_line_comment_column = 0
 		} else if event.sequence_style() != yaml_FLOW_SEQUENCE_STYLE && (event.typ == yaml_MAPPING_START_EVENT || event.typ == yaml_SEQUENCE_START_EVENT) {
 			// An indented block follows, so write the comment right now.
-			emitter.line_comment, emitter.key_line_comment = emitter.key_line_comment, emitter.line_comment
-
-			emitter.line_comment_column, emitter.key_line_comment_column = emitter.key_line_comment_column, emitter.line_comment_column
-			if !yaml_emitter_process_line_comment(emitter) {
+			if !yaml_emitter_process_key_line_comment(emitter) {
 				return false
 			}
-
-			emitter.line_comment, emitter.key_line_comment = emitter.key_line_comment, emitter.line_comment
-			emitter.line_comment_column, emitter.key_line_comment_column = emitter.key_line_comment_column, emitter.line_comment_column
 		}
 	}
 
 	emitter.states = append(emitter.states, yaml_EMIT_BLOCK_MAPPING_KEY_STATE)
-	if !yaml_emitter_emit_node(emitter, event, false, false, true, false) {
+
+	if apart {
+		// The indent a block under this key would take.
+		if !yaml_emitter_increase_indent(emitter, false, false) {
+			return false
+		}
+
+		if !yaml_emitter_process_head_comment(emitter) {
+			return false
+		}
+
+		if !yaml_emitter_write_indent(emitter) {
+			return false
+		}
+	}
+
+	emitter.value_apart = apart
+	written := yaml_emitter_emit_node(emitter, event, false, false, true, false)
+	emitter.value_apart = false
+
+	if !written {
 		return false
+	}
+
+	if apart {
+		emitter.indent = emitter.indents[len(emitter.indents)-1]
+		emitter.indents = emitter.indents[:len(emitter.indents)-1]
 	}
 
 	if !yaml_emitter_process_line_comment(emitter) {
@@ -1248,6 +1281,42 @@ func yaml_emitter_emit_block_mapping_value(emitter *yaml_emitter_t, event *yaml_
 
 	if !yaml_emitter_process_foot_comment(emitter) {
 		return false
+	}
+
+	return true
+}
+
+// yaml_emitter_process_key_line_comment writes the key's line comment on
+// the key's line, and leaves the value's own, if any, for the value.
+func yaml_emitter_process_key_line_comment(emitter *yaml_emitter_t) bool {
+	emitter.line_comment, emitter.key_line_comment = emitter.key_line_comment, emitter.line_comment
+	emitter.line_comment_column, emitter.key_line_comment_column = emitter.key_line_comment_column, emitter.line_comment_column
+
+	if !yaml_emitter_process_line_comment(emitter) {
+		return false
+	}
+
+	emitter.line_comment, emitter.key_line_comment = emitter.key_line_comment, emitter.line_comment
+	emitter.line_comment_column, emitter.key_line_comment_column = emitter.key_line_comment_column, emitter.line_comment_column
+
+	return true
+}
+
+// yaml_emitter_shares_key_line reports whether the value that event starts
+// is written on the line of its key: any but a block collection, and a
+// scalar written as nothing, which has no text to stand under a comment.
+// For a value that has a comment only: a collection with nothing in it is
+// written as a flow one whatever its style, and has that style from the
+// encoder when it comes from a node, as one with a comment does.
+func yaml_emitter_shares_key_line(event *yaml_event_t) bool {
+	switch event.typ {
+	case yaml_SCALAR_EVENT:
+		return len(event.value) > 0 || len(event.anchor) > 0 || len(event.tag) > 0 && !event.implicit ||
+			event.scalar_style() != yaml_PLAIN_SCALAR_STYLE
+	case yaml_SEQUENCE_START_EVENT:
+		return event.sequence_style() == yaml_FLOW_SEQUENCE_STYLE
+	case yaml_MAPPING_START_EVENT:
+		return event.mapping_style() == yaml_FLOW_MAPPING_STYLE
 	}
 
 	return true
@@ -2651,16 +2720,32 @@ func yaml_emitter_write_block_scalar_hints(emitter *yaml_emitter_t, value []byte
 	// indent, the configured indent elsewhere. The configured indent alone
 	// lied under a sequence entry at any other indent, and the output did
 	// not parse.
+	//
+	// A value on a line of its own under its comment was given one indent
+	// more, which the parser does not count: its parent is the indent saved
+	// before that one. The indicator is one digit, so content it cannot
+	// reach goes back one indent, under the scalar's own line.
 	if is_blank(value, 0) || is_break(value, 0) {
 		hint := emitter.best_indent
 
-		if n := len(emitter.indents); n > 0 {
-			parent := emitter.indents[n-1]
+		levels := 1
+		if emitter.value_apart {
+			levels = 2
+		}
+
+		if n := len(emitter.indents); n >= levels {
+			parent := emitter.indents[n-levels]
 			if parent < 0 {
 				parent = 0
 			}
 
-			if past := emitter.indent - parent; past >= 1 && past <= 9 {
+			past := emitter.indent - parent
+			if past > 9 && levels > 1 {
+				emitter.indent = emitter.indents[n-1]
+				past = emitter.indent - parent
+			}
+
+			if past >= 1 && past <= 9 {
 				hint = past
 			}
 		}

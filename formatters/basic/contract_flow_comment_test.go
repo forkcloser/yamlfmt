@@ -149,3 +149,27 @@ func TestContractANestedFlowCollectionsFootFollowsItsComma(t *testing.T) {
 		}
 	}
 }
+
+// TestContractAKeyCommentThatStaysKeepsItsColumn: with
+// preserve_comment_indents, a key's line comment left on the key's line,
+// its value standing under a comment of its own, keeps the column it was
+// read at.
+func TestContractAKeyCommentThatStaysKeepsItsColumn(t *testing.T) {
+	t.Parallel()
+
+	f := formatter(t, map[string]any{"preserve_comment_indents": true})
+
+	for _, in := range []string{
+		"a:        # c\n  # h\n  x\n",
+		"a:        # c\n  # h\n  [x]\nb: 1\n",
+	} {
+		out, err := f.Format([]byte(in))
+		if err != nil {
+			t.Fatalf("%q: %v", in, err)
+		}
+
+		if string(out) != in {
+			t.Errorf("%q was written as %q", in, out)
+		}
+	}
+}

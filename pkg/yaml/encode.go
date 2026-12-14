@@ -692,7 +692,10 @@ func (e *encoder) node(node *Node, tail string) {
 			// it writes it, and the comma that ends the entry, between the
 			// key and a collection, which reads back as the next key. One
 			// line with the value's own: two do not read back as written.
-			if k.LineComment != "" && e.besideKey(v) {
+			// A value with a comment over it in a block mapping is the
+			// emitter's to place, which knows whether it leaves the key's
+			// line to stand under that comment.
+			if k.LineComment != "" && e.besideKey(v) && (style == yaml_FLOW_MAPPING_STYLE || v.HeadComment == "") {
 				kopy, vopy := *k, *v
 
 				vopy.LineComment = k.LineComment
