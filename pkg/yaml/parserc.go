@@ -527,6 +527,49 @@ func yaml_parser_take_properties_line_comment(parser *yaml_parser_t, event *yaml
 	parser.line_comment_column = 0
 }
 
+// yaml_parser_take_properties_lines_comments is
+// yaml_parser_take_properties_line_comment for a block collection, whose
+// properties may be on two lines with a comment on each. They are written
+// back on one line, which carries one comment: the first line's is the
+// node's, and the second line's heads what follows, between the heads that
+// were pending before the node and those read past its properties.
+func yaml_parser_take_properties_lines_comments(
+	parser *yaml_parser_t, event *yaml_event_t, properties bool, first, line, prior_head_len int,
+) {
+	yaml_parser_take_properties_line_comment(parser, event, properties, first)
+
+	if len(event.line_comment) == 0 {
+		yaml_parser_take_properties_line_comment(parser, event, properties, line)
+
+		return
+	}
+
+	second := yaml_parser_take_first_line_comment(parser, line)
+	if len(second) == 0 {
+		return
+	}
+
+	head := append([]byte(nil), parser.head_comment[:prior_head_len]...)
+	if len(head) > 0 {
+		head = append(head, '\n')
+	}
+
+	head = append(head, second...)
+
+	if prior_head_len < len(parser.head_comment) {
+		// A break stands between the heads pending before the node and
+		// those read past its properties.
+		later := parser.head_comment[prior_head_len:]
+		if prior_head_len > 0 {
+			later = later[1:]
+		}
+
+		head = append(append(head, '\n'), later...)
+	}
+
+	parser.head_comment = head
+}
+
 // yaml_parser_take_first_line_comment removes and returns the first pending
 // line comment when it starts on line, and nothing otherwise. The rest keeps
 // its lines; its column is not kept apart by the unfolding, and the emitter
@@ -1013,7 +1056,9 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
-		yaml_parser_take_properties_line_comment(parser, event, tag_token || len(anchor) > 0, properties_line)
+		yaml_parser_take_properties_lines_comments(
+			parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
+		)
 
 		return true
 	}
@@ -1036,7 +1081,9 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
-		yaml_parser_take_properties_line_comment(parser, event, tag_token || len(anchor) > 0, properties_line)
+		yaml_parser_take_properties_lines_comments(
+			parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
+		)
 
 		return true
 	}

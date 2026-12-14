@@ -166,6 +166,12 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		// A non-specific tag is written back as any tag is, and its line
 		// keeps the comment.
 		{"tag line, explicit key line and key line comments", "! #a\n? #b\n 0 #c\n", false, "! #a\n#b\n0: #c\n"},
+		// A tag line and an anchor line with a comment each: the first is
+		// the mapping's, the second heads its first key. As one comment of
+		// two lines its second line was written as a foot, with an empty
+		// line the next pass moved.
+		{"tag line and anchor line comments, explicit null key", "!t #\n&0 #\n?", false, "&0 !t #\n#\nnull:\n"},
+		{"tag line and anchor line comments, explicit key", "!t #\n&0 #\n? a", false, "&0 !t #\n#\na:\n"},
 		{"line comment on a sequence with a non-specific tag", "! #c\n- a\n", false, "! #c\n- a\n"},
 		{"line comment on a nested sequence with a non-specific tag", "- ! #c\n  - a\n", false, "- ! #c\n  - a\n"},
 		{"line comment on a sequence value with a non-specific tag", "k: ! #c\n  - a\n", false, "k: ! #c\n    - a\n"},
