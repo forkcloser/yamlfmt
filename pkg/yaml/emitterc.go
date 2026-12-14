@@ -469,6 +469,28 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 		// before an implicit start it reads back as the node's, which moves
 		// it on the next pass. The marker is that separation when written.
 		if len(emitter.head_comment) > 0 {
+			// After another document, a comment before the marker is that
+			// document's foot unless its end is marked, and so is what comes
+			// before an empty line in a comment that starts on the line
+			// after the end marker. The comment's indent ends the line it
+			// finds open, the marker's or an empty one. A directive has
+			// ended the document already, and stands between the two.
+			if !first && len(event.directives) == 0 {
+				if emitter.foot_ends_document && !put_break(emitter) {
+					return false
+				}
+
+				if !yaml_emitter_write_indicator(emitter, []byte("..."), true, false, false) {
+					return false
+				}
+
+				if bytes.Contains(emitter.head_comment, []byte("\n\n")) && !put_break(emitter) {
+					return false
+				}
+
+				emitter.foot_ends_document = false
+			}
+
 			if !yaml_emitter_process_head_comment(emitter) {
 				return false
 			}
