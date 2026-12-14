@@ -1989,7 +1989,15 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 	}
 
 	if len(event.foot_comment) > 0 {
-		emitter.foot_comment = event.foot_comment
+		// One set aside and not written yet is kept, a block of its own
+		// before this one. It may end on the break of the empty line it
+		// was read before: kept, that break made two empty lines of the
+		// one between the blocks.
+		if len(emitter.foot_comment) > 0 {
+			emitter.foot_comment = append(bytes.TrimRight(emitter.foot_comment, "\n"), '\n')
+		}
+
+		emitter.foot_comment = yaml_emitter_join_comments(emitter.foot_comment, event.foot_comment)
 	}
 
 	if len(event.tail_comment) > 0 {
