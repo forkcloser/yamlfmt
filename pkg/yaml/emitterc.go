@@ -523,6 +523,10 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 				return false
 			}
 
+			if emitter.foot_ends_document && !put_break(emitter) {
+				return false
+			}
+
 			if !yaml_emitter_write_indicator(emitter, []byte("---"), true, false, false) {
 				return false
 			}
@@ -621,6 +625,9 @@ func yaml_emitter_emit_document_end(emitter *yaml_emitter_t, event *yaml_event_t
 	// the document's, read back as either by what follows, and written
 	// alike, adjacent, it comes back the same; separated, it came back as
 	// the document's where the node's was written adjacent.
+	emitter.foot_ends_document = emitter.root_block_mapping && emitter.foot_indent == 0 &&
+		len(emitter.foot_comment) == 0
+
 	if !emitter.keep_chomped && (emitter.root_block_mapping || emitter.leaf_depth > 1) {
 		emitter.foot_indent = 0
 	}

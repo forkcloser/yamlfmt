@@ -178,6 +178,10 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 
 	for i, doc := range documents {
 		if isEmptyDocument(&doc) {
+			if e.OutsideMarker() {
+				b.WriteString(f.lineBreak())
+			}
+
 			f.writeEmptyDocument(&b, &doc, i == 0)
 
 			markers++
