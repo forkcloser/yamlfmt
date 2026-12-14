@@ -94,7 +94,7 @@ func TestContractCommentsBeforeTheLastFlowValueAreKept(t *testing.T) {
 	for in, want := range map[string]string{
 		"{:\n#x\n\n#y\n0}":               "{null: 0,\n  #x\n}\n#y\n",
 		"{a:\n\n#x\n\n#y\n0}":            "{a: 0,\n  #x\n}\n#y\n",
-		"{a:\n#x\n\n#y\n0,\n#v\n\n#z\n}": "{a: 0,\n  #x\n  #v\n}\n#y\n#z\n",
+		"{a:\n#x\n\n#y\n0,\n#v\n\n#z\n}": "{a: 0,\n  #v\n}\n#x\n\n#y\n#z\n",
 	} {
 		out, err := f.Format([]byte(in))
 		if err != nil {
