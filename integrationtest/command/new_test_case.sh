@@ -48,7 +48,9 @@ touch "${OUTPUT_DIR}/stdout.txt"
 touch "${OUTPUT_DIR}/stderr.txt"
 
 # Converty "my_test_case" to "MyTestCase".
-if sed --version 2>/dev/null | grep -q GNU; then
+# Not a pipe into grep -q: under pipefail sed fails when grep leaves early.
+SED_VERSION="$(sed --version 2>/dev/null || true)"
+if [[ "${SED_VERSION}" == *GNU* ]]; then
 	# \U (convert to upper case) is a GNU extension.
 	GO_TESTNAME="$(sed -r -e 's/(^|_)(\w)/\U\2/g' <<<"${TESTNAME}")"
 else
