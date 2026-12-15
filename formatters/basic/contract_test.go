@@ -83,6 +83,7 @@ func corpus() map[string]string {
 		"deep":                strings.Repeat("k:\n  ", 20) + "v: 1\n",
 		"no final newline":    "a: 1",
 		"only comment":        "# nothing else\n",
+		"lines of blanks":     "a: 1\n\t\nb:\n  - c\n \t\n  - d\n\t# e\n  \nf: x\n\t\n",
 	}
 }
 
