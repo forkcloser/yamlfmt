@@ -804,9 +804,10 @@ const (
 	tagDirectiveName     = "TAG"
 )
 
-// eventDirectives is a document's directives as the emitter takes them. One
-// that is neither a %YAML directive with a version nor a %TAG directive with
-// a handle and a prefix fails the encoding: there is nothing to write it as.
+// eventDirectives is a document's directives as the emitter takes them. A
+// %YAML directive without one version, a %TAG directive without a handle
+// and a prefix, and a name or a parameter that is no word fail the
+// encoding: there is nothing to write them as.
 func eventDirectives(directives []Directive) []yaml_directive_t {
 	events := make([]yaml_directive_t, 0, len(directives))
 
@@ -826,8 +827,18 @@ func eventDirectives(directives []Directive) []yaml_directive_t {
 				handle: []byte(directive.Parameters[0]),
 				prefix: []byte(directive.Parameters[1]),
 			}
-		default:
+		case directive.Name == versionDirectiveName || directive.Name == tagDirectiveName:
 			failf("cannot write the directive %%%s with %d parameters", directive.Name, len(directive.Parameters))
+		default:
+			event.name = []byte(directiveWord(directive.Name))
+
+			for _, parameter := range directive.Parameters {
+				if strings.HasPrefix(parameter, "#") {
+					failf("cannot write the directive parameter %q, which reads as a comment", parameter)
+				}
+
+				event.parameters = append(event.parameters, []byte(directiveWord(parameter)))
+			}
 		}
 
 		events = append(events, event)
@@ -838,16 +849,42 @@ func eventDirectives(directives []Directive) []yaml_directive_t {
 
 func directiveVersion(text string) *yaml_version_directive_t {
 	major, minor, found := strings.Cut(text, ".")
-	if !found || len(major) != 1 || len(minor) != 1 || !isDigit(major[0]) || !isDigit(minor[0]) {
+	if !found {
 		failf("cannot write the %%YAML directive of version %q", text)
 	}
 
 	return &yaml_version_directive_t{
-		major: int8(major[0] - '0'), // #nosec G115 -- one digit
-		minor: int8(minor[0] - '0'), // #nosec G115 -- one digit
+		major: directiveVersionNumber(text, major),
+		minor: directiveVersionNumber(text, minor),
 	}
 }
 
-func isDigit(c byte) bool {
-	return c >= '0' && c <= '9'
+// directiveVersionNumber is a number of a version as the scanner reads one:
+// digits alone, two at most.
+func directiveVersionNumber(version, digits string) int8 {
+	number, err := strconv.ParseUint(digits, 10, 7)
+	if err != nil || len(digits) > max_number_length {
+		failf("cannot write the %%YAML directive of version %q", version)
+	}
+
+	return int8(number) // #nosec G115 -- seven bits
+}
+
+// directiveWord is the name or a parameter of a reserved directive, which
+// is written as it is: empty, or with white space or a line break in it, it
+// would read back as something else.
+func directiveWord(word string) string {
+	text := []byte(word)
+
+	for i := 0; i < len(text); i += width(text[i]) {
+		if is_blankz(text, i) || !is_printable(text, i) {
+			failf("cannot write %q in a directive", word)
+		}
+	}
+
+	if len(text) == 0 {
+		failf("cannot write an empty word in a directive")
+	}
+
+	return word
 }

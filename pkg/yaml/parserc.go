@@ -321,8 +321,7 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		parser.head_comment = yaml_parser_join_comment(head, parser.head_comment, "\n")
 	}
 
-	if implicit && token.typ != yaml_VERSION_DIRECTIVE_TOKEN &&
-		token.typ != yaml_TAG_DIRECTIVE_TOKEN &&
+	if implicit && !token.directive() &&
 		token.typ != yaml_DOCUMENT_START_TOKEN &&
 		token.typ != yaml_STREAM_END_TOKEN {
 		// Parse an implicit document.
@@ -487,8 +486,7 @@ func yaml_parser_parse_document_content(parser *yaml_parser_t, event *yaml_event
 		return false
 	}
 
-	if token.typ == yaml_VERSION_DIRECTIVE_TOKEN ||
-		token.typ == yaml_TAG_DIRECTIVE_TOKEN ||
+	if token.directive() ||
 		token.typ == yaml_DOCUMENT_START_TOKEN ||
 		token.typ == yaml_DOCUMENT_END_TOKEN ||
 		token.typ == yaml_STREAM_END_TOKEN {
@@ -1943,7 +1941,7 @@ func yaml_parser_process_directives(parser *yaml_parser_t, directives_ref *[]yam
 		return false
 	}
 
-	for token.typ == yaml_VERSION_DIRECTIVE_TOKEN || token.typ == yaml_TAG_DIRECTIVE_TOKEN {
+	for token.directive() {
 		switch token.typ {
 		case yaml_VERSION_DIRECTIVE_TOKEN:
 			if version_directive != nil {
@@ -1953,7 +1951,10 @@ func yaml_parser_process_directives(parser *yaml_parser_t, directives_ref *[]yam
 				return false
 			}
 
-			if token.major != 1 || (token.minor != 1 && token.minor != 2) {
+			// A minor version above this parser's is read as this one's
+			// (YAML 1.2.2, 6.8.1); another major version is another
+			// language, and so is 1.0.
+			if token.major != 1 || token.minor < 1 {
 				yaml_parser_set_parser_error(parser,
 					"found incompatible YAML document", token.start_mark)
 
@@ -1975,6 +1976,8 @@ func yaml_parser_process_directives(parser *yaml_parser_t, directives_ref *[]yam
 			}
 
 			directives = append(directives, yaml_directive_t{tag: value})
+		case yaml_RESERVED_DIRECTIVE_TOKEN:
+			directives = append(directives, yaml_directive_t{name: token.value, parameters: token.parameters})
 		}
 
 		// The comments unfolded up to a directive's token are the ones

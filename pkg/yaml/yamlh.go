@@ -39,11 +39,15 @@ type yaml_tag_directive_t struct {
 	prefix []byte // The tag prefix.
 }
 
-// A directive as its line is written: %YAML with a version, or %TAG with a
-// handle and a prefix, and the comments over it and on its line.
+// A directive as its line is written: %YAML with a version, %TAG with a
+// handle and a prefix, or a reserved one with its name and its parameters,
+// and the comments over it and on its line.
 type yaml_directive_t struct {
-	version *yaml_version_directive_t // nil on a %TAG directive
+	version *yaml_version_directive_t // nil on any other directive
 	tag     yaml_tag_directive_t
+
+	name       []byte // nil but on a reserved directive
+	parameters [][]byte
 
 	head_comment        []byte
 	line_comment        []byte
@@ -149,10 +153,11 @@ const (
 	yaml_STREAM_START_TOKEN // A STREAM-START token.
 	yaml_STREAM_END_TOKEN   // A STREAM-END token.
 
-	yaml_VERSION_DIRECTIVE_TOKEN // A VERSION-DIRECTIVE token.
-	yaml_TAG_DIRECTIVE_TOKEN     // A TAG-DIRECTIVE token.
-	yaml_DOCUMENT_START_TOKEN    // A DOCUMENT-START token.
-	yaml_DOCUMENT_END_TOKEN      // A DOCUMENT-END token.
+	yaml_VERSION_DIRECTIVE_TOKEN  // A VERSION-DIRECTIVE token.
+	yaml_TAG_DIRECTIVE_TOKEN      // A TAG-DIRECTIVE token.
+	yaml_RESERVED_DIRECTIVE_TOKEN // A directive that is neither of them.
+	yaml_DOCUMENT_START_TOKEN     // A DOCUMENT-START token.
+	yaml_DOCUMENT_END_TOKEN       // A DOCUMENT-END token.
 
 	yaml_BLOCK_SEQUENCE_START_TOKEN // A BLOCK-SEQUENCE-START token.
 	yaml_BLOCK_MAPPING_START_TOKEN  // A BLOCK-SEQUENCE-END token.
@@ -186,6 +191,8 @@ func (tt yaml_token_type_t) String() string {
 		return "yaml_VERSION_DIRECTIVE_TOKEN"
 	case yaml_TAG_DIRECTIVE_TOKEN:
 		return "yaml_TAG_DIRECTIVE_TOKEN"
+	case yaml_RESERVED_DIRECTIVE_TOKEN:
+		return "yaml_RESERVED_DIRECTIVE_TOKEN"
 	case yaml_DOCUMENT_START_TOKEN:
 		return "yaml_DOCUMENT_START_TOKEN"
 	case yaml_DOCUMENT_END_TOKEN:
@@ -236,9 +243,14 @@ type yaml_token_t struct {
 	// The stream encoding (for yaml_STREAM_START_TOKEN).
 	encoding yaml_encoding_t
 
-	// The alias/anchor/scalar value or tag/tag directive handle
-	// (for yaml_ALIAS_TOKEN, yaml_ANCHOR_TOKEN, yaml_SCALAR_TOKEN, yaml_TAG_TOKEN, yaml_TAG_DIRECTIVE_TOKEN).
+	// The alias/anchor/scalar value, tag/tag directive handle or reserved
+	// directive name (for yaml_ALIAS_TOKEN, yaml_ANCHOR_TOKEN,
+	// yaml_SCALAR_TOKEN, yaml_TAG_TOKEN, yaml_TAG_DIRECTIVE_TOKEN,
+	// yaml_RESERVED_DIRECTIVE_TOKEN).
 	value []byte
+
+	// The parameters of a reserved directive (for yaml_RESERVED_DIRECTIVE_TOKEN).
+	parameters [][]byte
 
 	// The tag suffix (for yaml_TAG_TOKEN).
 	suffix []byte
@@ -251,6 +263,12 @@ type yaml_token_t struct {
 
 	// The version directive major/minor (for yaml_VERSION_DIRECTIVE_TOKEN).
 	major, minor int8
+}
+
+// Whether the token is a directive's.
+func (t *yaml_token_t) directive() bool {
+	return t.typ == yaml_VERSION_DIRECTIVE_TOKEN || t.typ == yaml_TAG_DIRECTIVE_TOKEN ||
+		t.typ == yaml_RESERVED_DIRECTIVE_TOKEN
 }
 
 // Events

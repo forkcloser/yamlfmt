@@ -1044,7 +1044,6 @@ var unmarshalErrorTests = []struct {
 	data, error string
 }{
 	{"v: !!float 'error'", "yaml: cannot decode !!str `error` as a !!float"},
-	{"%YAML 1.3\n---\na: 1\n", "yaml: line 1: found incompatible YAML document"},
 	{"%YAML 2.0\n---\na: 1\n", "yaml: line 1: found incompatible YAML document"},
 	{"v: [A,", "yaml: line 1: did not find expected node content"},
 	{"v:\n- [A,", "yaml: line 2: did not find expected node content"},
