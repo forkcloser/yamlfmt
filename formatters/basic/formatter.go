@@ -136,9 +136,14 @@ func (f *BasicFormatter) trimComments(documents []yaml.Node) {
 }
 
 // trimNodeComments removes the spaces that end the lines of every comment
-// of node and of the nodes under it.
+// of node, of its directives and of the nodes under it.
 func trimNodeComments(node *yaml.Node) {
-	for _, comment := range []*string{&node.HeadComment, &node.LineComment, &node.FootComment} {
+	comments := []*string{&node.HeadComment, &node.LineComment, &node.FootComment}
+	for i := range node.Directives {
+		comments = append(comments, &node.Directives[i].HeadComment, &node.Directives[i].LineComment)
+	}
+
+	for _, comment := range comments {
 		if !strings.Contains(*comment, " ") {
 			continue
 		}
@@ -183,6 +188,13 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 			markers++
 
 			continue
+		}
+
+		// A directive after a document needs that document's end marker.
+		// The encoder writes it once it has written a document of its own,
+		// and knows nothing of the ones written here before its first.
+		if encoded == 0 && markers > 0 && len(doc.Directives) > 0 {
+			b.WriteString("..." + f.lineBreak())
 		}
 
 		// The encoder's first document starts implicitly unless explicit
@@ -259,9 +271,10 @@ func (f *BasicFormatter) writeComment(b *bytes.Buffer, comment string) {
 
 // isEmptyDocument reports a document with no text at all: a null scalar
 // the decoder made for it, as against an explicit `null` or `~`, or an
-// anchored one, whose anchor is text the marker alone would lose.
+// anchored one, whose anchor is text the marker alone would lose, as it
+// would the directives of a document that has some.
 func isEmptyDocument(doc *yaml.Node) bool {
-	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 {
+	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || len(doc.Directives) > 0 {
 		return false
 	}
 

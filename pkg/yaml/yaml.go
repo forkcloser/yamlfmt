@@ -528,6 +528,31 @@ type Node struct {
 	// These fields are not respected when encoding the node.
 	Line   int
 	Column int
+
+	// Directives holds the directives of a document, in their order. Only
+	// a DocumentNode has them.
+	Directives []Directive
+}
+
+// Directive is a directive of a document: a line that starts with % before
+// the document's start marker.
+type Directive struct {
+	// Name is YAML or TAG.
+	Name string
+
+	// Parameters holds what follows the name: the version of a %YAML
+	// directive, such as 1.2, or the handle and the prefix of a %TAG
+	// directive. When encoding, a tag that starts with the prefix of a
+	// %TAG directive is written with its handle.
+	Parameters []string
+
+	// HeadComment holds any comments in the lines preceding the directive.
+	HeadComment string
+
+	// LineComment holds any comment at the end of the directive's line, and
+	// LineCommentColumn its column, as on a Node.
+	LineComment       string
+	LineCommentColumn int
 }
 
 // IsZero returns whether the node has all of its fields unset.
@@ -539,7 +564,8 @@ func (n *Node) IsZero() bool {
 		n.LineCommentColumn == 0 &&
 		n.FootComment == "" &&
 		n.Line == 0 &&
-		n.Column == 0
+		n.Column == 0 &&
+		n.Directives == nil
 }
 
 // LongTag returns the long form of the tag that indicates the data type for

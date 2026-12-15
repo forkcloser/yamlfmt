@@ -39,6 +39,17 @@ type yaml_tag_directive_t struct {
 	prefix []byte // The tag prefix.
 }
 
+// A directive as its line is written: %YAML with a version, or %TAG with a
+// handle and a prefix, and the comments over it and on its line.
+type yaml_directive_t struct {
+	version *yaml_version_directive_t // nil on a %TAG directive
+	tag     yaml_tag_directive_t
+
+	head_comment        []byte
+	line_comment        []byte
+	line_comment_column int
+}
+
 type yaml_encoding_t int
 
 // The stream encoding.
@@ -298,11 +309,8 @@ type yaml_event_t struct {
 	// The document encoding (for yaml_STREAM_START_EVENT).
 	encoding yaml_encoding_t
 
-	// The version directive (for yaml_DOCUMENT_START_EVENT).
-	version_directive *yaml_version_directive_t
-
-	// The list of tag directives (for yaml_DOCUMENT_START_EVENT).
-	tag_directives []yaml_tag_directive_t
+	// The directives, in their order (for yaml_DOCUMENT_START_EVENT).
+	directives []yaml_directive_t
 
 	// The comments
 	head_comment []byte
@@ -687,6 +695,11 @@ type yaml_emitter_t struct {
 	whitespace bool // If the last character was a whitespace?
 	indention  bool // If the last character was an indentation character (' ', '-', '?', ':')?
 	open_ended bool // If an explicit document end is required?
+
+	// unended is whether the last document was written without its end
+	// marker, which a directive after it needs: without one the directive
+	// reads as the document's content.
+	unended bool
 
 	space_above bool // Is there's an empty line above?
 	foot_indent int  // The indent used to write the foot comment above, or -1 if none.
