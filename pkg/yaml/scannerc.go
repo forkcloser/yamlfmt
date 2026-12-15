@@ -2227,15 +2227,16 @@ func yaml_parser_scan_tag_uri(
 
 	// The set of characters that may appear in URI is as follows:
 	//
-	//      '0'-'9', 'A'-'Z', 'a'-'z', '_', '-', ';', '/', '?', ':', '@', '&',
-	//      '=', '+', '$', ',', '.', '!', '~', '*', '\'', '(', ')', '[', ']',
-	//      '%'.
+	//      '0'-'9', 'A'-'Z', 'a'-'z', '_', '-', '#', ';', '/', '?', ':', '@',
+	//      '&', '=', '+', '$', ',', '.', '!', '~', '*', '\'', '(', ')', '[',
+	//      ']', '%'.
 	//
 	// The flow indicators among them, ',', '[' and ']', only in a verbatim
 	// tag or a directive's prefix: a shorthand's suffix ends at one, which
 	// in `[!t,a]` is the entry's separator and no part of the tag.
 	// [Go] TODO Convert this into more reasonable logic.
-	for is_alpha(parser.buffer, parser.buffer_pos) || parser.buffer[parser.buffer_pos] == ';' ||
+	for is_alpha(parser.buffer, parser.buffer_pos) || parser.buffer[parser.buffer_pos] == '#' ||
+		parser.buffer[parser.buffer_pos] == ';' ||
 		parser.buffer[parser.buffer_pos] == '/' || parser.buffer[parser.buffer_pos] == '?' ||
 		parser.buffer[parser.buffer_pos] == ':' || parser.buffer[parser.buffer_pos] == '@' ||
 		parser.buffer[parser.buffer_pos] == '&' || parser.buffer[parser.buffer_pos] == '=' ||
