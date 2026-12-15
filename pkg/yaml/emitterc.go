@@ -415,21 +415,8 @@ func yaml_emitter_emit_stream_start(emitter *yaml_emitter_t, event *yaml_event_t
 // Expect DOCUMENT-START or STREAM-END.
 func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event_t, first bool) bool {
 	if event.typ == yaml_DOCUMENT_START_EVENT {
-		if event.version_directive != nil {
-			if !yaml_emitter_analyze_version_directive(emitter, event.version_directive) {
-				return false
-			}
-		}
-
-		for i := 0; i < len(event.tag_directives); i++ {
-			tag_directive := &event.tag_directives[i]
-			if !yaml_emitter_analyze_tag_directive(emitter, tag_directive) {
-				return false
-			}
-
-			if !yaml_emitter_append_tag_directive(emitter, tag_directive, false) {
-				return false
-			}
+		if !yaml_emitter_analyze_directives(emitter, event.directives) {
+			return false
 		}
 
 		for i := 0; i < len(default_tag_directives); i++ {
@@ -444,53 +431,21 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 			implicit = false
 		}
 
-		if emitter.open_ended && (event.version_directive != nil || len(event.tag_directives) > 0) {
-			if !yaml_emitter_write_indicator(emitter, []byte("..."), true, false, false) {
-				return false
-			}
-
-			if !yaml_emitter_write_indent(emitter) {
-				return false
-			}
-		}
-
-		if event.version_directive != nil {
+		if len(event.directives) > 0 {
 			implicit = false
 
-			if !yaml_emitter_write_indicator(emitter, []byte("%YAML"), true, false, false) {
-				return false
-			}
-
-			if !yaml_emitter_write_indicator(emitter, []byte("1.1"), true, false, false) {
-				return false
-			}
-
-			if !yaml_emitter_write_indent(emitter) {
-				return false
-			}
-		}
-
-		if len(event.tag_directives) > 0 {
-			implicit = false
-
-			for i := 0; i < len(event.tag_directives); i++ {
-				tag_directive := &event.tag_directives[i]
-
-				if !yaml_emitter_write_indicator(emitter, []byte("%TAG"), true, false, false) {
-					return false
-				}
-
-				if !yaml_emitter_write_tag_handle(emitter, tag_directive.handle) {
-					return false
-				}
-
-				if !yaml_emitter_write_tag_content(emitter, tag_directive.prefix, true, true) {
+			if emitter.unended {
+				if !yaml_emitter_write_indicator(emitter, []byte("..."), true, false, false) {
 					return false
 				}
 
 				if !yaml_emitter_write_indent(emitter) {
 					return false
 				}
+			}
+
+			if !yaml_emitter_write_directives(emitter, event.directives) {
+				return false
 			}
 		}
 
@@ -642,6 +597,8 @@ func yaml_emitter_emit_document_end(emitter *yaml_emitter_t, event *yaml_event_t
 	if !yaml_emitter_write_indent(emitter) {
 		return false
 	}
+
+	emitter.unended = event.implicit
 
 	if !event.implicit {
 		// [Go] Allocate the slice elsewhere.
@@ -1708,9 +1665,90 @@ func yaml_emitter_process_foot_comment(emitter *yaml_emitter_t) bool {
 	return true
 }
 
+// Check a document's directives, and take the handles of its %TAG ones for
+// the tags of the document.
+func yaml_emitter_analyze_directives(emitter *yaml_emitter_t, directives []yaml_directive_t) bool {
+	versions := 0
+
+	for i := range directives {
+		directive := &directives[i]
+
+		if directive.version != nil {
+			versions++
+			if versions > 1 {
+				return yaml_emitter_set_emitter_error(emitter, "duplicate %YAML directive")
+			}
+
+			if !yaml_emitter_analyze_version_directive(emitter, directive.version) {
+				return false
+			}
+
+			continue
+		}
+
+		if !yaml_emitter_analyze_tag_directive(emitter, &directive.tag) {
+			return false
+		}
+
+		if !yaml_emitter_append_tag_directive(emitter, &directive.tag, false) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// Write a document's directives, each on its line under its head comment
+// and before its line comment. The document's own head comment waits for
+// its marker.
+func yaml_emitter_write_directives(emitter *yaml_emitter_t, directives []yaml_directive_t) bool {
+	head_comment := emitter.head_comment
+
+	for i := range directives {
+		directive := &directives[i]
+
+		emitter.head_comment = directive.head_comment
+		if !yaml_emitter_process_head_comment(emitter) {
+			return false
+		}
+
+		if !yaml_emitter_write_indent(emitter) {
+			return false
+		}
+
+		if !yaml_emitter_write_directive(emitter, directive) {
+			return false
+		}
+
+		emitter.line_comment = directive.line_comment
+		emitter.line_comment_column = directive.line_comment_column
+
+		if !yaml_emitter_process_line_comment(emitter) {
+			return false
+		}
+	}
+
+	emitter.head_comment = head_comment
+
+	return true
+}
+
+func yaml_emitter_write_directive(emitter *yaml_emitter_t, directive *yaml_directive_t) bool {
+	if directive.version != nil {
+		version := []byte{'0' + byte(directive.version.major), '.', '0' + byte(directive.version.minor)}
+
+		return yaml_emitter_write_indicator(emitter, []byte("%YAML"), true, false, false) &&
+			yaml_emitter_write_indicator(emitter, version, true, false, false)
+	}
+
+	return yaml_emitter_write_indicator(emitter, []byte("%TAG"), true, false, false) &&
+		yaml_emitter_write_tag_handle(emitter, directive.tag.handle) &&
+		yaml_emitter_write_tag_content(emitter, directive.tag.prefix, true, true)
+}
+
 // Check if a %YAML directive is valid.
 func yaml_emitter_analyze_version_directive(emitter *yaml_emitter_t, version_directive *yaml_version_directive_t) bool {
-	if version_directive.major != 1 || version_directive.minor != 1 {
+	if version_directive.major != 1 || (version_directive.minor != 1 && version_directive.minor != 2) {
 		return yaml_emitter_set_emitter_error(emitter, "incompatible %YAML directive")
 	}
 
@@ -1782,17 +1820,31 @@ func yaml_emitter_analyze_tag(emitter *yaml_emitter_t, tag []byte) bool {
 		return yaml_emitter_set_emitter_error(emitter, "tag value must not be empty")
 	}
 
-	for i := 0; i < len(emitter.tag_directives); i++ {
-		tag_directive := &emitter.tag_directives[i]
-		if bytes.HasPrefix(tag, tag_directive.prefix) {
-			emitter.tag_data.handle = tag_directive.handle
-			emitter.tag_data.suffix = tag[len(tag_directive.prefix):]
+	// The handle of the longest prefix the tag goes past: a shorthand has a
+	// suffix, and without one the handle alone reads back as another tag.
+	// The non-specific tag is the one tag that is a handle alone.
+	longest := -1
 
-			return true
+	for i := 0; i < len(emitter.tag_directives); i++ {
+		prefix := emitter.tag_directives[i].prefix
+		if !bytes.HasPrefix(tag, prefix) || len(tag) == len(prefix) {
+			continue
+		}
+
+		if longest < 0 || len(prefix) > len(emitter.tag_directives[longest].prefix) {
+			longest = i
 		}
 	}
 
-	emitter.tag_data.suffix = tag
+	switch {
+	case longest >= 0:
+		emitter.tag_data.handle = emitter.tag_directives[longest].handle
+		emitter.tag_data.suffix = tag[len(emitter.tag_directives[longest].prefix):]
+	case len(tag) == 1 && tag[0] == '!':
+		emitter.tag_data.handle = tag
+	default:
+		emitter.tag_data.suffix = tag
+	}
 
 	return true
 }
@@ -2164,6 +2216,11 @@ func yaml_emitter_write_tag_content(emitter *yaml_emitter_t, value []byte, need_
 			must_write = true
 		case ',', '[', ']':
 			must_write = verbatim
+		case '!':
+			// The ! that opens a local tag or a local prefix is what makes
+			// it local; escaped, it reads as a global one to a reader that
+			// does not expand escapes.
+			must_write = verbatim && i == 0
 		default:
 			must_write = is_alpha(value, i)
 		}
@@ -2267,11 +2324,14 @@ func yaml_emitter_write_plain_scalar(emitter *yaml_emitter_t, value []byte, allo
 		}
 	}
 
+	// A scalar with no text writes nothing, and leaves the line as it was:
+	// counted as written, the line after a document's marker was ended, an
+	// empty line under the marker.
 	if len(value) > 0 {
 		emitter.whitespace = false
+		emitter.indention = false
 	}
 
-	emitter.indention = false
 	if emitter.root_context {
 		emitter.open_ended = true
 	}

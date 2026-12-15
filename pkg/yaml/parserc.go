@@ -312,7 +312,7 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		token.typ != yaml_DOCUMENT_START_TOKEN &&
 		token.typ != yaml_STREAM_END_TOKEN {
 		// Parse an implicit document.
-		if !yaml_parser_process_directives(parser, nil, nil) {
+		if !yaml_parser_process_directives(parser, nil) {
 			return false
 		}
 
@@ -350,14 +350,11 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		}
 	} else if token.typ != yaml_STREAM_END_TOKEN {
 		// Parse an explicit document.
-		var (
-			version_directive *yaml_version_directive_t
-			tag_directives    []yaml_tag_directive_t
-		)
+		var directives []yaml_directive_t
 
 		start_mark := token.start_mark
 
-		if !yaml_parser_process_directives(parser, &version_directive, &tag_directives) {
+		if !yaml_parser_process_directives(parser, &directives) {
 			return false
 		}
 
@@ -378,12 +375,11 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		end_mark := token.end_mark
 
 		*event = yaml_event_t{
-			typ:               yaml_DOCUMENT_START_EVENT,
-			start_mark:        start_mark,
-			end_mark:          end_mark,
-			version_directive: version_directive,
-			tag_directives:    tag_directives,
-			implicit:          false,
+			typ:        yaml_DOCUMENT_START_EVENT,
+			start_mark: start_mark,
+			end_mark:   end_mark,
+			directives: directives,
+			implicit:   false,
 
 			// braydonk: Fixing head comments for explicit document start
 			head_comment: parser.head_comment,
@@ -1733,13 +1729,10 @@ var default_tag_directives = []yaml_tag_directive_t{
 }
 
 // Parse directives.
-func yaml_parser_process_directives(parser *yaml_parser_t,
-	version_directive_ref **yaml_version_directive_t,
-	tag_directives_ref *[]yaml_tag_directive_t,
-) bool {
+func yaml_parser_process_directives(parser *yaml_parser_t, directives_ref *[]yaml_directive_t) bool {
 	var (
 		version_directive *yaml_version_directive_t
-		tag_directives    []yaml_tag_directive_t
+		directives        []yaml_directive_t
 	)
 
 	token := peek_token(parser)
@@ -1768,6 +1761,7 @@ func yaml_parser_process_directives(parser *yaml_parser_t,
 				major: token.major,
 				minor: token.minor,
 			}
+			directives = append(directives, yaml_directive_t{version: version_directive})
 		case yaml_TAG_DIRECTIVE_TOKEN:
 			value := yaml_tag_directive_t{
 				handle: token.value,
@@ -1777,8 +1771,20 @@ func yaml_parser_process_directives(parser *yaml_parser_t,
 				return false
 			}
 
-			tag_directives = append(tag_directives, value)
+			directives = append(directives, yaml_directive_t{tag: value})
 		}
+
+		// The comments unfolded up to a directive's token are the ones
+		// over its line and the one on it: they are the directive's, and
+		// left pending they would all be read as the document's head.
+		directive := &directives[len(directives)-1]
+		directive.head_comment = parser.head_comment
+		directive.line_comment = parser.line_comment
+		directive.line_comment_column = parser.line_comment_column
+		parser.head_comment = nil
+		parser.line_comment = nil
+		parser.line_comment_column = 0
+		parser.line_comment_lines = nil
 
 		skip_token(parser)
 
@@ -1794,12 +1800,8 @@ func yaml_parser_process_directives(parser *yaml_parser_t,
 		}
 	}
 
-	if version_directive_ref != nil {
-		*version_directive_ref = version_directive
-	}
-
-	if tag_directives_ref != nil {
-		*tag_directives_ref = tag_directives
+	if directives_ref != nil {
+		*directives_ref = directives
 	}
 
 	return true

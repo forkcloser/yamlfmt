@@ -231,6 +231,11 @@ func (p *parser) parseChild(parent *Node) *Node {
 func (p *parser) document() *Node {
 	n := p.node(DocumentNode, "", "", "")
 	p.doc = n
+
+	for i := range p.event.directives {
+		n.Directives = append(n.Directives, nodeDirective(&p.event.directives[i]))
+	}
+
 	p.expect(yaml_DOCUMENT_START_EVENT)
 	p.parseChild(n)
 
@@ -241,6 +246,23 @@ func (p *parser) document() *Node {
 	p.expect(yaml_DOCUMENT_END_EVENT)
 
 	return n
+}
+
+func nodeDirective(directive *yaml_directive_t) Directive {
+	written := Directive{
+		Name:              tagDirectiveName,
+		Parameters:        []string{string(directive.tag.handle), string(directive.tag.prefix)},
+		HeadComment:       string(directive.head_comment),
+		LineComment:       string(directive.line_comment),
+		LineCommentColumn: directive.line_comment_column,
+	}
+
+	if directive.version != nil {
+		written.Name = versionDirectiveName
+		written.Parameters = []string{fmt.Sprintf("%d.%d", directive.version.major, directive.version.minor)}
+	}
+
+	return written
 }
 
 func (p *parser) alias() *Node {

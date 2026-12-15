@@ -302,7 +302,7 @@ func FuzzFormat(f *testing.F) {
 		f.Add([]byte(in))
 	}
 
-	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n"} {
+	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n"} {
 		f.Add([]byte(in))
 	}
 

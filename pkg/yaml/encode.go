@@ -119,7 +119,7 @@ func (e *encoder) marshalDoc(tag string, in reflect.Value) {
 	if node != nil && node.Kind == DocumentNode {
 		e.nodev(in)
 	} else {
-		yaml_document_start_event_initialize(&e.event, nil, nil, true)
+		yaml_document_start_event_initialize(&e.event, nil, true)
 		e.emit()
 		e.marshal(tag, in)
 		yaml_document_end_event_initialize(&e.event, true)
@@ -578,7 +578,7 @@ func (e *encoder) node(node *Node, tail string) {
 
 	switch node.Kind {
 	case DocumentNode:
-		yaml_document_start_event_initialize(&e.event, nil, nil, true)
+		yaml_document_start_event_initialize(&e.event, eventDirectives(node.Directives), true)
 		e.event.head_comment = []byte(node.HeadComment)
 		e.emit()
 
@@ -792,4 +792,57 @@ func (e *encoder) node(node *Node, tail string) {
 	default:
 		failf("cannot encode node with unknown kind %d", node.Kind)
 	}
+}
+
+const (
+	versionDirectiveName = "YAML"
+	tagDirectiveName     = "TAG"
+)
+
+// eventDirectives is a document's directives as the emitter takes them. One
+// that is neither a %YAML directive with a version nor a %TAG directive with
+// a handle and a prefix fails the encoding: there is nothing to write it as.
+func eventDirectives(directives []Directive) []yaml_directive_t {
+	events := make([]yaml_directive_t, 0, len(directives))
+
+	for i := range directives {
+		directive := &directives[i]
+		event := yaml_directive_t{
+			head_comment:        []byte(directive.HeadComment),
+			line_comment:        []byte(directive.LineComment),
+			line_comment_column: directive.LineCommentColumn,
+		}
+
+		switch {
+		case directive.Name == versionDirectiveName && len(directive.Parameters) == 1:
+			event.version = directiveVersion(directive.Parameters[0])
+		case directive.Name == tagDirectiveName && len(directive.Parameters) == 2:
+			event.tag = yaml_tag_directive_t{
+				handle: []byte(directive.Parameters[0]),
+				prefix: []byte(directive.Parameters[1]),
+			}
+		default:
+			failf("cannot write the directive %%%s with %d parameters", directive.Name, len(directive.Parameters))
+		}
+
+		events = append(events, event)
+	}
+
+	return events
+}
+
+func directiveVersion(text string) *yaml_version_directive_t {
+	major, minor, found := strings.Cut(text, ".")
+	if !found || len(major) != 1 || len(minor) != 1 || !isDigit(major[0]) || !isDigit(minor[0]) {
+		failf("cannot write the %%YAML directive of version %q", text)
+	}
+
+	return &yaml_version_directive_t{
+		major: int8(major[0] - '0'), // #nosec G115 -- one digit
+		minor: int8(minor[0] - '0'), // #nosec G115 -- one digit
+	}
+}
+
+func isDigit(c byte) bool {
+	return c >= '0' && c <= '9'
 }
