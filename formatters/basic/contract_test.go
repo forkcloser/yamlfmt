@@ -70,6 +70,7 @@ func corpus() map[string]string {
 		"special keys":        "\"a b\": 1\n? [complex, key]\n: value\n'with: colon': 2\n\"\": empty\n",
 		"multi document":      "a: 1\n---\nb: 2\n---\n- c\n",
 		"document markers":    "---\na: 1\n...\n---\nb: 2\n",
+		"end marker comments": "a: 1\n# b\n... # c\n# d\n\n# e\n... # f\n---\nb: 2\n... # g\n",
 		"empty values":        "a:\nb: ''\nc: []\nd: {}\n",
 		"long line":           "key: " + strings.Repeat("word ", 40) + "\n",
 		"trailing spaces":     "a: 1   \nb:   \n  c: 2  \n",

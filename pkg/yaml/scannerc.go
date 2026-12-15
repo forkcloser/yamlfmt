@@ -1227,6 +1227,13 @@ func yaml_parser_fetch_document_indicator(parser *yaml_parser_t, typ yaml_token_
 	// Append the token to the queue.
 	yaml_insert_token(parser, -1, &token)
 
+	// The comment on an end marker's line is the marker's: left to the
+	// scan for the next token, it heads that token, and at the end of the
+	// stream there is none.
+	if typ == yaml_DOCUMENT_END_TOKEN {
+		return yaml_parser_scan_line_comment(parser, start_mark)
+	}
+
 	return true
 }
 
