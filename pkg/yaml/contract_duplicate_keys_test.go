@@ -88,8 +88,13 @@ func TestContractDuplicateKeysAreOneErrorEach(t *testing.T) {
 }
 
 // TestContractDistinctKeysAreCheckedOnce: the check that a mapping's keys
-// are distinct takes time in proportion to the keys, not to their pairs:
-// four times the keys do not take ten times as long (sixteen, by pairs).
+// are distinct takes time in proportion to the keys, not to their pairs.
+// One mapping of 64000 keys is timed against 64 mappings of 1000 keys:
+// the same keys, so the same time when it grows with the keys, and 64
+// times as long when it grows with the pairs. The two runs last as long
+// and allocate as much, so what else the machine is doing slows both
+// alike; a small mapping timed against a large one alone is not slowed as
+// the large one is.
 //
 //nolint:paralleltest // measures time
 func TestContractDistinctKeysAreCheckedOnce(t *testing.T) {
@@ -103,24 +108,29 @@ func TestContractDistinctKeysAreCheckedOnce(t *testing.T) {
 		return []byte(b.String())
 	}
 
-	decode := func(input []byte) func() {
+	decode := func(input []byte, times int) func() {
 		return func() {
-			var out map[string]any
+			for range times {
+				var out map[string]any
 
-			if err := yaml.Unmarshal(input, &out); err != nil {
-				t.Fatal(err)
+				if err := yaml.Unmarshal(input, &out); err != nil {
+					t.Fatal(err)
+				}
 			}
 		}
 	}
 
-	const keys = 8000
+	const (
+		keys  = 1000
+		times = 64
+	)
 
-	small := leastTime(decode(mapping(keys)))
-	large := leastTime(decode(mapping(4 * keys)))
+	apart := leastTime(decode(mapping(keys), times))
+	whole := leastTime(decode(mapping(keys*times), 1))
 
-	t.Logf("%d keys take %v, %d keys take %v", keys, small, 4*keys, large)
+	t.Logf("%d mappings of %d keys take %v, one of %d keys takes %v", times, keys, apart, keys*times, whole)
 
-	if large > 10*small {
-		t.Errorf("four times the keys take %.1f times as long", float64(large)/float64(small))
+	if whole > 8*apart {
+		t.Errorf("the keys in one mapping take %.1f times as long as in %d", float64(whole)/float64(apart), times)
 	}
 }
