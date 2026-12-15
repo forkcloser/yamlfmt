@@ -546,6 +546,7 @@ type yaml_parser_t struct {
 	tokens          []yaml_token_t // The tokens queue.
 	tokens_head     int            // The head of the tokens queue.
 	tokens_parsed   int            // The number of tokens fetched from the queue.
+	skipped_index   int            // The index in the input of the token fetched last.
 	token_available bool           // Does the tokens queue contain a token ready for dequeueing.
 
 	indent  int   // The current indentation level.

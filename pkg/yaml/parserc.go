@@ -134,6 +134,7 @@ func skip_token(parser *yaml_parser_t) {
 	parser.token_available = false
 	parser.tokens_parsed++
 	parser.stream_end_produced = parser.tokens[parser.tokens_head].typ == yaml_STREAM_END_TOKEN
+	parser.skipped_index = parser.tokens[parser.tokens_head].start_mark.index
 	parser.tokens_head++
 }
 
@@ -499,6 +500,18 @@ func yaml_parser_take_prior_head_comment(parser *yaml_parser_t, event *yaml_even
 	} else {
 		parser.head_comment = nil
 	}
+}
+
+// yaml_parser_take_empty_flow_node_foot gives event, an empty node of a flow
+// collection, the pending foot comments stamped with the token skipped
+// last, the last of the node or of its pair, or before it. A node takes its
+// comments with its content token, and an empty node has none: its foot,
+// left pending, went to the next entry, written after it, or to the
+// collection, written after the closing bracket. A foot stamped later, the
+// block an empty line parts from the node's before a closing bracket, is
+// the collection's and stays.
+func yaml_parser_take_empty_flow_node_foot(parser *yaml_parser_t, event *yaml_event_t) {
+	event.foot_comment = yaml_parser_take_prior_foot_comment(parser, parser.skipped_index+1)
 }
 
 // yaml_parser_take_properties_line_comment gives event the pending line
@@ -1060,6 +1073,10 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 		yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
 		yaml_parser_take_properties_line_comment(parser, event, true, properties_line)
 
+		if !block {
+			yaml_parser_take_empty_flow_node_foot(parser, event)
+		}
+
 		return true
 	}
 
@@ -1563,7 +1580,7 @@ func yaml_parser_parse_flow_sequence_entry_mapping_value(parser *yaml_parser_t, 
 
 	parser.state = yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_END_STATE
 
-	return yaml_parser_process_empty_scalar(parser, event, token.start_mark)
+	return yaml_parser_process_empty_flow_value(parser, event, token)
 }
 
 // Parse the productions:
@@ -1706,7 +1723,7 @@ func yaml_parser_parse_flow_mapping_value(parser *yaml_parser_t, event *yaml_eve
 
 	parser.state = yaml_PARSE_FLOW_MAPPING_KEY_STATE
 
-	return yaml_parser_process_empty_scalar(parser, event, token.start_mark)
+	return yaml_parser_process_empty_flow_value(parser, event, token)
 }
 
 // Generate an empty scalar event.
@@ -1719,6 +1736,18 @@ func yaml_parser_process_empty_scalar(parser *yaml_parser_t, event *yaml_event_t
 		implicit:   true,
 		style:      yaml_style_t(yaml_PLAIN_SCALAR_STYLE),
 	}
+
+	return true
+}
+
+// Generate an empty scalar event for the value of a flow collection's pair,
+// with the foot of the pair: token follows the pair.
+func yaml_parser_process_empty_flow_value(parser *yaml_parser_t, event *yaml_event_t, token *yaml_token_t) bool {
+	if !yaml_parser_process_empty_scalar(parser, event, token.start_mark) {
+		return false
+	}
+
+	yaml_parser_take_empty_flow_node_foot(parser, event)
 
 	return true
 }
