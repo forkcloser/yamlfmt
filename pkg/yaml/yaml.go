@@ -176,6 +176,14 @@ func unmarshal(in []byte, out interface{}, strict bool) (err error) {
 
 	node := p.parse()
 	if node != nil {
+		// A document that no marker ends is over where something stands
+		// that is not its own: until the start of the next document is
+		// read, that may be text no stream holds. After an end marker the
+		// document is over whatever follows.
+		if p.unended {
+			p.peek()
+		}
+
 		v := reflect.ValueOf(out)
 		if v.Kind() == reflect.Pointer && !v.IsNil() {
 			v = v.Elem()
