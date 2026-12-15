@@ -211,6 +211,11 @@ func yaml_emitter_set_correct_alias_keys(emitter *yaml_emitter_t, correct_alias_
 	emitter.correct_alias_keys = correct_alias_keys
 }
 
+// Set the quotes of a scalar that cannot be written in its own style.
+func yaml_emitter_set_quote_style(emitter *yaml_emitter_t, quote_style yaml_scalar_style_t) {
+	emitter.quote_style = quote_style
+}
+
 ///*
 // * Destroy a token object.
 // */

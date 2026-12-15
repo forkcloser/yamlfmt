@@ -4,6 +4,7 @@
 package basic_test
 
 import (
+	"bytes"
 	"reflect"
 	"testing"
 )
@@ -13,7 +14,15 @@ import (
 func forced(t *testing.T, option, value string, documents map[string]string) {
 	t.Helper()
 
-	f := formatter(t, map[string]any{option: value})
+	forcedBy(t, map[string]any{option: value}, documents)
+}
+
+// forcedBy is forced for a whole configuration; it holds a second run to
+// change nothing too.
+func forcedBy(t *testing.T, config map[string]any, documents map[string]string) {
+	t.Helper()
+
+	f := formatter(t, config)
 
 	for input, want := range documents {
 		meant, err := decode([]byte(input))
@@ -23,22 +32,26 @@ func forced(t *testing.T, option, value string, documents map[string]string) {
 
 		out, err := f.Format([]byte(input))
 		if err != nil {
-			t.Fatalf("%s %s: %q: %v", option, value, input, err)
+			t.Fatalf("%v: %q: %v", config, input, err)
 		}
 
 		if string(out) != want {
-			t.Errorf("%s %s: %q was written as %q, not %q", option, value, input, out, want)
+			t.Errorf("%v: %q was written as %q, not %q", config, input, out, want)
 		}
 
 		read, err := decode(out)
 		if err != nil {
-			t.Errorf("%s %s: %q was written as %q, which does not parse: %v", option, value, input, out, err)
+			t.Errorf("%v: %q was written as %q, which does not parse: %v", config, input, out, err)
 
 			continue
 		}
 
 		if !reflect.DeepEqual(meant, read) {
-			t.Errorf("%s %s: %q read as %v, and its output %q as %v", option, value, input, meant, out, read)
+			t.Errorf("%v: %q read as %v, and its output %q as %v", config, input, meant, out, read)
+		}
+
+		if again, err := f.Format(out); err != nil || !bytes.Equal(again, out) {
+			t.Errorf("%v: %q was written as %q, and that as %q (%v)", config, input, out, again, err)
 		}
 	}
 }
@@ -63,6 +76,84 @@ func TestContractForceQuoteStyleReachesTaggedScalars(t *testing.T) {
 		"a: !!str 'x'\nb: 'y'\n":       "a: !!str \"x\"\nb: \"y\"\n",
 		"a: !mine 'x'\n":               "a: !mine \"x\"\n",
 		"a: !!str \"x\"\nb: !!str x\n": "a: !!str \"x\"\nb: !!str x\n",
+	})
+}
+
+// TestContractForceQuoteStyleReachesTheQuotesTheFormatterAdds: a scalar the
+// formatter cannot write as it was read, and quotes itself, gets the quotes
+// asked for. One with no quotes: an empty scalar with a tag in a flow
+// collection or as a key, and a scalar that force_array_style puts in a
+// flow collection, where its text does not stand plain; without the option
+// its quotes are single. A block scalar: an empty one, one that is a key
+// on its line, one that ends with a space, and one that force_array_style
+// puts in a flow collection; without the option its quotes are double, and
+// with single they are double still where single quotes cannot hold the
+// text. A scalar that can be written as it was read still is.
+func TestContractForceQuoteStyleReachesTheQuotesTheFormatterAdds(t *testing.T) {
+	t.Parallel()
+
+	forced(t, "force_quote_style", "double", map[string]string{
+		"[!t, b]\n":      "[!t \"\", b]\n",
+		"[!!str , b]\n":  "[!!str \"\", b]\n",
+		"{k: !t}\n":      "{k: !t \"\"}\n",
+		"{!t : v}\n":     "{!t \"\": v}\n",
+		"!t : v\n":       "!t \"\": v\n",
+		"- !t\n":         "- !t\n",
+		"a: !t\n":        "a: !t\n",
+		"- a, b\n- c]\n": "- a, b\n- c]\n",
+	})
+
+	forced(t, "force_quote_style", "single", map[string]string{
+		"[!t, b]\n": "[!t '', b]\n",
+		"!t : v\n":  "!t '': v\n",
+	})
+
+	blocks := map[string][3]string{
+		"|":                   {"\"\"\n", "''\n", "\"\"\n"},
+		"a: |\nb: >\n":        {"a: \"\"\nb: \"\"\n", "a: ''\nb: ''\n", "a: \"\"\nb: \"\"\n"},
+		"a: !t |\n":           {"a: !t \"\"\n", "a: !t ''\n", "a: !t \"\"\n"},
+		"? |-\n  x\n: 1\n":    {"\"x\": 1\n", "'x': 1\n", "\"x\": 1\n"},
+		"? >-\n  x\n: 1\n":    {"\"x\": 1\n", "'x': 1\n", "\"x\": 1\n"},
+		"a: |-\n  x \n":       {"a: \"x \"\n", "a: 'x '\n", "a: \"x \"\n"},
+		"a: >-\n  it's \n":    {"a: \"it's \"\n", "a: 'it''s '\n", "a: \"it's \"\n"},
+		"a: |-\n  x\n   y \n": {"a: \"x\\n y \"\n", "a: \"x\\n y \"\n", "a: \"x\\n y \"\n"},
+		"- |\n  x\n  y \n":    {"- \"x\\ny \\n\"\n", "- \"x\\ny \\n\"\n", "- \"x\\ny \\n\"\n"},
+		"a: |\n  x\n? |-\n  y\n  z\n": {
+			"a: |\n  x\n? |-\n  y\n  z\n:\n",
+			"a: |\n  x\n? |-\n  y\n  z\n:\n",
+			"a: |\n  x\n? |-\n  y\n  z\n:\n",
+		},
+	}
+
+	for at, config := range []map[string]any{nil, {"force_quote_style": "single"}, {"force_quote_style": "double"}} {
+		documents := map[string]string{}
+
+		for in, want := range blocks {
+			documents[in] = want[at]
+		}
+
+		forcedBy(t, config, documents)
+	}
+
+	forcedBy(t, map[string]any{"force_quote_style": "double", "force_array_style": "flow"}, map[string]string{
+		"- a, b\n":                  "[\"a, b\"]\n",
+		"- a: b, c\n":               "[{a: \"b, c\"}]\n",
+		"- !t\n":                    "[!t \"\"]\n",
+		"x:\n  - '{'\n  - a]\n":     "x: [\"{\", \"a]\"]\n",
+		"- - a, b\n  - {c: d}\n":    "[[\"a, b\", {c: d}]]\n",
+		"- a\n- b c\n- \"d\"\n":     "[a, b c, \"d\"]\n",
+		"- |-\n  a, b\n- >-\n  c\n": "[\"a, b\", \"c\"]\n",
+	})
+
+	forcedBy(t, map[string]any{"force_quote_style": "single", "force_array_style": "flow"}, map[string]string{
+		"- a, b\n":                  "['a, b']\n",
+		"- |-\n  a, b\n- >-\n  c\n": "['a, b', 'c']\n",
+		"x:\n  - \"{\"\n  - a]\n":   "x: ['{', 'a]']\n",
+	})
+
+	forcedBy(t, map[string]any{"force_array_style": "flow"}, map[string]string{
+		"- a, b\n- !t\n": "['a, b', !t '']\n",
+		"- |-\n  a, b\n": "[\"a, b\"]\n",
 	})
 }
 

@@ -381,6 +381,23 @@ func (e *Encoder) SetPreserveCommentIndents(preserve bool) {
 	yaml_emitter_set_preserve_comment_indents(&e.encoder.emitter, preserve)
 }
 
+// SetQuoteStyle sets the quotes of a scalar that cannot be written in the
+// style it has: SingleQuotedStyle, where single quotes can hold the value,
+// or DoubleQuotedStyle. With any other style, a scalar that had no quotes
+// gets single ones and a block scalar double ones.
+func (e *Encoder) SetQuoteStyle(style Style) {
+	quotes := yaml_ANY_SCALAR_STYLE
+
+	switch style {
+	case SingleQuotedStyle:
+		quotes = yaml_SINGLE_QUOTED_SCALAR_STYLE
+	case DoubleQuotedStyle:
+		quotes = yaml_DOUBLE_QUOTED_SCALAR_STYLE
+	}
+
+	yaml_emitter_set_quote_style(&e.encoder.emitter, quotes)
+}
+
 // SetCorrectAliasKeys enables alias key syntax correction.
 func (e *Encoder) SetCorrectAliasKeys(correctAliasKeys bool) {
 	yaml_emitter_set_correct_alias_keys(&e.encoder.emitter, correctAliasKeys)
