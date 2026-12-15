@@ -531,7 +531,7 @@ func (e *encoder) node(node *Node, tail string) {
 
 	// Zero nodes behave as nil.
 	if node.Kind == 0 && node.IsZero() {
-		e.nilv()
+		e.emitScalar("null", "", "", yaml_PLAIN_SCALAR_STYLE, nil, nil, nil, []byte(tail), 0)
 		return
 	}
 
@@ -599,6 +599,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.must(
 			yaml_sequence_start_event_initialize(&e.event, []byte(node.Anchor), []byte(longTag(tag)), tag == "", style),
 		)
+		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
 
 		// A block collection with properties has a line of its own, the
@@ -731,6 +732,7 @@ func (e *encoder) node(node *Node, tail string) {
 
 	case AliasNode:
 		yaml_alias_event_initialize(&e.event, []byte(node.Value))
+		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
 		e.event.line_comment = []byte(node.LineComment)
 		e.event.line_comment_column = node.LineCommentColumn
