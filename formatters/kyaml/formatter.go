@@ -26,13 +26,17 @@ import (
 
 const KYAMLFormatterType string = "kyaml"
 
-const mergeTag = "!!merge"
+const (
+	mergeTag = "!!merge"
+	nullTag  = "!!null"
+)
 
 var (
 	errAnchorHoldsItself = errors.New("an alias inside the node its anchor names has no KYAML form")
 	errCollectionAsKey   = errors.New("a sequence or a mapping as a key has no KYAML form")
 	errAliasAsKey        = errors.New("an alias as a key is not written as what it names")
 	errMergeKey          = errors.New("a merge key is written as an ordinary key")
+	errEmptyItem         = errors.New("an empty sequence item is written as nothing")
 )
 
 type KYAMLFormatter struct{}
@@ -106,12 +110,8 @@ func unwritable(node *yaml.Node, open map[*yaml.Node]struct{}) error {
 		return nil
 	}
 
-	if node.Kind == yaml.MappingNode {
-		for i := 0; i < len(node.Content); i += 2 {
-			if err := unwritableKey(node.Content[i]); err != nil {
-				return err
-			}
-		}
+	if err := unwritableEntries(node); err != nil {
+		return err
 	}
 
 	if node.Anchor != "" {
@@ -123,6 +123,46 @@ func unwritable(node *yaml.Node, open map[*yaml.Node]struct{}) error {
 		if err := unwritable(child, open); err != nil {
 			return err
 		}
+	}
+
+	return nil
+}
+
+// unwritableEntries is why the encoder does not write one of a mapping's
+// keys or of a sequence's items as what it is, by what holds it alone: the
+// same node elsewhere is written.
+func unwritableEntries(node *yaml.Node) error {
+	switch node.Kind {
+	case yaml.MappingNode:
+		for i := 0; i < len(node.Content); i += 2 {
+			if err := unwritableKey(node.Content[i]); err != nil {
+				return err
+			}
+		}
+	case yaml.SequenceNode:
+		for _, item := range node.Content {
+			if err := unwritableItem(item); err != nil {
+				return err
+			}
+		}
+	case yaml.DocumentNode, yaml.ScalarNode, yaml.AliasNode:
+	}
+
+	return nil
+}
+
+// unwritableItem is why the encoder does not write a sequence's item as
+// what it is: a null with no text, the item's own or the one its alias
+// names, is written as nothing, and the comma left alone does not parse.
+// As a mapping's value the same nothing still reads as a null.
+func unwritableItem(item *yaml.Node) error {
+	named := item
+	if item.Kind == yaml.AliasNode {
+		named = item.Alias
+	}
+
+	if named.Kind == yaml.ScalarNode && named.Value == "" && named.ShortTag() == nullTag {
+		return fmt.Errorf("line %d: %w", item.Line, errEmptyItem)
 	}
 
 	return nil

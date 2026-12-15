@@ -1,11 +1,17 @@
 // What the kyaml formatter does with what its encoder writes as something
-// else: keys that are not scalars, merges, and files with no document.
+// else: keys that are not scalars, merges, empty sequence items, and files
+// with no document.
 
 package kyaml_test
 
 import (
+	"bytes"
+	"errors"
+	"io"
 	"strings"
 	"testing"
+
+	yaml "go.yaml.in/yaml/v3"
 
 	"github.com/forkcloser/yamlfmt/formatters/kyaml"
 )
@@ -54,6 +60,131 @@ func TestContractKYAMLRefusesAKeyItWouldRewrite(t *testing.T) {
 		if string(out) != input {
 			t.Errorf("%q: refused, and yet returned as %q", input, out)
 		}
+	}
+}
+
+// TestContractKYAMLRefusesAnEmptyItem: the encoder writes a null that has no
+// text as nothing, which as a sequence's item leaves a comma alone: a file
+// that no longer parses. A document with such an item, the item's own or
+// one an alias names, is refused with an error that names the item's line,
+// and comes back as it went in.
+func TestContractKYAMLRefusesAnEmptyItem(t *testing.T) {
+	t.Parallel()
+
+	for input, line := range map[string]string{
+		"- \n":                        "line 1",
+		"- a\n-\n- b\n":               "line 2",
+		"- -\n":                       "line 1",
+		"- - a\n  -\n":                "line 2",
+		"a:\n  - b\n  -\n":            "line 3",
+		"x: 1\n---\n- a\n-\n":         "line 4",
+		"- !!null\n":                  "line 1",
+		"- !!null ''\n":               "line 1",
+		"[a, !!null , b]\n":           "line 1",
+		"- # only a comment\n- b\n":   "line 1",
+		"a: &x\nb: [*x]\n":            "line 2",
+		"- a\n- &x\n":                 "line 2",
+		"a: &x\nb:\n  - c\n  - *x\n":  "line 4",
+		"- {a: [b, !!null ]}\n":       "line 1",
+		"- a\n- # a comment\n\n- b\n": "line 2",
+	} {
+		out, err := (&kyaml.KYAMLFormatter{}).Format([]byte(input))
+		if err == nil {
+			t.Errorf("%q was written as %q", input, out)
+
+			continue
+		}
+
+		if !strings.Contains(err.Error(), line) || !strings.Contains(err.Error(), "empty sequence item") {
+			t.Errorf("%q: the error does not say %q and what is refused: %v", input, line, err)
+		}
+
+		if string(out) != input {
+			t.Errorf("%q: refused, and yet returned as %q", input, out)
+		}
+	}
+}
+
+// TestContractKYAMLWritesAnItemOrAValueThatIsNull: an item that is a null
+// with its text, a string with none or an empty collection is written, and
+// so is a value with no text, a null still after its key: each output
+// parses, and holds as many nulls as the input.
+func TestContractKYAMLWritesAnItemOrAValueThatIsNull(t *testing.T) {
+	t.Parallel()
+
+	for input, want := range map[string]string{
+		"- ~\n":              "---\n[\n  ~,\n]\n",
+		"- null\n":           "---\n[\n  null,\n]\n",
+		"- ''\n":             "---\n[\n  \"\",\n]\n",
+		"- !!str\n":          "---\n[\n  \"\",\n]\n",
+		"- a\n- ~\n- b\n":    "---\n[\n  \"a\",\n  ~,\n  \"b\",\n]\n",
+		"a:\n":               "---\n{\n  a: ,\n}\n",
+		"a:\nb: 1\n":         "---\n{\n  a: ,\n  b: 1,\n}\n",
+		"- a:\n":             "---\n[{\n  a: ,\n}]\n",
+		"a: &x\nb: *x\n":     "---\n{\n  a: ,\n  b: ,\n}\n",
+		"a: &x ~\nb: [*x]\n": "---\n{\n  a: ~,\n  b: [\n    ~,\n  ],\n}\n",
+		"- []\n- {}\n":       "---\n[[], {}]\n",
+		// A collection is no null, whatever its tag says.
+		"- !!null []\n": "---\n[[]]\n",
+	} {
+		out, err := (&kyaml.KYAMLFormatter{}).Format([]byte(input))
+		if err != nil {
+			t.Errorf("%q: %v", input, err)
+
+			continue
+		}
+
+		if string(out) != want {
+			t.Errorf("%q was written as %q, not %q", input, out, want)
+		}
+
+		before, after := nulls(t, []byte(input)), nulls(t, out)
+		if before != after {
+			t.Errorf("%q holds %d nulls, and %q %d", input, before, out, after)
+		}
+	}
+}
+
+// nulls counts the nulls a stream holds, an alias of one for one; a stream
+// that does not parse fails the test.
+func nulls(t *testing.T, stream []byte) int {
+	t.Helper()
+
+	var count func(node *yaml.Node) int
+
+	count = func(node *yaml.Node) int {
+		if node.Kind == yaml.AliasNode {
+			return count(node.Alias)
+		}
+
+		total := 0
+		if node.Kind == yaml.ScalarNode && node.ShortTag() == "!!null" {
+			total = 1
+		}
+
+		for _, child := range node.Content {
+			total += count(child)
+		}
+
+		return total
+	}
+
+	decoder := yaml.NewDecoder(bytes.NewReader(stream))
+	total := 0
+
+	for {
+		var document yaml.Node
+
+		err := decoder.Decode(&document)
+		if errors.Is(err, io.EOF) {
+			return total
+		}
+
+		if err != nil {
+			t.Fatalf("%q does not parse: %v", stream, err)
+		}
+
+		total += count(&document)
 	}
 }
 
