@@ -290,8 +290,26 @@ func oracleMisreads(input []byte) bool {
 	normal := bytes.ReplaceAll(bytes.ReplaceAll(input, []byte("\r\n"), []byte("\n")), []byte("\r"), []byte("\n"))
 
 	header := documentBlockScalar.FindIndex(normal)
+	if len(header) == 2 && documentMarker.Match(normal[header[1]:]) {
+		return true
+	}
 
-	return len(header) == 2 && documentMarker.Match(normal[header[1]:])
+	// A byte order mark after the stream's own. The parser skips it at the
+	// start of a line; the oracle reads it there as content, and after one
+	// that follows the stream's own skips a character of every line.
+	for _, mark := range []string{"\xff\xfe", "\xfe\xff"} {
+		if units, found := bytes.CutPrefix(input, []byte(mark)); found {
+			for ; len(units) >= 2; units = units[2:] {
+				if string(units[:2]) == mark {
+					return true
+				}
+			}
+
+			return false
+		}
+	}
+
+	return bytes.Contains(bytes.TrimPrefix(input, []byte("\xef\xbb\xbf")), []byte("\xef\xbb\xbf"))
 }
 
 // FuzzFormat: whatever the bytes, Format returns or errs and never
@@ -302,7 +320,7 @@ func FuzzFormat(f *testing.F) {
 		f.Add([]byte(in))
 	}
 
-	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n"} {
+	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n", "\xef\xbb\xbf\xef\xbb\xbfa: 1\nbc: 2\n", "\xfe\xff\xfe\xff\xfe\xff", "\xef\xbb\xbfa: 1\n", "\xff\xfea\x00:\x00 \x001\x00\n\x00", "a: \"\xef\xbb\xbfx\"\n"} {
 		f.Add([]byte(in))
 	}
 

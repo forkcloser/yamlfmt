@@ -1583,8 +1583,15 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 			return false
 		}
 
-		if parser.mark.column == 0 && is_bom(parser.buffer, parser.buffer_pos) {
-			skip(parser)
+		// The mark is no column of its line: what follows it starts the line.
+		for parser.mark.column == 0 && is_bom(parser.buffer, parser.buffer_pos) {
+			parser.mark.index++
+			parser.unread--
+			parser.buffer_pos += 3
+
+			if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
+				return false
+			}
 		}
 
 		// Eat whitespaces.
