@@ -304,9 +304,10 @@ func oracleMisreads(input []byte) bool {
 		return true
 	}
 
-	// A byte order mark after the stream's own. The parser skips it at the
-	// start of a line; the oracle reads it there as content, and after one
-	// that follows the stream's own skips a character of every line.
+	// A byte order mark after the stream's own. The parser skips it where it
+	// starts a document and refuses it elsewhere outside a quoted scalar;
+	// the oracle reads it as content, and after one that follows the
+	// stream's own skips a character of every line.
 	for _, mark := range []string{"\xff\xfe", "\xfe\xff"} {
 		if units, found := bytes.CutPrefix(input, []byte(mark)); found {
 			for ; len(units) >= 2; units = units[2:] {

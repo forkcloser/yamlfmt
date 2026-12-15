@@ -715,13 +715,20 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 		return false
 	}
 
+	// A byte order mark that the scan skipped inside a document started
+	// one if a document marker follows it, or nothing does.
+	marked := parser.marked
+	parser.marked = false
+
 	// Is it the end of the stream?
 	if is_z(parser.buffer, parser.buffer_pos) {
 		return yaml_parser_fetch_stream_end(parser)
 	}
 
 	// Is it a directive?
-	if parser.mark.column == 0 && parser.buffer[parser.buffer_pos] == '%' {
+	if parser.mark.column == 0 && parser.buffer[parser.buffer_pos] == '%' && !marked {
+		parser.in_directives = true
+
 		return yaml_parser_fetch_directive(parser)
 	}
 
@@ -730,13 +737,29 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 
 	// Is it the document start indicator?
 	if parser.mark.column == 0 && buf[pos] == '-' && buf[pos+1] == '-' && buf[pos+2] == '-' && is_blankz(buf, pos+3) {
+		parser.in_directives, parser.in_document = false, true
+
 		return yaml_parser_fetch_document_indicator(parser, yaml_DOCUMENT_START_TOKEN)
 	}
 
 	// Is it the document end indicator?
 	if parser.mark.column == 0 && buf[pos] == '.' && buf[pos+1] == '.' && buf[pos+2] == '.' && is_blankz(buf, pos+3) {
+		parser.in_directives, parser.in_document = false, false
+
 		return yaml_parser_fetch_document_indicator(parser, yaml_DOCUMENT_END_TOKEN)
 	}
+
+	if marked {
+		yaml_parser_set_scanner_error(parser, "while scanning for the next token",
+			parser.marked_at, "found a byte order mark inside a document")
+
+		// The problem is the mark, not the token the scan stopped at.
+		parser.problem_mark = parser.marked_at
+
+		return false
+	}
+
+	parser.in_directives, parser.in_document = false, true
 
 	comment_mark := parser.mark
 	if len(parser.tokens) > 0 &&
@@ -1186,6 +1209,17 @@ func yaml_parser_fetch_stream_end(parser *yaml_parser_t) bool {
 	return true
 }
 
+// yaml_parser_no_mark refuses a byte order mark at the scanner's position,
+// where a character of a document stands: none is one outside a quoted
+// scalar.
+func yaml_parser_no_mark(parser *yaml_parser_t, context string) bool {
+	if !is_bom(parser.buffer, parser.buffer_pos) {
+		return true
+	}
+
+	return yaml_parser_set_scanner_error(parser, context, parser.mark, "found a byte order mark inside a document")
+}
+
 // Produce a VERSION-DIRECTIVE or TAG-DIRECTIVE token.
 func yaml_parser_fetch_directive(parser *yaml_parser_t) bool {
 	// Reset the indentation level.
@@ -1607,7 +1641,18 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 		}
 
 		// The mark is no column of its line: what follows it starts the line.
+		// It starts a document: none starts between a directive and its
+		// marker, and after content the next token tells whether one does.
 		for parser.mark.column == 0 && is_bom(parser.buffer, parser.buffer_pos) {
+			if parser.in_directives {
+				return yaml_parser_set_scanner_error(parser, "while scanning for the next token",
+					parser.mark, "found a byte order mark that starts no document")
+			}
+
+			if parser.in_document {
+				parser.marked, parser.marked_at = true, parser.mark
+			}
+
 			parser.mark.index++
 			parser.unread--
 			parser.buffer_pos += 3
@@ -1858,6 +1903,10 @@ func yaml_parser_scan_directive_word(parser *yaml_parser_t, word *[]byte) bool {
 	}
 
 	for !is_blankz(parser.buffer, parser.buffer_pos) {
+		if !yaml_parser_no_mark(parser, "while scanning a directive") {
+			return false
+		}
+
 		*word = read(parser, *word)
 		if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
 			return false
@@ -2616,6 +2665,10 @@ func yaml_parser_scan_block_scalar(parser *yaml_parser_t, token *yaml_token_t, l
 		line_start := len(s)
 
 		for !is_breakz(parser.buffer, parser.buffer_pos) {
+			if !yaml_parser_no_mark(parser, "while scanning a block scalar") {
+				return false
+			}
+
 			s = read(parser, s)
 			if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
 				return false
@@ -3050,6 +3103,12 @@ func yaml_parser_scan_plain_scalar(parser *yaml_parser_t, token *yaml_token_t) b
 			break
 		}
 
+		// A byte order mark that starts a line may start a document: the
+		// scan to the next token tells.
+		if parser.mark.column == 0 && is_bom(parser.buffer, parser.buffer_pos) {
+			break
+		}
+
 		// Check for a comment.
 		if parser.buffer[parser.buffer_pos] == '#' {
 			break
@@ -3057,6 +3116,10 @@ func yaml_parser_scan_plain_scalar(parser *yaml_parser_t, token *yaml_token_t) b
 
 		// Consume non-blank characters.
 		for !is_blankz(parser.buffer, parser.buffer_pos) {
+			if !yaml_parser_no_mark(parser, "while scanning a plain scalar") {
+				return false
+			}
+
 			// Check for indicators that may end a plain scalar: a colon
 			// before a blank and, in a flow collection, a flow indicator
 			// or a colon before one. `[a:]` is a pair with the key "a",
@@ -3230,6 +3293,10 @@ func yaml_parser_scan_line_comment(parser *yaml_parser_t, token_mark yaml_mark_t
 
 					skip_line(parser)
 				} else if parser.mark.index >= seen {
+					if !yaml_parser_no_mark(parser, "while scanning a comment") {
+						return false
+					}
+
 					if len(text) == 0 {
 						start_mark = parser.mark
 					}
@@ -3512,6 +3579,10 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 
 				skip_line(parser)
 			} else if parser.mark.index >= seen {
+				if !yaml_parser_no_mark(parser, "while scanning a comment") {
+					return false
+				}
+
 				text = read(parser, text)
 			} else {
 				skip(parser)
