@@ -23,7 +23,7 @@ func options() []string {
 		"indent", "include_document_start", "line_ending", "max_line_length", "retain_line_breaks",
 		"retain_line_breaks_single", "disallow_anchors", "scan_folded_as_literal", "indentless_arrays",
 		"drop_merge_tag", "pad_line_comments", "preserve_comment_indents", "trim_trailing_whitespace",
-		"eof_newline", "strip_directives", "array_indent", "indent_root_array",
+		"eof_newline", "array_indent", "indent_root_array",
 		"disable_alias_key_correction", "force_array_style", "force_quote_style", "type", "no_such_option",
 	}
 }
@@ -69,7 +69,7 @@ func TestContractNoConfigurationValueCrashes(t *testing.T) {
 		nil,
 		{"indentless_arrays": true},
 		{"indent_root_array": true},
-		{"retain_line_breaks": true, "strip_directives": true, "preserve_comment_indents": true},
+		{"retain_line_breaks": true, "preserve_comment_indents": true},
 	}
 
 	factories := map[string]yamlfmt.Factory{

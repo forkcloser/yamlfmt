@@ -141,14 +141,6 @@ func TestEOFNewline(t *testing.T) {
 	}.Run(t)
 }
 
-func TestStripDirectives(t *testing.T) {
-	TestCase{
-		Dir:     "strip_directives",
-		Command: yamlfmtWithArgs("-formatter strip_directives=true ."),
-		Update:  *updateFlag,
-	}.Run(t)
-}
-
 func TestGitLabOutput(t *testing.T) {
 	TestCase{
 		Dir:     "gitlab_output",

@@ -93,7 +93,6 @@ The `basic` formatter is the default formatter that takes the data provided, ser
 | `preserve_comment_indents`  | bool           | false   | Keep each line comment at the same column it had in the source. If the reformatted content would collide with the comment, use `pad_line_comments` spaces instead. |
 | `trim_trailing_whitespace`  | bool           | false   | Trim trailing whitespace from lines. What a scalar holds is never trimmed: the spaces that end a line of a block scalar are its content, and stay. |
 | `eof_newline`               | bool           | false   | Always add a newline at end of file. Useful in the scenario where `retain_line_breaks` is disabled but the trailing newline is still needed. |
-| `strip_directives`          | bool           | false   | [YAML Directives](https://yaml.org/spec/1.2.2/#3234-directives) are kept without this option. It takes them out of the text before formatting and puts them back by line number. [Use this feature at your own risk.](#strip_directives) |
 | `array_indent`              | int            | = indent | Set a different indentation level for block sequences specifically. A value at the end of an integer's range, with which a sequence's column cannot be counted, is an error and the file is left as it is. |
 | `indent_root_array`         | bool           | false   | Tells the formatter to indent an array that is at the lowest indentation level of the document. |
 | `disable_alias_key_correction` | bool        | false   | Disables functionality to fix alias nodes being used as keys. See #247 for details. |
@@ -106,15 +105,11 @@ The `basic` formatter is the default formatter that takes the data provided, ser
 
 It's not perfect; it uses the `best_width` setting from the [gopkg.in/yaml.v3][1] library. If there's a very long token that extends too far for the line width, it won't split it up properly. I will keep trying to make this work better, but decided to get a version of the feature in that works for a lot of scenarios even if not all of them.
 
-#### `strip_directives`
+#### Directives
 
-The formatter keeps directives without this option: each `%YAML` and `%TAG` line, and each line of a directive YAML gives no meaning to, is written back before the `---` of its document, in the order it was in, with the comment over it and the comment on its line, and a tag written with a `%TAG` handle keeps a handle. A directive after another document is written after a `...`, which it needs.
+The formatter keeps directives: each `%YAML` and `%TAG` line, and each line of a directive YAML gives no meaning to, is written back before the `---` of its document, in the order it was in, with the comment over it and the comment on its line, and a tag written with a `%TAG` handle keeps a handle. A directive after another document is written after a `...`, which it needs.
 
-With this option the directives are taken out of the text before the formatter reads it, so it does not see them: a tag written with a `%TAG` handle is then an error.
-
-This hotfix is flaky. It is very hard to reconstruct data like this without parsing or knowing what may have changed about the structure of the document. What it attempts to do is find the directives in the document before formatting, keep track of them, and put them back where they "belong". However, the only mechanism it has to decide where it "belongs" is the line it was at originally. This can easily change based on what the formatter ended up changing. This means that the only way this fix predictably and reliably works is for directives that are at the top of the document before the document actually starts (i.e. where the `%YAML` directive goes).
-
-With or without this option, the formatter reads every document as [YAML 1.2](https://yaml.org/spec/1.2.2/), whatever its `%YAML` directive says: a version from 1.1 on in the first major version, such as `%YAML 1.1`, `%YAML 1.2` or `%YAML 1.3`, is written back as it is, and any other version is an error.
+The formatter reads every document as [YAML 1.2](https://yaml.org/spec/1.2.2/), whatever its `%YAML` directive says: a version from 1.1 on in the first major version, such as `%YAML 1.1`, `%YAML 1.2` or `%YAML 1.3`, is written back as it is, and any other version is an error.
 
 ## KYAML Formatter
 

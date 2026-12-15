@@ -34,7 +34,6 @@ type Config struct {
 	PreserveCommentIndents    bool                       `yaml:"preserve_comment_indents"`
 	TrimTrailingWhitespace    bool                       `yaml:"trim_trailing_whitespace"`
 	EOFNewline                bool                       `yaml:"eof_newline"`
-	StripDirectives           bool                       `yaml:"strip_directives"`
 	ArrayIndent               int                        `yaml:"array_indent"`
 	IndentRootArray           bool                       `yaml:"indent_root_array"`
 	DisableAliasKeyCorrection bool                       `yaml:"disable_alias_key_correction"`

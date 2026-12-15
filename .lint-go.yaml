@@ -301,11 +301,6 @@ golangci:
         - path: ^internal/hotfix/retain_line_break\.go$
           linters: # 2 findings
             - revive # 2
-        - path: ^internal/hotfix/strip_directives\.go$
-          linters: # 8 findings
-            - revive # 5
-            - modernize # 2
-            - gochecknoglobals # 1
         - path: ^internal/jsonschema/schema_test\.go$
           linters: # 1 findings
             - paralleltest # 1

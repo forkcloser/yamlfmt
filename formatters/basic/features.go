@@ -42,13 +42,6 @@ func ConfigureFeaturesFromConfig(config *Config) yamlfmt.FeatureList {
 		)
 	}
 
-	if config.StripDirectives {
-		configuredFeatures = append(
-			configuredFeatures,
-			hotfix.MakeFeatureStripDirectives(lineSep, config.TrimTrailingWhitespace),
-		)
-	}
-
 	return configuredFeatures
 }
 

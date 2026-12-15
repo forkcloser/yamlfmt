@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/formatters/basic"
 )
 
 // The oracle refuses a document that says it is YAML 1.2.
@@ -160,8 +162,7 @@ func TestContractDirectivesAreWrittenInOneForm(t *testing.T) {
 
 // TestContractDirectivesUnderEveryConfiguration: under each knob the
 // directives are still there, the documents read back as they read, and a
-// second pass changes nothing. Not under strip_directives, which takes the
-// directives out of the text before the parser reads it.
+// second pass changes nothing.
 func TestContractDirectivesUnderEveryConfiguration(t *testing.T) {
 	t.Parallel()
 
@@ -172,10 +173,6 @@ func TestContractDirectivesUnderEveryConfiguration(t *testing.T) {
 	}
 
 	for name, config := range configurations() {
-		if name == "strip_directives" {
-			continue
-		}
-
 		f := formatter(t, config)
 
 		for _, input := range inputs {
@@ -214,4 +211,19 @@ func directiveLines(text []byte) []string {
 	}
 
 	return lines
+}
+
+// TestContractStripDirectivesIsNoOption: the formatter keeps directives by
+// reading them, and has no strip_directives option to take them out of the
+// text and put them back: a configuration that sets it, to either value,
+// is refused as one that names no setting.
+func TestContractStripDirectivesIsNoOption(t *testing.T) {
+	t.Parallel()
+
+	for _, value := range []bool{true, false} {
+		f, err := (&basic.BasicFormatterFactory{}).NewFormatter(map[string]any{"strip_directives": value})
+		if err == nil {
+			t.Errorf("strip_directives: %v gives the formatter %v, want an error", value, f)
+		}
+	}
 }

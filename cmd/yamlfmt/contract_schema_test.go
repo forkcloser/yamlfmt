@@ -137,7 +137,7 @@ func TestContractTheSchemaAcceptsWhatTheCommandPrints(t *testing.T) {
 		"formatter:\n  include_document_start: true\n  retain_line_breaks: true\n  retain_line_breaks_single: true\n" +
 			"  disallow_anchors: true\n  scan_folded_as_literal: true\n  indentless_arrays: true\n  drop_merge_tag: true\n" +
 			"  preserve_comment_indents: true\n  trim_trailing_whitespace: true\n  eof_newline: true\n" +
-			"  strip_directives: true\n  indent_root_array: true\n  disable_alias_key_correction: true\n",
+			"  indent_root_array: true\n  disable_alias_key_correction: true\n",
 	}
 
 	for _, configuration := range configurations {
