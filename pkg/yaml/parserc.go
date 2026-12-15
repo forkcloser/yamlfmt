@@ -296,6 +296,31 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		return false
 	}
 
+	// A marker that ends no document, at the start of the stream: the
+	// comments around it head what follows, in the order they are written.
+	for token.typ == yaml_DOCUMENT_END_TOKEN {
+		head := yaml_parser_join_comment(parser.head_comment, parser.line_comment, "\n")
+		parser.head_comment = nil
+		parser.line_comment = nil
+		parser.line_comment_lines = nil
+
+		skip_token(parser)
+
+		token = peek_token(parser)
+		if token == nil {
+			return false
+		}
+
+		// The comments an empty line ends were scanned as the marker's
+		// foot; in a head, the break at their end is that empty line.
+		foot := yaml_parser_take_prior_foot_comment(parser, token.start_mark.index)
+		if len(foot) > 0 {
+			head = append(yaml_parser_join_comment(head, foot, "\n"), '\n')
+		}
+
+		parser.head_comment = yaml_parser_join_comment(head, parser.head_comment, "\n")
+	}
+
 	if implicit && token.typ != yaml_VERSION_DIRECTIVE_TOKEN &&
 		token.typ != yaml_TAG_DIRECTIVE_TOKEN &&
 		token.typ != yaml_DOCUMENT_START_TOKEN &&
@@ -496,6 +521,9 @@ func yaml_parser_parse_document_end(parser *yaml_parser_t, event *yaml_event_t) 
 	parser.state = yaml_PARSE_DOCUMENT_START_STATE
 
 	if token.typ == yaml_DOCUMENT_END_TOKEN {
+		// After a marker the next document needs no marker of its own.
+		parser.state = yaml_PARSE_IMPLICIT_DOCUMENT_START_STATE
+
 		*event = yaml_event_t{
 			typ:        yaml_DOCUMENT_END_EVENT,
 			start_mark: start_mark,
