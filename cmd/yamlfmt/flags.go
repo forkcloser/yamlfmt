@@ -56,10 +56,18 @@ operation without performing it.`)
 		false,
 		"Continue to format files that didn't fail instead of exiting with code 1.",
 	)
-	flagGitignoreExcludes *bool   = flag.Bool("gitignore_excludes", false, "Use a gitignore file for excludes")
-	flagGitignorePath     *string = flag.String("gitignore_path", ".gitignore", "Path to gitignore file to use")
-	flagOutputFormat      *string = flag.String("output_format", "default", "The engine output format")
-	flagMatchType         *string = flag.String(
+	flagGitignoreExcludes *bool = flag.Bool(
+		"gitignore_excludes",
+		false,
+		"Exclude the files git ignores by the gitignore files of the repository",
+	)
+	flagGitignorePath *string = flag.String(
+		"gitignore_path",
+		".gitignore",
+		"Name of the gitignore file of every directory, or path of one gitignore file",
+	)
+	flagOutputFormat *string = flag.String("output_format", "default", "The engine output format")
+	flagMatchType    *string = flag.String(
 		"match_type",
 		"",
 		"The file discovery method to use. Valid values: standard, doublestar, gitignore",

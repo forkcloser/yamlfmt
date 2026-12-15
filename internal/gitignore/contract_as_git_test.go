@@ -19,6 +19,7 @@ package gitignore_test
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"os/exec"
@@ -36,14 +37,49 @@ import (
 type question struct {
 	file  string
 	paths []string
+	// under is the gitignore files of directories under the one of file,
+	// by directory.
+	under map[string]string
 }
 
 // answer is the pattern git says decides for a path, as it is written in
-// the file, none for a path no pattern matches; and whether the path is a
-// directory in the tree, which is where git looks.
+// its file, none for a path no pattern matches; the directory of that
+// file, empty for the question's own; and whether the path is a directory
+// in the tree, which is where git looks.
 type answer struct {
 	pattern string
+	from    string
 	dir     bool
+}
+
+// plant makes the directories and the gitignore files of a question under
+// root.
+func plant(t *testing.T, root string, question question) {
+	t.Helper()
+
+	for _, path := range question.paths {
+		name, dir := strings.CutSuffix(path, "/")
+		if !dir {
+			name = filepath.Dir(name)
+		}
+
+		if err := os.MkdirAll(filepath.Join(root, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	files := map[string]string{"": question.file}
+	maps.Copy(files, question.under)
+
+	for dir, file := range files {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(filepath.Join(root, dir, ".gitignore"), []byte(file), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // The first git, 2.52.0, that hands its matcher a pattern with the byte
@@ -108,20 +144,7 @@ func ask(t *testing.T, questions []question) [][]answer {
 	for i, question := range questions {
 		root := filepath.Join(repo, strconv.Itoa(i))
 
-		for _, path := range question.paths {
-			name, dir := strings.CutSuffix(path, "/")
-			if !dir {
-				name = filepath.Dir(name)
-			}
-
-			if err := os.MkdirAll(filepath.Join(root, name), 0o700); err != nil {
-				t.Fatal(err)
-			}
-		}
-
-		if err := os.WriteFile(filepath.Join(root, ".gitignore"), []byte(question.file), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		plant(t, root, question)
 
 		// A name may be that of a directory under another spelling, where
 		// the tree does not tell the two apart.
@@ -170,6 +193,13 @@ func ask(t *testing.T, questions []question) [][]answer {
 			}
 
 			answers[i][j].pattern = string(fields[2])
+
+			// The file is named from the repository: "3/sub/.gitignore".
+			if file := string(fields[0]); file != "" {
+				file = strings.TrimSuffix(strings.TrimPrefix(file, strconv.Itoa(i)+"/"), ".gitignore")
+				answers[i][j].from = strings.TrimSuffix(file, "/")
+			}
+
 			fields = fields[4:]
 		}
 	}
@@ -194,7 +224,7 @@ func TestContractReadingsAsGit(t *testing.T) {
 		}
 
 		names = append(names, name)
-		questions = append(questions, question{reading.file, paths})
+		questions = append(questions, question{file: reading.file, paths: paths})
 	}
 
 	for i, answers := range ask(t, questions) {
@@ -289,7 +319,7 @@ func TestContractAnyFileAsGit(t *testing.T) {
 			}
 		}
 
-		questions = append(questions, question{file.String(), paths})
+		questions = append(questions, question{file: file.String(), paths: paths})
 	}
 
 	for i, answers := range ask(t, questions) {
