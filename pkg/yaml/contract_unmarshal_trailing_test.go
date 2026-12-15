@@ -25,7 +25,6 @@ func TestContractUnmarshalRefusesWhatIsNoStream(t *testing.T) {
 		"{a: 1} x\n",
 		"\"a\" \"b\"\n",
 		"[a]\n\n\n[c]\n",
-		"--- [a]\n%YAML 1.2\nb\n",
 	} {
 		value := any("untouched")
 

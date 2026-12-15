@@ -367,6 +367,15 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 
 		start_mark := token.start_mark
 
+		// Without a marker to end the document before, a line that
+		// starts with "%" is no directive, and nothing else either.
+		if parser.open_ended && token.directive() {
+			yaml_parser_set_parser_error(parser,
+				"found a directive after a document with no end marker", start_mark)
+
+			return false
+		}
+
 		if !yaml_parser_process_directives(parser, &directives) {
 			return false
 		}
@@ -517,6 +526,8 @@ func yaml_parser_parse_document_end(parser *yaml_parser_t, event *yaml_event_t) 
 
 	parser.tag_directives = parser.tag_directives[:0]
 	parser.state = yaml_PARSE_DOCUMENT_START_STATE
+
+	parser.open_ended = token.typ != yaml_DOCUMENT_END_TOKEN
 
 	if token.typ == yaml_DOCUMENT_END_TOKEN {
 		// After a marker the next document needs no marker of its own.

@@ -580,6 +580,10 @@ type yaml_parser_t struct {
 	states         []yaml_parser_state_t  // The parser states stack.
 	marks          []yaml_mark_t          // The stack of marks.
 	tag_directives []yaml_tag_directive_t // The list of TAG directives.
+
+	// Whether the last document ended without a marker: no directive may
+	// follow it.
+	open_ended bool
 }
 
 // yaml_foot_mark_t is one unfolded foot comment's place in the parser's
