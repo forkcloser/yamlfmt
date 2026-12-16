@@ -8,7 +8,6 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -108,12 +107,6 @@ func TestContractCommentsAfterEmptyFlowNodesKeepTheirOrder(t *testing.T) {
 
 				if !reflect.DeepEqual(before, after) {
 					t.Errorf("%q was written as %q, which holds %v", in, out, after)
-				}
-
-				// force_quote_style: double leaves the quotes an empty tagged
-				// node is written with to the next pass, which changes them.
-				if cname == "force_quote_style double" && strings.Contains(in, "!") {
-					continue
 				}
 
 				again, err := f.Format(out)
