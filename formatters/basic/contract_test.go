@@ -68,6 +68,7 @@ func corpus() map[string]string {
 		"folded":              "text: >\n  folded\n  text\n\n  paragraph\nafter: 1\n",
 		"quoted":              "a: 'single ''quoted'''\nb: \"double \\\"quoted\\\" \\n escaped\"\nc: \"123\"\nd: 'true'\n",
 		"special keys":        "\"a b\": 1\n? [complex, key]\n: value\n'with: colon': 2\n\"\": empty\n",
+		"foot before a key":   "x: 1\n# c\n\n[a]: c\ny: 2\n",
 		"multi document":      "a: 1\n---\nb: 2\n---\n- c\n",
 		"document markers":    "---\na: 1\n...\n---\nb: 2\n",
 		"end marker comments": "a: 1\n# b\n... # c\n# d\n\n# e\n... # f\n---\nb: 2\n... # g\n",
