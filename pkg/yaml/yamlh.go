@@ -713,6 +713,11 @@ type yaml_emitter_t struct {
 	// the node's foot and the document's read back as one another, and are
 	// written alike, adjacent.
 	root_block_mapping bool
+	// foot_ends_document is whether the last thing written of the document
+	// that ended is a comment at no indent that is a key's foot and not the
+	// document's: a marker written on the next line would make it the
+	// document's, which is written after an empty line on the next pass.
+	foot_ends_document bool
 	// marker_written is whether the current document opened with a written
 	// marker and nothing has been written since; the first head comment
 	// after it is set apart by an empty line, since on the line after the

@@ -386,6 +386,18 @@ func (e *Encoder) SetCorrectAliasKeys(correctAliasKeys bool) {
 	yaml_emitter_set_correct_alias_keys(&e.encoder.emitter, correctAliasKeys)
 }
 
+// OutsideMarker tells the encoder that its caller writes a document marker
+// to the output next, as for a document the encoder writes nothing for, and
+// reports whether an empty line goes before that marker: on the line right
+// after a comment that ends the document last encoded and is a key's, the
+// marker makes the comment the document's.
+func (e *Encoder) OutsideMarker() bool {
+	separate := e.encoder.emitter.foot_ends_document
+	e.encoder.emitter.foot_ends_document = false
+
+	return separate
+}
+
 // Close closes the encoder by writing any remaining data.
 // It does not write a stream terminating string "...".
 func (e *Encoder) Close() (err error) {
