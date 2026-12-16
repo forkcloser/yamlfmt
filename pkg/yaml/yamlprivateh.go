@@ -112,7 +112,7 @@ func is_z(b []byte, i int) bool {
 
 // Check if the beginning of the buffer is a BOM.
 func is_bom(b []byte, i int) bool {
-	return b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF
+	return b[i] == 0xEF && b[i+1] == 0xBB && b[i+2] == 0xBF
 }
 
 // Check if the character at the specified position is space.
