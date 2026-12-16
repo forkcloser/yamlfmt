@@ -616,6 +616,16 @@ func yaml_parser_set_scanner_error(
 	return false
 }
 
+// yaml_parser_set_scanner_error_at is a scanner error whose problem is at
+// the start of what was being read, mark, and not where the scanner stands:
+// that is lines further when it gave up on a key or ran out of stream.
+func yaml_parser_set_scanner_error_at(parser *yaml_parser_t, context string, mark yaml_mark_t, problem string) bool {
+	yaml_parser_set_scanner_error(parser, context, mark, problem)
+	parser.problem_mark = mark
+
+	return false
+}
+
 func yaml_parser_set_scanner_tag_error(
 	parser *yaml_parser_t,
 	directive bool,
@@ -915,7 +925,7 @@ func yaml_simple_key_is_valid(parser *yaml_parser_t, simple_key *yaml_simple_key
 	if simple_key.mark.line < parser.mark.line || simple_key.mark.index+1024 < parser.mark.index {
 		// Check if the potential simple key to be removed is required.
 		if simple_key.required {
-			return false, yaml_parser_set_scanner_error(parser,
+			return false, yaml_parser_set_scanner_error_at(parser,
 				"while scanning a simple key", simple_key.mark,
 				"could not find expected ':'")
 		}
@@ -964,7 +974,7 @@ func yaml_parser_remove_simple_key(parser *yaml_parser_t) bool {
 	if parser.simple_keys[i].possible {
 		// If the key is required, it is an error.
 		if parser.simple_keys[i].required {
-			return yaml_parser_set_scanner_error(parser,
+			return yaml_parser_set_scanner_error_at(parser,
 				"while scanning a simple key", parser.simple_keys[i].mark,
 				"could not find expected ':'")
 		}
@@ -1141,6 +1151,10 @@ func yaml_parser_fetch_stream_start(parser *yaml_parser_t) bool {
 
 // Produce the STREAM-END token and shut down the scanner.
 func yaml_parser_fetch_stream_end(parser *yaml_parser_t) bool {
+	// The stream ends here, on its last line when that one has no break:
+	// the line forced below is not one of the input's.
+	end_mark := parser.mark
+
 	// Force new line.
 	if parser.mark.column != 0 {
 		parser.mark.column = 0
@@ -1162,8 +1176,8 @@ func yaml_parser_fetch_stream_end(parser *yaml_parser_t) bool {
 	// Create the STREAM-END token and append it to the queue.
 	token := yaml_token_t{
 		typ:        yaml_STREAM_END_TOKEN,
-		start_mark: parser.mark,
-		end_mark:   parser.mark,
+		start_mark: end_mark,
+		end_mark:   end_mark,
 	}
 	yaml_insert_token(parser, -1, &token)
 
@@ -2684,7 +2698,7 @@ func yaml_parser_scan_flow_scalar(parser *yaml_parser_t, token *yaml_token_t, si
 
 		// Check for EOF.
 		if is_z(parser.buffer, parser.buffer_pos) {
-			yaml_parser_set_scanner_error(parser, "while scanning a quoted scalar",
+			yaml_parser_set_scanner_error_at(parser, "while scanning a quoted scalar",
 				start_mark, "found unexpected end of stream")
 
 			return false
