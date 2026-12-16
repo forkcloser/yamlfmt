@@ -175,6 +175,13 @@ func seedsTheOracleRefuses() map[string]string {
 		"fuzz-comment-inside-a-flow-mapping-and-after": "found a comment without preceding whitespace",
 		// `&0\n--- *0`: an alias reaches no anchor of another document (7.1).
 		"fuzz-anchored-empty-node-referenced-from-the-next-document": "unknown anchor",
+		// `{}: #`, `[]: #x`, `? []  #`: a collection is a key the oracle
+		// has no Go value for.
+		"fuzz-empty-mapping-key-with-a-line-comment":           "as a map key",
+		"fuzz-empty-sequence-key-with-a-line-comment":          "as a map key",
+		"fuzz-explicit-empty-sequence-key-with-a-line-comment": "as a map key",
+		// `{[#\n]}`: a comment is set off by white space (6.6).
+		"fuzz-comment-inside-an-empty-sequence-that-is-a-flow-key": "found a comment without preceding whitespace",
 	}
 }
 

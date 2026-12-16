@@ -159,6 +159,13 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		// comment; on the mapping's end it was written into what followed.
 		{"explicit null key with a line comment", "? #c\n", false, "null: #c\n"},
 		{"explicit null key with a line comment then a key", "? #c\na: 1\n", false, "null: #c\na: 1\n"},
+		// An empty collection that is a key keeps the colon on its line,
+		// before its comment: after the comment the colon is on a line of
+		// its own, and that is no mapping.
+		{"empty mapping key with a line comment", "{}: #", false, "{}: #\n"},
+		{"empty sequence key with a line comment", "[]: #x", false, "[]: #x\n"},
+		{"explicit empty sequence key with a line comment", "? []  #", false, "[]: #\n"},
+		{"comment inside an empty sequence that is a flow key", "{[#\n]}", false, "{[]: null, #\n}\n"},
 		// The `?` line's comment heads a key whose node starts on the next
 		// line; joined to the node's own line comment it came back as a foot.
 		{"explicit key line comment then the key with its own", "? #a\n 0 #b\n", false, "#a\n0: #b\n"},
