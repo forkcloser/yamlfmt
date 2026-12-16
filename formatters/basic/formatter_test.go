@@ -823,10 +823,11 @@ next: 1
   more
 next: 1
 `,
-			expect: `key: |-
-  value
-  more
-# c
+			expect: `key:
+  # c
+  |-
+    value
+    more
 next: 1
 `,
 		},

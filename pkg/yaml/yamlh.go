@@ -730,6 +730,10 @@ type yaml_emitter_t struct {
 	// counts as indentation so a value follows on its line; a head comment
 	// there would read back as a line comment, and takes a line of its own.
 	explicit_value_open bool
+
+	// value_apart is whether the node being written is a mapping value on
+	// a line of its own under its comment, one indent past its key's line.
+	value_apart bool
 	// flow_heads holds, per open flow collection, the head comment pending
 	// when its opening bracket was written: the collection's own head, which
 	// has no line inside the brackets and comes back pending after the
