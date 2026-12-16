@@ -1105,7 +1105,15 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 		// head became the document's foot and the line comment the
 		// enclosing mapping's, which is not written.
 		yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
-		yaml_parser_take_properties_line_comment(parser, event, true, properties_line)
+		yaml_parser_take_properties_line_comment(parser, event, true, start_mark.line)
+
+		// Properties on two lines are written back on one, which carries
+		// one comment: the second line's follows the first line's on it.
+		if len(event.line_comment) == 0 {
+			yaml_parser_take_properties_line_comment(parser, event, true, properties_line)
+		} else if second := yaml_parser_take_first_line_comment(parser, properties_line); len(second) > 0 {
+			event.line_comment = append(append(event.line_comment, ' '), second...)
+		}
 
 		return true
 	}
