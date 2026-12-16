@@ -1509,28 +1509,36 @@ func yaml_emitter_select_scalar_style(emitter *yaml_emitter_t, event *yaml_event
 	}
 
 	if style == yaml_PLAIN_SCALAR_STYLE {
+		quoted := yaml_SINGLE_QUOTED_SCALAR_STYLE
+		if emitter.quote_style == yaml_DOUBLE_QUOTED_SCALAR_STYLE {
+			quoted = yaml_DOUBLE_QUOTED_SCALAR_STYLE
+		}
+
 		if emitter.flow_level > 0 && !emitter.scalar_data.flow_plain_allowed ||
 			emitter.flow_level == 0 && !emitter.scalar_data.block_plain_allowed {
-			style = yaml_SINGLE_QUOTED_SCALAR_STYLE
+			style = quoted
 		}
 
 		if len(emitter.scalar_data.value) == 0 && (emitter.flow_level > 0 || emitter.simple_key_context) {
-			style = yaml_SINGLE_QUOTED_SCALAR_STYLE
+			style = quoted
 		}
 
 		if no_tag && !event.implicit {
-			style = yaml_SINGLE_QUOTED_SCALAR_STYLE
-		}
-	}
-
-	if style == yaml_SINGLE_QUOTED_SCALAR_STYLE {
-		if !emitter.scalar_data.single_quoted_allowed {
-			style = yaml_DOUBLE_QUOTED_SCALAR_STYLE
+			style = quoted
 		}
 	}
 
 	if style == yaml_LITERAL_SCALAR_STYLE || style == yaml_FOLDED_SCALAR_STYLE {
 		if !emitter.scalar_data.block_allowed || emitter.flow_level > 0 || emitter.simple_key_context {
+			style = yaml_DOUBLE_QUOTED_SCALAR_STYLE
+			if emitter.quote_style == yaml_SINGLE_QUOTED_SCALAR_STYLE {
+				style = yaml_SINGLE_QUOTED_SCALAR_STYLE
+			}
+		}
+	}
+
+	if style == yaml_SINGLE_QUOTED_SCALAR_STYLE {
+		if !emitter.scalar_data.single_quoted_allowed {
 			style = yaml_DOUBLE_QUOTED_SCALAR_STYLE
 		}
 	}

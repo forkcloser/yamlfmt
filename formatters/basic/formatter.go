@@ -334,6 +334,13 @@ func (f *BasicFormatter) getNewEncoder(buf *bytes.Buffer) *yaml.Encoder {
 	e.SetPadLineComments(f.Config.PadLineComments)
 	e.SetPreserveCommentIndents(f.Config.PreserveCommentIndents)
 
+	switch f.Config.ForceQuoteStyle {
+	case yamlFeature.SingleQuoteStyle:
+		e.SetQuoteStyle(yaml.SingleQuotedStyle)
+	case yamlFeature.DoubleQuoteStyle:
+		e.SetQuoteStyle(yaml.DoubleQuotedStyle)
+	}
+
 	if f.Config.ArrayIndent > 0 {
 		e.SetArrayIndent(f.Config.ArrayIndent)
 	}
