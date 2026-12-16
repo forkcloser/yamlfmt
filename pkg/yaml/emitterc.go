@@ -25,6 +25,7 @@ package yaml
 import (
 	"bytes"
 	"fmt"
+	"math"
 )
 
 // Flush the buffer if needed.
@@ -271,6 +272,12 @@ func yaml_emitter_increase_indent(emitter *yaml_emitter_t, flow, indentless bool
 		if emitter.states[len(emitter.states)-1] == yaml_EMIT_BLOCK_SEQUENCE_ITEM_STATE {
 			emitter.indent += 2
 		} else if emitter.state == yaml_EMIT_BLOCK_SEQUENCE_FIRST_ITEM_STATE {
+			// Past the end of an int's range the sum is a negative indent,
+			// which is written as none: items at column 0, under a key.
+			if emitter.best_array_indent > math.MaxInt-emitter.indent {
+				return yaml_emitter_set_emitter_error(emitter, "the array indent is too large to align a sequence to")
+			}
+
 			// [Go] Arrays align to the chosen indentation.
 			emitter.indent = emitter.best_array_indent * ((emitter.indent + emitter.best_array_indent) / emitter.best_array_indent)
 		} else {

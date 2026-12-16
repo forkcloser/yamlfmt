@@ -84,8 +84,7 @@ func TestContractNoConfigurationValueCrashes(t *testing.T) {
 				// two crashes. pad_line_comments writes spaces without
 				// end before a comment. array_indent does so before the
 				// items of a sequence at the root under indent_root_array;
-				// under a mapping the count overflows and the items are
-				// written at column 0, which no longer parses.
+				// under a mapping it is refused.
 				if value == math.MaxInt64 && slices.Contains(spaces, option) {
 					continue
 				}
