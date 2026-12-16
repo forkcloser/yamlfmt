@@ -77,7 +77,7 @@ func MakeFeatureRetainLineBreak(linebreakStr string, chomp bool) yamlfmt.Feature
 	return yamlfmt.Feature{
 		Name:         "Retain Line Breaks",
 		BeforeAction: replaceLineBreakFeature(linebreakStr, chomp),
-		AfterAction:  restoreLineBreakFeature(linebreakStr),
+		AfterAction:  restoreLineBreakFeature(linebreakStr, chomp),
 	}
 }
 
@@ -466,6 +466,18 @@ func (s *breakScanner) restore(next string, atEnd bool) {
 	s.pending = s.pending[:0]
 }
 
+// emptyLine writes the empty line a placeholder stood for. Placeholders
+// that stood apart in the input are next to each other where what was
+// between them is written somewhere else: one group of empty lines now, of
+// which chomp keeps one.
+func (s *breakScanner) emptyLine() {
+	if !s.chomp || !s.inLineBreaks {
+		s.buf.WriteString(s.newline)
+	}
+
+	s.inLineBreaks = true
+}
+
 func replaceLineBreakFeature(newlineStr string, chomp bool) yamlfmt.FeatureFunc {
 	return func(ctx context.Context, content []byte) (context.Context, []byte, error) {
 		breaks := &breakScanner{
@@ -508,7 +520,7 @@ func replaceLineBreakFeature(newlineStr string, chomp bool) yamlfmt.FeatureFunc 
 	}
 }
 
-func restoreLineBreakFeature(newlineStr string) yamlfmt.FeatureFunc {
+func restoreLineBreakFeature(newlineStr string, chomp bool) yamlfmt.FeatureFunc {
 	return func(ctx context.Context, content []byte) (context.Context, []byte, error) {
 		// The placeholder is the one the empty lines were replaced with,
 		// which is not the usual one for a document that holds that.
@@ -517,7 +529,7 @@ func restoreLineBreakFeature(newlineStr string) yamlfmt.FeatureFunc {
 			placeholder = lineBreakPlaceholder
 		}
 
-		breaks := &breakScanner{newline: newlineStr, owner: -1}
+		breaks := &breakScanner{newline: newlineStr, chomp: chomp, owner: -1}
 		scanner := linescan.NewScanner(content)
 
 		for scanner.Scan() {
@@ -535,12 +547,14 @@ func restoreLineBreakFeature(newlineStr string) yamlfmt.FeatureFunc {
 					breaks.region = nil
 				}
 
-				breaks.buf.WriteString(newlineStr)
+				breaks.emptyLine()
 
 				continue
 			}
 
 			breaks.line(txt)
+
+			breaks.inLineBreaks = false
 		}
 
 		breaks.restore("", true)

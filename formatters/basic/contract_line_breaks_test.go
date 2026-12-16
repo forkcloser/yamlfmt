@@ -95,3 +95,74 @@ func TestContractRetainLineBreaksKeepsTheFinalLineBreak(t *testing.T) {
 		t.Errorf("a file with LF endings under crlf: %q (%v)", out, err)
 	}
 }
+
+// TestContractRetainLineBreaksSingleKeepsOneEmptyLineOfAGroup: empty lines
+// that a comment, a dash or a key parts in the input are next to each
+// other in the output where the formatter writes that comment or that
+// value somewhere else. With retain_line_breaks_single they are one group
+// there, written as one empty line, in a document that holds what it
+// held. Empty lines that stay apart are each kept, and those of a block
+// scalar's content are kept as they are; with retain_line_breaks alone
+// every empty line is kept.
+func TestContractRetainLineBreaksSingleKeepsOneEmptyLineOfAGroup(t *testing.T) {
+	t.Parallel()
+
+	single := formatter(t, map[string]any{"retain_line_breaks_single": true})
+
+	for _, document := range []string{
+		"- a\n\n-\n\n  # c\n  b\n",
+		"x: 1\n\n?\n    \n  # c1\n  y\n:\n",
+		"x: 1\n\n? # c1\n\n  # c2\n  y # c3\n",
+		"[!!str # c1\n\n  &y # c2\n\n\n  v\n]\n",
+	} {
+		meant, err := decode([]byte(document))
+		if err != nil {
+			t.Fatalf("%q: %v", document, err)
+		}
+
+		out, err := single.Format([]byte(document))
+		if err != nil {
+			t.Fatalf("%q: %v", document, err)
+		}
+
+		if strings.Contains(string(out), "\n\n\n") {
+			t.Errorf("%q was written as %q, with two empty lines in a row", document, out)
+		}
+
+		if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
+			t.Errorf("%q was written as %q, which reads back as %#v (%v), want %#v", document, out, read, err, meant)
+		}
+	}
+
+	for document, want := range map[string]string{
+		"a: 1\n\nb: 2\n\nc: 3\n":           "a: 1\n\nb: 2\n\nc: 3\n",
+		"a: 1\n\n\n\nb: 2\n":               "a: 1\n\nb: 2\n",
+		"a: |\n  x\n\n\n  y\n\n\nb: 1\n":   "a: |\n  x\n\n\n  y\n\nb: 1\n",
+		"a: 1\n\n# c\n\n\nb: 2\n\n\n# d\n": "a: 1\n\n# c\n\nb: 2\n\n# d\n",
+	} {
+		out, err := single.Format([]byte(document))
+		if err != nil {
+			t.Fatalf("%q: %v", document, err)
+		}
+
+		if string(out) != want {
+			t.Errorf("%q was written as %q, want %q", document, out, want)
+		}
+	}
+
+	every := formatter(t, map[string]any{"retain_line_breaks": true})
+
+	for _, document := range []string{
+		"a: 1\n\n\nb: 2\n",
+		"a: 1\n\n# c\n\n\nb: 2\n",
+	} {
+		out, err := every.Format([]byte(document))
+		if err != nil {
+			t.Fatalf("%q: %v", document, err)
+		}
+
+		if string(out) != document {
+			t.Errorf("retain_line_breaks: %q was written as %q", document, out)
+		}
+	}
+}
