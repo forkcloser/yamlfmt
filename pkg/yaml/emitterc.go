@@ -1612,8 +1612,20 @@ func yaml_emitter_process_head_comment(emitter *yaml_emitter_t) bool {
 
 	emitter.explicit_value_open = false
 
+	line, after := emitter.line, emitter.column
+
 	if !yaml_emitter_write_indent(emitter) {
 		return false
+	}
+
+	// The indent may leave the comment on the line of a dash written
+	// before it, where it is a line comment to a reader, padded as one.
+	if emitter.line == line && after > 0 {
+		for emitter.column < after+emitter.pad_line_comments {
+			if !put(emitter, ' ') {
+				return false
+			}
+		}
 	}
 
 	if !yaml_emitter_write_comment(emitter, emitter.head_comment) {
