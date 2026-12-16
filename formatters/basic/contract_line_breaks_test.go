@@ -4,6 +4,7 @@
 package basic_test
 
 import (
+	"bytes"
 	"reflect"
 	"strings"
 	"testing"
@@ -163,6 +164,50 @@ func TestContractRetainLineBreaksSingleKeepsOneEmptyLineOfAGroup(t *testing.T) {
 
 		if string(out) != document {
 			t.Errorf("retain_line_breaks: %q was written as %q", document, out)
+		}
+	}
+}
+
+// TestContractRetainLineBreaksKeepsTheEmptyLineBetweenAKeyAndItsValue: the
+// empty line between a key and a value written on the key's line goes
+// through the formatter as the value's comment, which has no line of its
+// own there. It is kept when another empty line follows the value: both
+// are written with retain_line_breaks, and not two in a row with
+// retain_line_breaks_single, in a text that is written the same again.
+func TestContractRetainLineBreaksKeepsTheEmptyLineBetweenAKeyAndItsValue(t *testing.T) {
+	t.Parallel()
+
+	for _, document := range []string{
+		"a:\n\n  v\n\nb: 1\n",
+		"a:\n\n  [v]\n\nb: 1\n",
+		"- a:\n\n    v\n\n  b: 1\n",
+	} {
+		for _, option := range []string{"retain_line_breaks", "retain_line_breaks_single"} {
+			f := formatter(t, map[string]any{option: true})
+
+			out, err := f.Format([]byte(document))
+			if err != nil {
+				t.Fatalf("%s: %q: %v", option, document, err)
+			}
+
+			empty := 0
+
+			for line := range strings.SplitSeq(strings.TrimSuffix(string(out), "\n"), "\n") {
+				if line == "" {
+					empty++
+				}
+			}
+
+			switch {
+			case option == "retain_line_breaks" && empty != 2:
+				t.Errorf("%s: %q was written as %q, with %d empty lines, want 2", option, document, out, empty)
+			case option == "retain_line_breaks_single" && (empty == 0 || strings.Contains(string(out), "\n\n\n")):
+				t.Errorf("%s: %q was written as %q", option, document, out)
+			}
+
+			if again, err := f.Format(out); err != nil || !bytes.Equal(again, out) {
+				t.Errorf("%s: %q was written as %q, and that as %q (%v)", option, document, out, again, err)
+			}
 		}
 	}
 }

@@ -2052,7 +2052,13 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 	emitter.scalar_data.value = nil
 
 	if len(event.head_comment) > 0 {
-		emitter.head_comment = event.head_comment
+		// A head still pending is an earlier node's, with no line of its
+		// own yet: it stays, ahead of this one, as the text had them.
+		if len(emitter.head_comment) > 0 {
+			emitter.head_comment = yaml_emitter_join_comments(emitter.head_comment, event.head_comment)
+		} else {
+			emitter.head_comment = event.head_comment
+		}
 	}
 
 	if len(event.line_comment) > 0 {
