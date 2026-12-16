@@ -226,3 +226,22 @@ func TestContractLineCommentStaysAComment(t *testing.T) {
 		)
 	}
 }
+
+// TestContractALineEndingThatIsNoneIsRefused: the factory makes no
+// formatter for a line ending that is neither lf nor crlf, in whatever
+// case it is written, where it wrote lf for it.
+func TestContractALineEndingThatIsNoneIsRefused(t *testing.T) {
+	t.Parallel()
+
+	for _, value := range []string{"bogus", "CRLF", "cr", ""} {
+		got, err := (&basic.BasicFormatterFactory{}).NewFormatter(map[string]any{"line_ending": value})
+		if err == nil || !strings.Contains(err.Error(), "line break style "+value) {
+			t.Errorf(
+				"line_ending %q: got the formatter %v and the error %v, want one naming the value",
+				value,
+				got,
+				err,
+			)
+		}
+	}
+}

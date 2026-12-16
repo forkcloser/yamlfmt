@@ -94,6 +94,44 @@ func TestContractRunTakesAConfigWithNoFormatterConfiguration(t *testing.T) {
 	}
 }
 
+// TestContractTheFormattersLineEndingStands: the line ending the formatter
+// settings name is the one written, whatever the top-level one, as a string
+// or as the package's type; where they name none, or a null one in whatever
+// case, the top-level one is.
+func TestContractTheFormattersLineEndingStands(t *testing.T) {
+	t.Parallel()
+
+	crlf := "a: 1\r\nb:\r\n  c: 2\r\n"
+
+	for name, test := range map[string]struct {
+		top      yamlfmt.LineBreakStyle
+		settings map[string]any
+		want     string
+	}{
+		"lf under crlf":         {yamlfmt.LineBreakStyleCRLF, map[string]any{"line_ending": "lf"}, tidy},
+		"crlf under lf":         {yamlfmt.LineBreakStyleLF, map[string]any{"line_ending": "crlf"}, crlf},
+		"crlf under lf, typed":  {yamlfmt.LineBreakStyleLF, map[string]any{"line_ending": yamlfmt.LineBreakStyleCRLF}, crlf},
+		"crlf under lf, folded": {yamlfmt.LineBreakStyleLF, map[string]any{"Line_Ending": "crlf"}, crlf},
+		"null under crlf":       {yamlfmt.LineBreakStyleCRLF, map[string]any{"line_ending": nil}, crlf},
+		"folded null under crlf": {
+			yamlfmt.LineBreakStyleCRLF, map[string]any{"LINE_ENDING": nil, "indent": 2}, crlf,
+		},
+		"none under crlf": {yamlfmt.LineBreakStyleCRLF, map[string]any{"indent": 2}, crlf},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got := formatted(t, &command.Config{
+				LineEnding:      test.top,
+				FormatterConfig: &command.FormatterConfig{FormatterSettings: test.settings},
+			})
+			if got != test.want {
+				t.Errorf("the file was left as %q, not %q", got, test.want)
+			}
+		})
+	}
+}
+
 // TestContractRunLeavesTheCallersSettings: the settings a caller gives are
 // read, and are the caller's still after the run: nothing is added to them.
 func TestContractRunLeavesTheCallersSettings(t *testing.T) {

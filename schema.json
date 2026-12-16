@@ -15,7 +15,7 @@
         "crlf"
       ],
       "default": "lf",
-      "description": "Parse and write the file with 'lf' or 'crlf' line endings. This global setting will override any formatter line_ending options."
+      "description": "Write the file with 'lf' or 'crlf' line endings. The formatter's own line_ending, where it is set, stands in place of this one."
     },
     "doublestar": {
       "type": "boolean",
@@ -115,7 +115,7 @@
             "crlf"
           ],
           "default": "lf",
-          "description": "Parse and write the file with 'lf' or 'crlf' line endings."
+          "description": "Write the file with 'lf' or 'crlf' line endings. Where it is not set, the global line_ending is used."
         },
         "retain_line_breaks": {
           "type": "boolean",

@@ -38,6 +38,10 @@ func (f *BasicFormatterFactory) NewFormatter(configData map[string]any) (yamlfmt
 }
 
 func newFormatter(config *Config) (yamlfmt.Formatter, error) {
+	if _, err := config.LineEnding.Separator(); err != nil {
+		return nil, err
+	}
+
 	yamlFeatures, err := ConfigureYAMLFeaturesFromConfig(config)
 
 	return &BasicFormatter{
