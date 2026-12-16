@@ -37,6 +37,8 @@ type parser struct {
 	anchors  map[string]*Node
 	doneInit bool
 	textless bool
+	// unended is that the document read last has no end marker.
+	unended bool
 }
 
 func newParser(b []byte) *parser {
@@ -227,6 +229,7 @@ func (p *parser) document() *Node {
 
 	if p.peek() == yaml_DOCUMENT_END_EVENT {
 		n.FootComment = string(p.event.foot_comment)
+		p.unended = p.event.implicit
 	}
 
 	p.expect(yaml_DOCUMENT_END_EVENT)
