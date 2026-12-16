@@ -967,7 +967,9 @@ func yaml_emitter_set_head_apart_from_nested(emitter *yaml_emitter_t) bool {
 	after_marker := emitter.marker_written
 	emitter.marker_written = false
 
-	if !after_marker && emitter.leaf_depth <= len(emitter.indents) {
+	// After a block scalar with keep chomping the empty line would be the
+	// scalar's content, and the scalar ends with one of its own.
+	if !after_marker && (emitter.keep_chomped || emitter.leaf_depth <= len(emitter.indents)) {
 		return true
 	}
 
@@ -1214,6 +1216,7 @@ func yaml_emitter_emit_node(emitter *yaml_emitter_t, event *yaml_event_t,
 	emitter.sequence_context = sequence
 	emitter.mapping_context = mapping
 	emitter.simple_key_context = simple_key
+	emitter.keep_chomped = false
 
 	switch event.typ {
 	case yaml_ALIAS_EVENT:
@@ -1255,7 +1258,6 @@ func yaml_emitter_emit_alias(emitter *yaml_emitter_t) bool {
 
 // Expect SCALAR.
 func yaml_emitter_emit_scalar(emitter *yaml_emitter_t, event *yaml_event_t) bool {
-	emitter.keep_chomped = false
 	emitter.leaf_depth = len(emitter.indents)
 	emitter.marker_written = false
 	emitter.explicit_value_open = false

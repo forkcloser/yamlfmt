@@ -703,9 +703,9 @@ type yaml_emitter_t struct {
 
 	space_above bool // Is there's an empty line above?
 	foot_indent int  // The indent used to write the foot comment above, or -1 if none.
-	// keep_chomped says the last scalar written was a block scalar with the
-	// keep chomping indicator: an empty line after it is its content, so a
-	// foot comment must not be separated from it by one.
+	// keep_chomped says the last node written was a block scalar with the
+	// keep chomping indicator: an empty line after it is its content, so no
+	// comment is set apart from it by one.
 	keep_chomped bool
 	// root_block_mapping is whether the document's root node is a block
 	// mapping, the one root whose document foot is written apart from it:
