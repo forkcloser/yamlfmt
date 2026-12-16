@@ -1632,6 +1632,26 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 			}
 		}
 
+		// A tab indents nothing, and a line of blanks alone, or of blanks
+		// and a comment, holds nothing to indent: it is a comment line.
+		if parser.buffer[parser.buffer_pos] == '\t' {
+			tab_mark := parser.mark
+
+			for is_blank(parser.buffer, parser.buffer_pos) {
+				skip(parser)
+
+				if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
+					return false
+				}
+			}
+
+			if !is_breakz(parser.buffer, parser.buffer_pos) && parser.buffer[parser.buffer_pos] != '#' {
+				return yaml_parser_set_scanner_error(parser,
+					"while scanning for the next token", tab_mark,
+					"found character that cannot start any token")
+			}
+		}
+
 		// Check if we just had a line comment under a sequence entry that
 		// looks more like a header to the following content. Similar to this:
 		//
@@ -2956,7 +2976,7 @@ func yaml_parser_scan_flow_scalar(parser *yaml_parser_t, token *yaml_token_t, si
 func yaml_parser_scan_plain_scalar(parser *yaml_parser_t, token *yaml_token_t) bool {
 	var (
 		s, leading_break, trailing_breaks, whitespaces []byte
-		leading_blanks                                 bool
+		leading_blanks, tab_line                       bool
 		indent                                         = parser.indent + 1
 	)
 
@@ -3005,6 +3025,16 @@ func yaml_parser_scan_plain_scalar(parser *yaml_parser_t, token *yaml_token_t) b
 			// Check if we need to join whitespaces and breaks.
 			if leading_blanks || len(whitespaces) > 0 {
 				if leading_blanks {
+					// A line of blanks with a tab before the indent is no
+					// line of the scalar: it is a comment line, which ends
+					// the scalar, so no line of it follows.
+					if tab_line {
+						yaml_parser_set_scanner_error(parser, "while scanning a plain scalar",
+							start_mark, "found a tab character that violates indentation")
+
+						return false
+					}
+
 					// Do we need to fold line breaks?
 					if leading_break[0] == '\n' {
 						if len(trailing_breaks) == 0 {
@@ -3045,14 +3075,15 @@ func yaml_parser_scan_plain_scalar(parser *yaml_parser_t, token *yaml_token_t) b
 			return false
 		}
 
+		// A tab before the scalar's indent abuses indentation where it
+		// indents something: not on a line of blanks alone, nor before a
+		// comment.
+		tabbed := false
+
 		for is_blank(parser.buffer, parser.buffer_pos) || is_break(parser.buffer, parser.buffer_pos) {
 			if is_blank(parser.buffer, parser.buffer_pos) {
-				// Check for tab characters that abuse indentation.
 				if leading_blanks && parser.mark.column < indent && is_tab(parser.buffer, parser.buffer_pos) {
-					yaml_parser_set_scanner_error(parser, "while scanning a plain scalar",
-						start_mark, "found a tab character that violates indentation")
-
-					return false
+					tabbed = true
 				}
 
 				// Consume a space or a tab character.
@@ -3074,11 +3105,20 @@ func yaml_parser_scan_plain_scalar(parser *yaml_parser_t, token *yaml_token_t) b
 				} else {
 					trailing_breaks = read_line(parser, trailing_breaks)
 				}
+
+				tab_line, tabbed = tab_line || tabbed, false
 			}
 
 			if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
 				return false
 			}
+		}
+
+		if tabbed && !is_z(parser.buffer, parser.buffer_pos) && parser.buffer[parser.buffer_pos] != '#' {
+			yaml_parser_set_scanner_error(parser, "while scanning a plain scalar",
+				start_mark, "found a tab character that violates indentation")
+
+			return false
 		}
 
 		// Check indentation level.
