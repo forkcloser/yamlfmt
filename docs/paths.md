@@ -37,7 +37,9 @@ Despite having "ignore" in the name, yamlfmt will format all files that match th
 !testdata/
 ```
 
-Please read the [gitignore manpage](https://git-scm.com/docs/gitignore) for the full syntax description and further examples.
+Please read the [gitignore manpage](https://git-scm.com/docs/gitignore) for the full syntax description and further examples. A pattern is read as git reads it, byte for byte: a name is matched in the case it is written in.
+
+A pattern holds for everything under a directory it matches, and the last pattern to match a file, or a directory above it, decides for the file: a negation takes back what the patterns before it collect, and a pattern after a negation collects again.
 
 To use the `gitignore` mode, set `match_type: gitignore` in the config file or use the `-match_type gitignore` command line flag.
 In this mode, positional arguments on the command line and files listed in the `include` config option are considered to be files using the gitignore syntax.
@@ -50,7 +52,7 @@ The `exclude` option is ignored in this mode.
 
 In the `standard` and `doublestar` modes, `yamlfmt` will allow you to configure include and exclude paths. These can be paths to files in Standard or Doublestar modes, paths to directories in Standard mode, and valid doublestar patterns in Doublestar mode. These paths are relative to the working directory of `yamlfmt`, or absolute, and the two can be mixed: an exclude is matched against each path in the exclude's own form, so a relative exclude meets a file found by an absolute include, and the reverse, under the working directory and outside it.
 
-With `gitignore_excludes`, the patterns of the gitignore apply to the files under its own directory, as they do in git: a file outside it is not excluded by them.
+With `gitignore_excludes`, the patterns of the gitignore apply to the files under its own directory, as they do in git: a file outside it is not excluded by them. A file is excluded when git ignores it by that gitignore: under an ignored directory, no later pattern brings a file back. A name is matched in the case it is written in, whatever the repository's `core.ignorecase`.
 
 A file reached under several names (`a.yaml`, `./a.yaml` and its absolute path; in a directory and by name; by a relative and an absolute pattern) is one file: it is formatted and reported once, under the name it was first found at. A symbolic link and the file it leads to are two names in the tree, and stay two; so do two spellings of one name that differ only in case, on a filesystem that does not tell them apart.
 

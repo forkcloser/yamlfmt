@@ -15,24 +15,21 @@
 package yamlfmt
 
 import (
-	"bufio"
-	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
-	ignore "github.com/sabhiram/go-gitignore"
 
 	"github.com/forkcloser/go-xos"
 
 	"github.com/forkcloser/yamlfmt/internal/collections"
+	"github.com/forkcloser/yamlfmt/internal/gitignore"
 )
 
 type MatchType string
@@ -457,10 +454,12 @@ func ExcludeWithGitignore(gitignorePath string, paths []string) ([]string, error
 
 	slog.Debug("excluding paths with gitignore", DebugCodeAttr, DebugCodePaths, "path", gitignorePath)
 
-	ignorer, err := ignore.CompileIgnoreFile(gitignorePath)
+	data, err := xos.ReadFile(gitignorePath)
 	if err != nil {
 		return nil, err
 	}
+
+	patterns := gitignore.Parse(data)
 
 	root, err := filepath.Abs(filepath.Dir(gitignorePath))
 	if err != nil {
@@ -481,11 +480,11 @@ func ExcludeWithGitignore(gitignorePath string, paths []string) ([]string, error
 			continue
 		}
 
-		if ok, pattern := ignorer.MatchesPathHow(fromRoot); !ok {
+		if pattern, ignored := patterns.Ignores(fromRoot, false); !ignored {
 			pathsToFormat = append(pathsToFormat, path)
 		} else {
 			slog.Debug("pattern matches, excluding",
-				DebugCodeAttr, DebugCodePaths, "pattern", pattern.Line, "path", path)
+				DebugCodeAttr, DebugCodePaths, "pattern", patterns[pattern].Line, "path", path)
 		}
 	}
 
@@ -499,20 +498,28 @@ const DefaultPatternFile = "yamlfmt.patterns"
 // PatternFileCollector determines which files to format and which to ignore based on a pattern file in gitignore(5)
 // syntax.
 type PatternFileCollector struct {
-	fs      fs.FS
-	matcher *ignore.GitIgnore
+	fs       fs.FS
+	patterns gitignore.List
 	// err is what reading the patterns failed with, for CollectPaths to
 	// return: a list cut short is other patterns, not fewer.
 	err error
 }
 
 // NewPatternFileCollector initializes a new PatternFile using the provided file(s).
-// If multiple files are provided, their content is concatenated in order.
+// If multiple files are provided, their patterns apply in order.
 // All patterns are relative to the current working directory.
 func NewPatternFileCollector(files ...string) (*PatternFileCollector, error) {
-	r, err := cat(files...)
-	if err != nil {
-		return nil, err
+	var patterns gitignore.List
+
+	// Each file is read as a file: what holds at the start of one and at
+	// its end holds for each of them.
+	for _, file := range files {
+		data, err := xos.ReadFile(file)
+		if err != nil {
+			return nil, err
+		}
+
+		patterns = append(patterns, gitignore.Parse(data)...)
 	}
 
 	wd, err := os.Getwd()
@@ -520,47 +527,15 @@ func NewPatternFileCollector(files ...string) (*PatternFileCollector, error) {
 		return nil, fmt.Errorf("os.Getwd: %w", err)
 	}
 
-	return NewPatternFileCollectorFS(r, os.DirFS(wd)), nil
-}
-
-// cat concatenates the contents of all files in its argument list.
-func cat(files ...string) (io.Reader, error) {
-	var b bytes.Buffer
-
-	for _, f := range files {
-		data, err := xos.ReadFile(f)
-		if err != nil {
-			return nil, err
-		}
-
-		b.Write(data)
-
-		// Append a newline to avoid issues with files lacking a newline at end-of-file.
-		fmt.Fprintln(&b)
-	}
-
-	return &b, nil
+	return &PatternFileCollector{fs: os.DirFS(wd), patterns: patterns}, nil
 }
 
 // NewPatternFileCollectorFS reads a pattern file from r and uses fs for file lookups.
 // It is used by NewPatternFile and primarily public because it is useful for testing.
 func NewPatternFileCollectorFS(r io.Reader, fs fs.FS) *PatternFileCollector {
-	var lines []string
+	data, err := io.ReadAll(r)
 
-	// A line may be of any length: at its default the scanner stops at one
-	// over 64 KiB, and the patterns after it would not apply.
-	s := bufio.NewScanner(r)
-	s.Buffer(nil, math.MaxInt)
-
-	for s.Scan() {
-		lines = append(lines, s.Text())
-	}
-
-	return &PatternFileCollector{
-		fs:      fs,
-		matcher: ignore.CompileIgnoreLines(lines...),
-		err:     s.Err(),
-	}
+	return &PatternFileCollector{fs: fs, patterns: gitignore.Parse(data), err: err}
 }
 
 // CollectPaths implements the PathCollector interface.
@@ -569,21 +544,46 @@ func (c *PatternFileCollector) CollectPaths() ([]string, error) {
 		return nil, fmt.Errorf("reading the patterns: %w", c.err)
 	}
 
-	var files []string
+	collecting := -1
+
+	for i := range c.patterns {
+		if !c.patterns[i].Negated {
+			collecting = i
+		}
+	}
+
+	var (
+		files []string
+		// above[n] is the pattern that decides for the directory of n
+		// elements the walk is in, -1 when there is none.
+		above = []int{-1}
+	)
 
 	err := fs.WalkDir(c.fs, ".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 
-		ok, pattern := c.matcher.MatchesPathHow(path)
-		switch {
-		case ok && pattern.Negate && d.IsDir():
-			return fs.SkipDir
-		case ok && pattern.Negate:
+		if path == "." {
 			return nil
-		case ok && d.Type().IsRegular():
-			files = append(files, path)
+		}
+
+		// A pattern holds for what is under a directory it matches: the
+		// last one to match the entry, or a directory above it, decides.
+		depth := strings.Count(path, "/")
+		last := max(above[depth], c.patterns.Last(path, d.IsDir()))
+
+		switch {
+		case !d.IsDir():
+			if last >= 0 && !c.patterns[last].Negated && d.Type().IsRegular() {
+				files = append(files, path)
+			}
+		case last > collecting:
+			// A negation with no pattern after it that collects: nothing
+			// under the directory is collected.
+			return fs.SkipDir
+		default:
+			above = append(above[:depth+1], last)
 		}
 
 		return nil
