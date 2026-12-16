@@ -1843,6 +1843,13 @@ func yaml_parser_scan_version_directive_value(parser *yaml_parser_t, start_mark 
 		return false
 	}
 
+	// White space or a line break ends the version: a "#" right after it
+	// starts no comment.
+	if !is_blankz(parser.buffer, parser.buffer_pos) {
+		return yaml_parser_set_scanner_error(parser, "while scanning a %YAML directive",
+			start_mark, "did not find expected whitespace or line break")
+	}
+
 	return true
 }
 
