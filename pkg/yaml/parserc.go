@@ -295,18 +295,6 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		return false
 	}
 
-	// Parse extra document end indicators.
-	if !implicit {
-		for token.typ == yaml_DOCUMENT_END_TOKEN {
-			skip_token(parser)
-
-			token = peek_token(parser)
-			if token == nil {
-				return false
-			}
-		}
-	}
-
 	if implicit && token.typ != yaml_VERSION_DIRECTIVE_TOKEN &&
 		token.typ != yaml_TAG_DIRECTIVE_TOKEN &&
 		token.typ != yaml_DOCUMENT_START_TOKEN &&
@@ -401,6 +389,68 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 	return true
 }
 
+// yaml_parser_gather_end_comments makes the foot of a document that ends on
+// a marker, the token the parser is at, of the comments around the marker
+// in the order they are written: the ones before it, the one on its line,
+// the ones after it, and the same for each marker more. At the end of the
+// stream every comment left follows, as none has anything to head; before
+// another document the comments over it stay pending, and head it.
+func yaml_parser_gather_end_comments(parser *yaml_parser_t, event *yaml_event_t) bool {
+	var foot []byte
+
+	for {
+		// The comments after a marker are scanned with the token after it,
+		// which may have been scanned already: the marks tell the comments
+		// under the marker before from the ones under this token.
+		token := peek_token(parser)
+		if token == nil {
+			return false
+		}
+
+		foot = yaml_parser_join_comment(foot, yaml_parser_take_prior_foot_comment(parser, token.start_mark.index), "\n")
+
+		if token.typ != yaml_DOCUMENT_END_TOKEN && token.typ != yaml_STREAM_END_TOKEN {
+			break
+		}
+
+		foot = yaml_parser_join_comment(foot, parser.head_comment, "\n\n")
+		foot = yaml_parser_join_comment(foot, parser.line_comment, "\n")
+		parser.head_comment = nil
+		parser.line_comment = nil
+		parser.line_comment_lines = nil
+
+		if token.typ == yaml_STREAM_END_TOKEN {
+			break
+		}
+
+		skip_token(parser)
+	}
+
+	event.foot_comment = bytes.TrimRight(foot, "\n")
+
+	return true
+}
+
+// yaml_parser_join_comment is comment with more after it, separator between
+// them. A head comment ends with the break of the empty line after it, when
+// there is one: that line is then what separates the two, and not one line
+// more, which the next pass did not read.
+func yaml_parser_join_comment(comment, more []byte, separator string) []byte {
+	if len(more) == 0 {
+		return comment
+	}
+
+	if len(comment) == 0 {
+		return append([]byte(nil), more...)
+	}
+
+	if text := bytes.TrimRight(comment, "\n"); len(text) < len(comment) {
+		comment, separator = text, "\n\n"
+	}
+
+	return append(append(comment, separator...), more...)
+}
+
 // Parse the productions:
 // explicit_document    ::= DIRECTIVE* DOCUMENT-START block_node? DOCUMENT-END*
 //
@@ -441,24 +491,24 @@ func yaml_parser_parse_document_end(parser *yaml_parser_t, event *yaml_event_t) 
 	start_mark := token.start_mark
 	end_mark := token.start_mark
 
-	implicit := true
+	parser.tag_directives = parser.tag_directives[:0]
+	parser.state = yaml_PARSE_DOCUMENT_START_STATE
 
 	if token.typ == yaml_DOCUMENT_END_TOKEN {
-		end_mark = token.end_mark
+		*event = yaml_event_t{
+			typ:        yaml_DOCUMENT_END_EVENT,
+			start_mark: start_mark,
+			end_mark:   token.end_mark,
+		}
 
-		skip_token(parser)
-
-		implicit = false
+		return yaml_parser_gather_end_comments(parser, event)
 	}
 
-	parser.tag_directives = parser.tag_directives[:0]
-
-	parser.state = yaml_PARSE_DOCUMENT_START_STATE
 	*event = yaml_event_t{
 		typ:        yaml_DOCUMENT_END_EVENT,
 		start_mark: start_mark,
 		end_mark:   end_mark,
-		implicit:   implicit,
+		implicit:   true,
 	}
 	yaml_parser_set_event_comments(parser, event)
 
