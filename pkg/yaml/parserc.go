@@ -654,6 +654,14 @@ func yaml_parser_take_first_line_comment(parser *yaml_parser_t, line int) []byte
 }
 
 func yaml_parser_set_event_comments(parser *yaml_parser_t, event *yaml_event_t) {
+	// The pending line comments are one, on one line: on lines of their
+	// own, those after the first are read back as a foot.
+	for i, c := range parser.line_comment {
+		if c == '\n' {
+			parser.line_comment[i] = ' '
+		}
+	}
+
 	event.head_comment = parser.head_comment
 	event.line_comment = parser.line_comment
 	event.line_comment_column = parser.line_comment_column
