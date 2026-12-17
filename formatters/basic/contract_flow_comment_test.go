@@ -82,19 +82,18 @@ func TestContractAMovedKeyCommentKeepsItsColumn(t *testing.T) {
 }
 
 // TestContractCommentsBeforeTheLastFlowValueAreKept: the comment blocks
-// between the last key of a flow mapping and its value are all written, the
-// first inside the braces as the key's foot when it has none, the others
-// after the closing brace, before the mapping's own foot and in the order
-// they came in; and what is written is written the same again.
+// between the last key of a flow mapping and its value are all written
+// over the value, in the order they came in and before the comments that
+// follow it; and what is written is written the same again.
 func TestContractCommentsBeforeTheLastFlowValueAreKept(t *testing.T) {
 	t.Parallel()
 
 	f := formatter(t, nil)
 
 	for in, want := range map[string]string{
-		"{:\n#x\n\n#y\n0}":               "{null: 0,\n  #x\n}\n#y\n",
-		"{a:\n\n#x\n\n#y\n0}":            "{a: 0,\n  #x\n}\n#y\n",
-		"{a:\n#x\n\n#y\n0,\n#v\n\n#z\n}": "{a: 0,\n  #v\n}\n#x\n\n#y\n#z\n",
+		"{:\n#x\n\n#y\n0}":               "{null:\n  #x\n\n  #y\n  0}\n",
+		"{a:\n\n#x\n\n#y\n0}":            "{a:\n  #x\n\n  #y\n  0}\n",
+		"{a:\n#x\n\n#y\n0,\n#v\n\n#z\n}": "{a:\n  #x\n\n  #y\n  0,\n  #v\n}\n#z\n",
 	} {
 		out, err := f.Format([]byte(in))
 		if err != nil {
@@ -170,6 +169,43 @@ func TestContractAKeyCommentThatStaysKeepsItsColumn(t *testing.T) {
 
 		if string(out) != in {
 			t.Errorf("%q was written as %q", in, out)
+		}
+	}
+}
+
+// TestContractACommentOverAFlowValueStaysBeforeIt: under every
+// configuration, a comment over a value or over a first item inside a flow
+// collection is written before it, and the text is written the same again.
+func TestContractACommentOverAFlowValueStaysBeforeIt(t *testing.T) {
+	t.Parallel()
+
+	documents := []string{
+		"{a:\n  # h\n  val}\n",
+		"{a:\n  # h\n  val, b: 2}\n",
+		"{a:\n  # h\n  [val]}\n",
+		"[\n  # h\n  val]\n",
+		"[\n  # h\n  [val]]\n",
+		"k: [\n  # h\n  [val]]\nz: 1\n",
+	}
+
+	for name, config := range configurations() {
+		f := formatter(t, config)
+
+		for _, document := range documents {
+			out, err := f.Format([]byte(document))
+			if err != nil {
+				t.Fatalf("%s: %q: %v", name, document, err)
+			}
+
+			comment, value := bytes.Index(out, []byte("# h")), bytes.Index(out, []byte("val"))
+			if comment < 0 || value < comment {
+				t.Errorf("%s: %q was written as %q", name, document, out)
+			}
+
+			again, err := f.Format(out)
+			if err != nil || !bytes.Equal(again, out) {
+				t.Errorf("%s: %q was written as %q, and that as %q (%v)", name, document, out, again, err)
+			}
 		}
 	}
 }
