@@ -121,6 +121,7 @@ func TestContractTheSchemaAcceptsWhatTheCommandPrints(t *testing.T) {
 	configurations := []string{
 		"",
 		"formatter:\n  type: kyaml\n",
+		"formatter:\n  type: kyaml\n  line_ending: crlf\n",
 		"match_type: standard\n",
 		"match_type: doublestar\n",
 		"match_type: gitignore\n",
@@ -258,7 +259,7 @@ func TestContractTheSchemaRefusesWhatMeansNothing(t *testing.T) {
 		"formatter:\n  force_array_style: both\n",
 		"formatter:\n  force_quote_style: none\n",
 		"formatter:\n  type: kyaml\n  indent: 4\n",
-		"formatter:\n  type: kyaml\n  line_ending: lf\n",
+		"formatter:\n  type: kyaml\n  line_ending: cr\n",
 	} {
 		if err := compiled.Validate(instance(t, configuration)); err == nil {
 			t.Errorf("the schema accepts %q", configuration)

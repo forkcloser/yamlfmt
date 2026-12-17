@@ -22,6 +22,8 @@ import (
 
 	yaml "go.yaml.in/yaml/v3"
 	"sigs.k8s.io/yaml/kyaml"
+
+	"github.com/forkcloser/yamlfmt"
 )
 
 const KYAMLFormatterType string = "kyaml"
@@ -39,32 +41,39 @@ var (
 	errEmptyItem         = errors.New("an empty sequence item is written as nothing")
 )
 
-type KYAMLFormatter struct{}
+type KYAMLFormatter struct {
+	crlf bool
+}
 
 func (f *KYAMLFormatter) Type() string {
 	return KYAMLFormatterType
 }
 
 func (f *KYAMLFormatter) Format(input []byte) ([]byte, error) {
-	documents, err := check(input)
+	// The parser places a comment by the line breaks around it, and drops
+	// some that a carriage return ends; it is given line feeds alone.
+	lines := bytes.ReplaceAll(input, []byte("\r\n"), []byte("\n"))
+	lines = bytes.ReplaceAll(lines, []byte("\r"), []byte("\n"))
+
+	documents, err := check(lines)
 	if err != nil {
 		return input, err
 	}
 
 	// The encoder writes nothing for no document, comments included.
 	if documents == 0 {
-		return input, nil
+		return f.ended(lines), nil
 	}
 
 	encoder := &kyaml.Encoder{}
-	in := bytes.NewReader(input)
+	in := bytes.NewReader(lines)
 
 	out := bytes.Buffer{}
 	if err := encoder.FromYAML(in, &out); err != nil {
 		return input, err
 	}
 
-	return out.Bytes(), nil
+	return f.ended(out.Bytes()), nil
 }
 
 // check counts the documents of an input and refuses one the encoder writes
@@ -185,5 +194,21 @@ func unwritableKey(key *yaml.Node) error {
 }
 
 func (f *KYAMLFormatter) ConfigMap() (map[string]any, error) {
-	return map[string]any{"type": KYAMLFormatterType}, nil
+	ending := yamlfmt.LineBreakStyleLF
+	if f.crlf {
+		ending = yamlfmt.LineBreakStyleCRLF
+	}
+
+	return map[string]any{"type": KYAMLFormatterType, "line_ending": string(ending)}, nil
+}
+
+// ended is text whose lines end in line feeds, each ended as configured. A
+// line break inside a scalar is one too: a parser reads a line feed for
+// any, so no value changes.
+func (f *KYAMLFormatter) ended(text []byte) []byte {
+	if !f.crlf {
+		return text
+	}
+
+	return bytes.ReplaceAll(text, []byte("\n"), []byte("\r\n"))
 }
