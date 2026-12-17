@@ -221,10 +221,10 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		// indent and the output did not parse.
 		{"key line comment then a tagged sequence value", "0: #\n !0\n-\n", false, "0: !0 #\n    -\n"},
 		{"key line comment then a tagged mapping value", "0: #\n !0\n a: 1\n", false, "0: !0 #\n    a: 1\n"},
-		// With a comment of its own on the tag line, the key's heads the key
-		// and the tag keeps its own on the key's line; written first, the
-		// tag followed at no indent and the output did not parse.
-		{"key line comment then a tagged sequence with its own", "0: #\n !0 #\n-\n", false, "#\n0: !0 #\n    -\n"},
+		// With a comment of its own on the tag line, each stays on its line,
+		// the tag's at the indent of the entries; at no indent the output
+		// did not parse.
+		{"key line comment then a tagged sequence with its own", "0: #\n !0 #\n-\n", false, "0: #\n    !0 #\n    -\n"},
 		// The tag line's comment is the mapping's; the one after the first
 		// key's empty value, unfolded with it, is that key's.
 		{"tag line comment and a value line comment", "!0 #\n0: #\n", false, "!0 #\n0: #\n"},
