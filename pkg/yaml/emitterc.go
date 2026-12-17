@@ -922,6 +922,8 @@ func yaml_emitter_emit_block_sequence_item(emitter *yaml_emitter_t, event *yaml_
 	}
 
 	if event.typ == yaml_SEQUENCE_END_EVENT {
+		yaml_emitter_hold_ended_foot(emitter)
+
 		emitter.indent = emitter.indents[len(emitter.indents)-1]
 		emitter.indents = emitter.indents[:len(emitter.indents)-1]
 		emitter.state = emitter.states[len(emitter.states)-1]
@@ -939,6 +941,10 @@ func yaml_emitter_emit_block_sequence_item(emitter *yaml_emitter_t, event *yaml_
 		emitter.head_comment = yaml_emitter_join_comments(emitter.head_comment, emitter.line_comment)
 		emitter.line_comment = nil
 		emitter.line_comment_column = 0
+	}
+
+	if !yaml_emitter_process_ended_foot(emitter) {
+		return false
 	}
 
 	if !yaml_emitter_set_head_apart_from_nested(emitter) {
@@ -969,6 +975,60 @@ func yaml_emitter_emit_block_sequence_item(emitter *yaml_emitter_t, event *yaml_
 	if !yaml_emitter_process_foot_comment(emitter) {
 		return false
 	}
+
+	return true
+}
+
+// yaml_emitter_hold_ended_foot sets aside, at the end of a block collection
+// below the root, the foot comment that came with that end: the
+// collection's own. Left pending, it was written with the foot of the
+// enclosing collection's next entry: after that entry, or after its dash
+// with the entry under it at the dash's column. At the root collection's
+// end what was set aside is pending again, for the document's end.
+func yaml_emitter_hold_ended_foot(emitter *yaml_emitter_t) {
+	if emitter.states[len(emitter.states)-1] == yaml_EMIT_DOCUMENT_END_STATE {
+		if len(emitter.ended_foot) > 0 {
+			// A block of its own before the root's foot, as two foot
+			// comments pending together are.
+			if len(emitter.foot_comment) > 0 {
+				emitter.ended_foot = append(bytes.TrimRight(emitter.ended_foot, "\n"), '\n')
+			}
+
+			emitter.foot_comment = yaml_emitter_join_comments(emitter.ended_foot, emitter.foot_comment)
+			emitter.ended_foot = nil
+		}
+
+		return
+	}
+
+	if len(emitter.foot_comment) > 0 {
+		emitter.ended_foot = yaml_emitter_join_comments(emitter.ended_foot, emitter.foot_comment)
+		emitter.foot_comment = emitter.foot_comment[:0]
+	}
+}
+
+// yaml_emitter_process_ended_foot writes, before the next entry of a block
+// collection, the foot comment set aside at the end of a collection nested
+// in the entry before: at the indent of the last line written and next to
+// a foot comment written there, where it reads back as it is written.
+func yaml_emitter_process_ended_foot(emitter *yaml_emitter_t) bool {
+	if len(emitter.ended_foot) == 0 {
+		return true
+	}
+
+	indent, foot := emitter.indent, emitter.foot_comment
+
+	emitter.indent = emitter.block_leaf_indent
+	emitter.foot_comment = emitter.ended_foot
+	emitter.ended_foot = nil
+	emitter.foot_indent = -1
+
+	if !yaml_emitter_process_foot_comment(emitter) {
+		return false
+	}
+
+	emitter.indent = indent
+	emitter.foot_comment = foot
 
 	return true
 }
@@ -1078,6 +1138,12 @@ func yaml_emitter_emit_block_mapping_key(emitter *yaml_emitter_t, event *yaml_ev
 		if !yaml_emitter_increase_indent(emitter, false, false) {
 			return false
 		}
+	}
+
+	if event.typ == yaml_MAPPING_END_EVENT {
+		yaml_emitter_hold_ended_foot(emitter)
+	} else if !yaml_emitter_process_ended_foot(emitter) {
+		return false
 	}
 
 	// At the root mapping's end, a comment that would read back as the
@@ -1347,9 +1413,18 @@ func yaml_emitter_emit_node(emitter *yaml_emitter_t, event *yaml_event_t,
 	}
 }
 
+// yaml_emitter_note_block_leaf records the indent of the line a scalar, an
+// alias or a flow collection is written on in block context.
+func yaml_emitter_note_block_leaf(emitter *yaml_emitter_t) {
+	if emitter.flow_level == 0 {
+		emitter.block_leaf_indent = emitter.indent
+	}
+}
+
 // Expect ALIAS.
 func yaml_emitter_emit_alias(emitter *yaml_emitter_t) bool {
 	emitter.leaf_depth = len(emitter.indents)
+	yaml_emitter_note_block_leaf(emitter)
 	emitter.marker_written = false
 	emitter.explicit_value_open = false
 
@@ -1373,6 +1448,7 @@ func yaml_emitter_emit_alias(emitter *yaml_emitter_t) bool {
 // Expect SCALAR.
 func yaml_emitter_emit_scalar(emitter *yaml_emitter_t, event *yaml_event_t) bool {
 	emitter.leaf_depth = len(emitter.indents)
+	yaml_emitter_note_block_leaf(emitter)
 	emitter.marker_written = false
 	emitter.explicit_value_open = false
 
@@ -1428,6 +1504,8 @@ func yaml_emitter_emit_sequence_start(emitter *yaml_emitter_t, event *yaml_event
 	}
 
 	if !block {
+		yaml_emitter_note_block_leaf(emitter)
+
 		emitter.state = yaml_EMIT_FLOW_SEQUENCE_FIRST_ITEM_STATE
 	}
 
@@ -1490,6 +1568,8 @@ func yaml_emitter_emit_mapping_start(emitter *yaml_emitter_t, event *yaml_event_
 	}
 
 	if !block {
+		yaml_emitter_note_block_leaf(emitter)
+
 		emitter.state = yaml_EMIT_FLOW_MAPPING_FIRST_KEY_STATE
 	}
 
