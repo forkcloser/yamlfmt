@@ -1010,6 +1010,7 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 	if indentless_sequence && token.typ == yaml_BLOCK_ENTRY_TOKEN {
 		end_mark = token.end_mark
 		parser.state = yaml_PARSE_INDENTLESS_SEQUENCE_ENTRY_STATE
+
 		*event = yaml_event_t{
 			typ:        yaml_SEQUENCE_START_EVENT,
 			start_mark: start_mark,
@@ -1018,6 +1019,10 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			tag:        tag,
 			implicit:   implicit,
 			style:      yaml_style_t(yaml_BLOCK_SEQUENCE_STYLE),
+		}
+		if parser.stem_comment != nil {
+			event.head_comment = parser.stem_comment
+			parser.stem_comment = nil
 		}
 
 		return true
@@ -1239,7 +1244,7 @@ func yaml_parser_parse_block_sequence_entry(parser *yaml_parser_t, event *yaml_e
 		dash := token.start_mark.index
 		prior_head_len := len(parser.head_comment)
 		skip_token(parser)
-		yaml_parser_split_stem_comment(parser, prior_head_len)
+		yaml_parser_split_stem_comment(parser, prior_head_len, false)
 
 		token = peek_token(parser)
 		if token == nil {
@@ -1316,7 +1321,7 @@ func yaml_parser_parse_indentless_sequence_entry(parser *yaml_parser_t, event *y
 		dash := token.start_mark.index
 		prior_head_len := len(parser.head_comment)
 		skip_token(parser)
-		yaml_parser_split_stem_comment(parser, prior_head_len)
+		yaml_parser_split_stem_comment(parser, prior_head_len, false)
 
 		token = peek_token(parser)
 		if token == nil {
@@ -1364,13 +1369,17 @@ func yaml_parser_parse_indentless_sequence_entry(parser *yaml_parser_t, event *y
 // is assigned to the underlying sequence or map as a whole, not the individual
 // sequence or map entry as would be expected otherwise. To handle this case the
 // previous head comment is moved aside as the stem comment.
-func yaml_parser_split_stem_comment(parser *yaml_parser_t, stem_len int) {
+//
+// After a `?`, indentless says a sequence may start with no token of its
+// own, at its first dash: after a dash that token is the next entry.
+func yaml_parser_split_stem_comment(parser *yaml_parser_t, stem_len int, indentless bool) {
 	if stem_len == 0 {
 		return
 	}
 
 	token := peek_token(parser)
-	if token == nil || token.typ != yaml_BLOCK_SEQUENCE_START_TOKEN && token.typ != yaml_BLOCK_MAPPING_START_TOKEN {
+	if token == nil || token.typ != yaml_BLOCK_SEQUENCE_START_TOKEN && token.typ != yaml_BLOCK_MAPPING_START_TOKEN &&
+		(!indentless || token.typ != yaml_BLOCK_ENTRY_TOKEN) {
 		return
 	}
 
@@ -1446,6 +1455,11 @@ func yaml_parser_parse_block_mapping_key(parser *yaml_parser_t, event *yaml_even
 		prior_head_len := len(parser.head_comment)
 
 		skip_token(parser)
+
+		// The comments before an explicit key that is a block collection
+		// head the collection, above its `?`: left pending they went to
+		// its first entry, written after the `?`.
+		yaml_parser_split_stem_comment(parser, prior_head_len, true)
 
 		token = peek_token(parser)
 		if token == nil {
