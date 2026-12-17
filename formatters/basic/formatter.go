@@ -198,6 +198,10 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 				b.WriteString(f.lineBreak())
 			}
 
+			if i > 0 {
+				b.WriteString(f.endBefore(doc.HeadComment, true))
+			}
+
 			f.writeEmptyDocument(&b, &doc, i == 0)
 
 			markers++
@@ -205,20 +209,8 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 			continue
 		}
 
-		// A directive after a document needs that document's end marker.
-		// The encoder writes it once it has written a document of its own,
-		// and knows nothing of the ones written here before its first.
-		if encoded == 0 && markers > 0 && len(doc.Directives) > 0 {
-			b.WriteString("..." + f.lineBreak())
-		}
-
-		// The encoder's first document starts implicitly unless explicit
-		// starts were asked for, and would merge with a marker before it:
-		// after an empty document the encoder is asked for the marker, so
-		// that it knows a marker precedes its first content and sets a
-		// head comment apart from it, as it does for its later documents.
-		if encoded == 0 && markers > 0 && !f.Config.IncludeDocumentStart {
-			e.SetExplicitDocumentStart(true)
+		if encoded == 0 && markers > 0 {
+			f.afterMarkers(&b, e, &doc)
 		}
 
 		if err := e.Encode(&doc); err != nil {
@@ -229,6 +221,47 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 	}
 
 	return b.Bytes(), nil
+}
+
+// afterMarkers prepares the encoder's first document when markers were
+// written here before it: the encoder knows of no document before its own.
+func (f *BasicFormatter) afterMarkers(b *bytes.Buffer, e *yaml.Encoder, doc *yaml.Node) {
+	// The end marker the encoder writes from its second document on: before
+	// a head comment, or before a directive, which needs the document
+	// before it ended and stands between the marker and the comment.
+	end := f.endBefore(doc.HeadComment, false)
+	if len(doc.Directives) > 0 {
+		end = "..." + f.lineBreak()
+	}
+
+	b.WriteString(end)
+
+	// The encoder's first document starts implicitly unless explicit starts
+	// were asked for, and would merge with a marker before it: the encoder
+	// is asked for the marker, so that it knows a marker precedes its first
+	// content and sets a head comment apart from it, as it does for its
+	// later documents.
+	if !f.Config.IncludeDocumentStart {
+		e.SetExplicitDocumentStart(true)
+	}
+}
+
+// endBefore is what ends the document before a later one with that head
+// comment: a comment before a marker is read as the foot of the document
+// before it unless that one's end is marked, and so is what comes before an
+// empty line in a comment that starts on the line after the end marker. The
+// encoder writes no empty line for one a comment ends with; an empty
+// document's comment is written with it.
+func (f *BasicFormatter) endBefore(head string, empty bool) string {
+	if head == "" {
+		return ""
+	}
+
+	if strings.Contains(head, "\n\n") || empty && strings.HasSuffix(head, "\n") {
+		return "..." + f.lineBreak() + f.lineBreak()
+	}
+
+	return "..." + f.lineBreak()
 }
 
 // writeEmptyDocument writes an empty document: its comments before the
