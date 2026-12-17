@@ -1414,7 +1414,7 @@ func yaml_emitter_emit_sequence_start(emitter *yaml_emitter_t, event *yaml_event
 	if block {
 		emitter.state = yaml_EMIT_BLOCK_SEQUENCE_FIRST_ITEM_STATE
 
-		if !yaml_emitter_indent_properties_line(emitter, event, emitter.indentless_block_sequence) {
+		if !yaml_emitter_indent_properties_line(emitter, event) {
 			return false
 		}
 	}
@@ -1436,16 +1436,19 @@ func yaml_emitter_emit_sequence_start(emitter *yaml_emitter_t, event *yaml_event
 
 // yaml_emitter_indent_properties_line indents a block collection's anchor
 // and tag when they open a line of their own, as after a key's line comment
-// that ended the key's line: at the indent the collection's entries take,
-// which is where the parser expects a value's properties. Written at no
-// indent, the output did not parse. On the key's line they follow the key.
-func yaml_emitter_indent_properties_line(emitter *yaml_emitter_t, event *yaml_event_t, indentless bool) bool {
+// that ended the key's line: at the indent the collection's entries take
+// when they are indented, which is where the parser expects a value's
+// properties. A sequence's dashes may stand at the column of its key; its
+// properties may not, and written there the output did not parse. On the
+// key's line they follow the key.
+func yaml_emitter_indent_properties_line(emitter *yaml_emitter_t, event *yaml_event_t) bool {
 	if emitter.column != 0 || (len(event.anchor) == 0 && (len(event.tag) == 0 || event.implicit)) {
 		return true
 	}
 
-	// The entries' indent, as their first one will compute it; then back.
-	if !yaml_emitter_increase_indent(emitter, false, indentless) {
+	// The indent of indented entries, as their first one computes it; then
+	// back.
+	if !yaml_emitter_increase_indent(emitter, false, false) {
 		return false
 	}
 
@@ -1473,7 +1476,7 @@ func yaml_emitter_emit_mapping_start(emitter *yaml_emitter_t, event *yaml_event_
 	if block {
 		emitter.state = yaml_EMIT_BLOCK_MAPPING_FIRST_KEY_STATE
 
-		if !yaml_emitter_indent_properties_line(emitter, event, false) {
+		if !yaml_emitter_indent_properties_line(emitter, event) {
 			return false
 		}
 	}
