@@ -102,8 +102,8 @@ func TestContractAnEntrysFootCommentsAreWrittenInTheirOrder(t *testing.T) {
 		"? a\n# m\n\n:\n  - x\n  # v\n# n\n":     "a:\n  - x\n  # v\n# m\n# n\n",
 		"{a\n# m\n\n: 1\n# n\n}\n":               "{a: 1,\n  # m\n  # n\n}\n",
 		"{a\n# m\n\n:\n# n\n}\n":                 "{a: null,\n  # m\n  # n\n}\n",
-		"[? a\n# m\n\n: 1\n# n\n]\n":             "[{a: 1,\n    # m\n    # n\n}]\n",
-		"[{0\n#\n\n:\n#\n} ]":                    "[{0: null,\n    #\n    #\n}]\n",
+		"[? a\n# m\n\n: 1\n# n\n]\n":             "[{a: 1,\n    # m\n    # n\n  }]\n",
+		"[{0\n#\n\n:\n#\n} ]":                    "[{0: null,\n    #\n    #\n  }]\n",
 		"? a\n# m\n\n? b\n# n\n\n: 1\n# o\n":     "a:\n# m\n\nb: 1\n# n\n# o\n",
 	} {
 		out := written(t, in, asRead)
