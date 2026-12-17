@@ -72,17 +72,47 @@ func TestContractAnErrorNamesTheLineOfItsProblem(t *testing.T) {
 	}
 
 	for input, want := range cases {
-		var err error
-
-		// Every document: an error may be past the first one.
-		for decoder := yaml.NewDecoder(strings.NewReader(input)); err == nil; {
-			var document yaml.Node
-
-			err = decoder.Decode(&document)
-		}
-
-		if err.Error() != want {
+		if err := refusal(input); err.Error() != want {
 			t.Errorf("%q: %v, want %q", input, err, want)
 		}
 	}
+}
+
+// TestContractAStreamWithTwoProblemsIsRefusedForTheFirst: the error of a
+// stream is its first problem, at that problem's line, whatever stands
+// before it. Each input holds a tab the scanner refuses in a block
+// scalar, and a second one lines further.
+func TestContractAStreamWithTwoProblemsIsRefusedForTheFirst(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"t: |\n\t\n  one\n\t\n  two\n":                  "yaml: line 2: found a tab character where an indentation space is expected",
+		"# c\nt: |\n\t\n  one\n\t\n  two\n":             "yaml: line 3: found a tab character where an indentation space is expected",
+		"# c\nt: >\n\t\n  one\n\t\n  two\n":             "yaml: line 3: found a tab character where an indentation space is expected",
+		"a: 1\n# c\nt: |\n\t\n  one\n\t\n  two\n":       "yaml: line 4: found a tab character where an indentation space is expected",
+		"# c\n&a\nt: |\n\t\n  one\n\t\n  two\n":         "yaml: line 4: found a tab character where an indentation space is expected",
+		"t:\n  # c\n  u: |\n\t\n    one\n\t\n    two\n": "yaml: line 4: found a tab character where an indentation space is expected",
+		"# c\n- |\n\t\n  one\n\t\n  two\n":              "yaml: line 3: found a tab character where an indentation space is expected",
+		"# c\n? |\n\t\n  one\n\t\n  two\n":              "yaml: line 3: found a tab character where an indentation space is expected",
+	}
+
+	for input, want := range cases {
+		if err := refusal(input); err.Error() != want {
+			t.Errorf("%q: %v, want %q", input, err, want)
+		}
+	}
+}
+
+// refusal decodes every document of input: an error may be past the first
+// one.
+func refusal(input string) error {
+	var err error
+
+	for decoder := yaml.NewDecoder(strings.NewReader(input)); err == nil; {
+		var document yaml.Node
+
+		err = decoder.Decode(&document)
+	}
+
+	return err
 }

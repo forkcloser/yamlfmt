@@ -643,6 +643,12 @@ func yaml_parser_set_scanner_tag_error(
 // Ensure that the tokens queue contains at least one token which can be
 // returned to the Parser.
 func yaml_parser_fetch_more_tokens(parser *yaml_parser_t) bool {
+	// A scan that failed is over: asked again it went on from where it
+	// stopped, and its next problem replaced the first.
+	if parser.error != yaml_NO_ERROR {
+		return false
+	}
+
 	// While we need more tokens to fetch, do it.
 	for {
 		// [Go] The comment parsing logic requires a lookahead of two tokens
