@@ -501,6 +501,7 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 		}
 
 		emitter.marker_written = !implicit
+		emitter.bare_start = implicit
 
 		if !implicit {
 			if !yaml_emitter_write_indent(emitter) {
@@ -995,6 +996,10 @@ func yaml_emitter_emit_block_sequence_item(emitter *yaml_emitter_t, event *yaml_
 		return false
 	}
 
+	if first && !yaml_emitter_write_document_head_of_item(emitter) {
+		return false
+	}
+
 	if !yaml_emitter_set_head_apart_from_nested(emitter) {
 		return false
 	}
@@ -1079,6 +1084,29 @@ func yaml_emitter_process_ended_foot(emitter *yaml_emitter_t) bool {
 	emitter.foot_comment = foot
 
 	return true
+}
+
+// yaml_emitter_write_document_head_of_item writes, at no indent, what of
+// the pending head comment an empty line sets apart from its last block,
+// when the comment is the first item's of a root sequence that no marker,
+// anchor or tag precedes. At the start of a document that much is read as
+// the document's head, written at no indent on the next pass.
+func yaml_emitter_write_document_head_of_item(emitter *yaml_emitter_t) bool {
+	head := emitter.head_comment
+
+	apart := bytes.LastIndex(head, []byte("\n\n"))
+	if apart < 0 || !emitter.bare_start || emitter.indents[len(emitter.indents)-1] >= 0 {
+		return true
+	}
+
+	indent := emitter.indent
+	emitter.indent = 0
+	written := yaml_emitter_write_indent(emitter) && yaml_emitter_write_comment(emitter, head[:apart]) &&
+		put_break(emitter)
+	emitter.indent = indent
+	emitter.head_comment = append(emitter.head_comment[:0], head[apart+2:]...)
+
+	return written
 }
 
 // yaml_emitter_set_head_apart_from_nested has an empty line written before
@@ -1540,6 +1568,8 @@ func yaml_emitter_indent_properties_line(emitter *yaml_emitter_t, event *yaml_ev
 	if emitter.column != 0 || (len(event.anchor) == 0 && (len(event.tag) == 0 || event.implicit)) {
 		return true
 	}
+
+	emitter.bare_start = false
 
 	// The indent of indented entries, as their first one computes it; then
 	// back.
