@@ -3357,6 +3357,26 @@ func yaml_parser_content_is_awaited(parser *yaml_parser_t, typ yaml_token_type_t
 	return !is_document_indicator(parser.buffer, parser.buffer_pos+peek)
 }
 
+// yaml_parser_comment_lines is the lines of comment with no empty line
+// between them, before them or after them.
+func yaml_parser_comment_lines(comment []byte) []byte {
+	var lines []byte
+
+	for line := range bytes.SplitSeq(comment, []byte{'\n'}) {
+		if len(line) == 0 {
+			continue
+		}
+
+		if len(lines) > 0 {
+			lines = append(lines, '\n')
+		}
+
+		lines = append(lines, line...)
+	}
+
+	return lines
+}
+
 func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
 	token := parser.tokens[len(parser.tokens)-1]
 
@@ -3465,9 +3485,9 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 						// first block only; a block after an empty line is
 						// the collection's own foot, read back after the
 						// bracket, as the next pass reads it once written.
-						foot, rest, more := text, []byte(nil), false
+						foot, rest := text, []byte(nil)
 						if close_flow {
-							foot, rest, more = bytes.Cut(text, []byte("\n\n"))
+							foot, rest, _ = bytes.Cut(text, []byte("\n\n"))
 						}
 
 						parser.comments = append(parser.comments, yaml_comment_t{
@@ -3481,13 +3501,16 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 						token_mark = scan_mark
 						text = nil
 
-						if more && len(bytes.TrimRight(rest, "\n")) > 0 {
+						// An empty line ends a foot comment where one is
+						// read: the blocks of this one are written with none
+						// between them.
+						if rest = yaml_parser_comment_lines(rest); len(rest) > 0 {
 							parser.comments = append(parser.comments, yaml_comment_t{
 								scan_mark:  scan_mark,
 								token_mark: scan_mark,
 								start_mark: scan_mark,
 								end_mark:   scan_mark,
-								foot:       bytes.TrimRight(rest, "\n"),
+								foot:       rest,
 							})
 						}
 					}
