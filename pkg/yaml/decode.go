@@ -334,13 +334,7 @@ func (p *parser) sequence() *Node {
 		}
 	}
 
-	// The start event's line comment is the one on the sequence's own
-	// properties line; the end event's, when there is one, is the one
-	// after the last entry.
-	if len(p.event.line_comment) > 0 {
-		n.LineComment = string(p.event.line_comment)
-		n.LineCommentColumn = p.event.line_comment_column
-	}
+	p.lineAtEnd(n)
 
 	// A block sequence's foot at its end is the last entry's, as a block
 	// mapping's is its last key's: written there it reads back as such.
@@ -384,6 +378,24 @@ func footOfItem(item *Node, foot string) {
 	}
 
 	item.FootComment = footAfter(item.FootComment, foot)
+}
+
+// lineAtEnd gives a collection the line comment of its end event, the one
+// after its last entry or its closing bracket. When its start event left
+// one, the one on its opening line, one line holds the two, at the column
+// of the first.
+func (p *parser) lineAtEnd(n *Node) {
+	if len(p.event.line_comment) == 0 {
+		return
+	}
+
+	if n.LineComment == "" {
+		n.LineComment, n.LineCommentColumn = string(p.event.line_comment), p.event.line_comment_column
+
+		return
+	}
+
+	n.LineComment += " " + string(p.event.line_comment)
 }
 
 // footAfter is foot written after the foot a node has already.
@@ -435,12 +447,7 @@ func (p *parser) mapping() *Node {
 		}
 	}
 
-	// As for a sequence: the start event's line comment is kept unless the
-	// end event carries one.
-	if len(p.event.line_comment) > 0 {
-		n.LineComment = string(p.event.line_comment)
-		n.LineCommentColumn = p.event.line_comment_column
-	}
+	p.lineAtEnd(n)
 
 	n.FootComment = footAfter(n.FootComment, string(p.event.foot_comment))
 	if n.Style&FlowStyle == 0 && n.FootComment != "" && len(n.Content) > 1 {
