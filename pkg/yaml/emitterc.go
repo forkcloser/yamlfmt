@@ -1605,6 +1605,13 @@ func yaml_emitter_check_simple_key(emitter *yaml_emitter_t) bool {
 	case yaml_ALIAS_EVENT:
 		length += len(emitter.anchor_data.anchor)
 	case yaml_SCALAR_EVENT:
+		// A folded scalar that no block can hold is written in quotes, as
+		// its text: a key is judged by what is written.
+		if (!emitter.scalar_data.block_allowed || emitter.flow_level > 0) &&
+			!yaml_emitter_fold_scalar(emitter, &emitter.events[emitter.events_head]) {
+			return false
+		}
+
 		if emitter.scalar_data.multiline {
 			return false
 		}
@@ -1678,6 +1685,10 @@ func yaml_emitter_select_scalar_style(emitter *yaml_emitter_t, event *yaml_event
 
 	if style == yaml_LITERAL_SCALAR_STYLE || style == yaml_FOLDED_SCALAR_STYLE {
 		if !emitter.scalar_data.block_allowed || emitter.flow_level > 0 || emitter.simple_key_context {
+			if !yaml_emitter_fold_scalar(emitter, event) {
+				return false
+			}
+
 			style = yaml_DOUBLE_QUOTED_SCALAR_STYLE
 			if emitter.quote_style == yaml_SINGLE_QUOTED_SCALAR_STYLE {
 				style = yaml_SINGLE_QUOTED_SCALAR_STYLE
@@ -1698,6 +1709,71 @@ func yaml_emitter_select_scalar_style(emitter *yaml_emitter_t, event *yaml_event
 	emitter.scalar_data.style = style
 
 	return true
+}
+
+// The lines of a folded scalar, read as lines, are no text until folded:
+// quotes hold the text. The scalar is analyzed as its text, once, and is
+// no block scalar from then on.
+func yaml_emitter_fold_scalar(emitter *yaml_emitter_t, event *yaml_event_t) bool {
+	if emitter.scalar_data.folded || !emitter.assume_folded_as_literal ||
+		event.scalar_style() != yaml_FOLDED_SCALAR_STYLE {
+		return true
+	}
+
+	if !yaml_emitter_analyze_scalar(emitter, yaml_emitter_fold_lines(emitter.scalar_data.value)) {
+		return false
+	}
+
+	emitter.scalar_data.folded, emitter.scalar_data.block_allowed = true, false
+
+	return true
+}
+
+// The text that the lines of a folded scalar stand for: the line break
+// between two lines that start with no blank is a space, and nothing when
+// empty lines follow it.
+func yaml_emitter_fold_lines(lines []byte) []byte {
+	var (
+		text, leading_break, trailing_breaks []byte
+		leading_blank                        bool
+	)
+
+	for pos := 0; pos < len(lines); {
+		start := pos
+		for pos < len(lines) && !is_break(lines, pos) {
+			pos++
+		}
+
+		line := lines[start:pos]
+
+		start = pos
+		if pos < len(lines) {
+			pos += width(lines[pos])
+		}
+
+		line_break := lines[start:pos]
+
+		if len(line) == 0 {
+			trailing_breaks = append(trailing_breaks, line_break...)
+
+			continue
+		}
+
+		blank := is_blank(line, 0)
+		if !leading_blank && !blank && len(leading_break) > 0 && leading_break[0] == '\n' {
+			if len(trailing_breaks) == 0 {
+				text = append(text, ' ')
+			}
+		} else {
+			text = append(text, leading_break...)
+		}
+
+		text = append(text, trailing_breaks...)
+		text = append(text, line...)
+		leading_break, trailing_breaks, leading_blank = line_break, trailing_breaks[:0], blank
+	}
+
+	return append(append(text, leading_break...), trailing_breaks...)
 }
 
 // Write an anchor.
@@ -2265,6 +2341,7 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 	emitter.tag_data.handle = nil
 	emitter.tag_data.suffix = nil
 	emitter.scalar_data.value = nil
+	emitter.scalar_data.folded = false
 
 	if len(event.head_comment) > 0 {
 		// A head still pending is an earlier node's, with no line of its

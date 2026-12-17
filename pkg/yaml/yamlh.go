@@ -772,6 +772,7 @@ type yaml_emitter_t struct {
 		block_plain_allowed   bool                // Can the scalar be expressed in the block plain style?
 		single_quoted_allowed bool                // Can the scalar be expressed in the single quoted style?
 		block_allowed         bool                // Can the scalar be expressed in the literal or folded styles?
+		folded                bool                // Is the value the text of a folded scalar's lines?
 		style                 yaml_scalar_style_t // The output style.
 	}
 
