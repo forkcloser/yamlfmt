@@ -22,9 +22,9 @@ func TestContractForcedFlowKeepsWhatACommentedKeyHolds(t *testing.T) {
 
 	for in, want := range map[string]string{
 		"linters: # two\n  - a\n  - b\n":        "linters: [a, b] # two\n",
-		"- a: # c\n    - x\n":                   "[{a: [x] # c\n}]\n",
-		"- a: 1\n  b: # c\n    x: 1\n":          "[{a: 1, b: {x: 1} # c\n}]\n",
-		"- k: # c\n    - a: # d\n        - x\n": "[{k: [{a: [x] # d\n}] # c\n}]\n",
+		"- a: # c\n    - x\n":                   "[{a: [x] # c\n  }]\n",
+		"- a: 1\n  b: # c\n    x: 1\n":          "[{a: 1, b: {x: 1} # c\n  }]\n",
+		"- k: # c\n    - a: # d\n        - x\n": "[{k: [{a: [x] # d\n      }] # c\n  }]\n",
 	} {
 		out, err := f.Format([]byte(in))
 		if err != nil {
@@ -124,7 +124,7 @@ func TestContractANestedFlowCollectionsFootFollowsItsComma(t *testing.T) {
 
 	for in, want := range map[string]string{
 		"[{a: 0}\n#y\n\n#z\n, 1]":          "[{a: 0},\n  #y\n\n  #z\n  1]\n",
-		"[{a: 0,\n  #x\n\n  #y\n}, 1]":     "[{a: 0,\n    #x\n},\n  #y\n\n  1]\n",
+		"[{a: 0,\n  #x\n\n  #y\n}, 1]":     "[{a: 0,\n    #x\n  },\n  #y\n\n  1]\n",
 		"[[0]\n#y\n\n, 1]":                 "[[0],\n  #y\n\n  1]\n",
 		"[{a: 0}\n#y\n]":                   "[{a: 0},\n  #y\n]\n",
 		"[{a: 0} #l\n#y\n\n, 1]":           "[{a: 0} #l\n,\n  #y\n\n  1]\n",
