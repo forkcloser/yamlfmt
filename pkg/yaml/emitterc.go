@@ -635,6 +635,25 @@ func yaml_emitter_emit_document_end(emitter *yaml_emitter_t, event *yaml_event_t
 	return true
 }
 
+// yaml_emitter_write_flow_end_indent starts the line of a flow collection's
+// closing indicator, at the indent of what holds the collection. Inside a
+// block collection every line of a flow one stands past that indent, the
+// closing line too: it takes the indent of the entries.
+func yaml_emitter_write_flow_end_indent(emitter *yaml_emitter_t, entries int) bool {
+	if emitter.flow_level > 0 || emitter.indent < 0 {
+		return yaml_emitter_write_indent(emitter)
+	}
+
+	// A comment written at that indent is the last entry's: no empty line
+	// sets the closing line apart from it.
+	outer := emitter.indent
+	emitter.indent, emitter.foot_indent = entries, -1
+	written := yaml_emitter_write_indent(emitter)
+	emitter.indent = outer
+
+	return written
+}
+
 // Expect a flow item node.
 func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_event_t, first, trail bool) bool {
 	emitter.marker_written = false
@@ -661,11 +680,12 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 		}
 
 		emitter.flow_level--
+		entries := emitter.indent
 		emitter.indent = emitter.indents[len(emitter.indents)-1]
 
 		emitter.indents = emitter.indents[:len(emitter.indents)-1]
 		if emitter.column == 0 || emitter.canonical && !first {
-			if !yaml_emitter_write_indent(emitter) {
+			if !yaml_emitter_write_flow_end_indent(emitter, entries) {
 				return false
 			}
 		}
@@ -799,11 +819,12 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		}
 
 		emitter.flow_level--
+		entries := emitter.indent
 		emitter.indent = emitter.indents[len(emitter.indents)-1]
 
 		emitter.indents = emitter.indents[:len(emitter.indents)-1]
-		if emitter.canonical && !first {
-			if !yaml_emitter_write_indent(emitter) {
+		if emitter.column == 0 || emitter.canonical && !first {
+			if !yaml_emitter_write_flow_end_indent(emitter, entries) {
 				return false
 			}
 		}
