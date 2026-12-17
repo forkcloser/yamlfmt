@@ -746,6 +746,13 @@ type yaml_emitter_t struct {
 	// deeper than a root collection's entry would read back as that leaf's
 	// collection's, at its indent.
 	leaf_depth int
+	// block_leaf_indent is the indent of the line of the last scalar, alias
+	// or flow collection written in block context.
+	block_leaf_indent int
+	// ended_foot is the foot comment of a block collection that ended below
+	// the root, until the enclosing collection's next entry or the root
+	// collection's end.
+	ended_foot []byte
 	// empty_value says the last thing written was an empty plain scalar, a
 	// key's value written as nothing: a comment after it reads back as the
 	// enclosing node's, not the key's.
