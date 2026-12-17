@@ -17,9 +17,12 @@ package basic
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"io"
+	"slices"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/forkcloser/yamlfmt"
 	yamlFeature "github.com/forkcloser/yamlfmt/formatters/basic/features"
@@ -29,6 +32,9 @@ import (
 )
 
 const BasicFormatterType string = "basic"
+
+// utf8Mark is the byte order mark in UTF-8.
+const utf8Mark = "\xef\xbb\xbf"
 
 type BasicFormatter struct {
 	Config       *Config
@@ -43,31 +49,30 @@ func (f *BasicFormatter) Type() string {
 }
 
 func (f *BasicFormatter) Format(input []byte) ([]byte, error) {
+	// The features read UTF-8 and the encoder writes it, whatever the
+	// encoding of the file: what is not text in its encoding is left to
+	// the parser, which says why.
+	decoded, isText := utf8Text(input)
+	if !isText {
+		if _, err := f.decode(input); err != nil {
+			return nil, err
+		}
+
+		decoded = input
+	}
+
 	// Run all features with BeforeActions
 	ctx := context.Background()
 
-	ctx, yamlContent, err := f.Features.ApplyFeatures(ctx, input, yamlfmt.FeatureApplyBefore)
+	ctx, yamlContent, err := f.Features.ApplyFeatures(ctx, decoded, yamlfmt.FeatureApplyBefore)
 	if err != nil {
 		return nil, err
 	}
 
 	// Format the yaml content
-	reader := bytes.NewReader(yamlContent)
-	decoder := f.getNewDecoder(reader)
-	documents := []yaml.Node{}
-
-	for {
-		var docNode yaml.Node
-
-		if err = decoder.Decode(&docNode); err != nil {
-			if errors.Is(err, io.EOF) {
-				break
-			}
-
-			return nil, err
-		}
-
-		documents = append(documents, docNode)
+	documents, err := f.decode(yamlContent)
+	if err != nil {
+		return nil, err
 	}
 
 	// No document (empty, whitespace, or comments alone): nothing to encode,
@@ -122,9 +127,15 @@ func (f *BasicFormatter) ended(text []byte) []byte {
 	return bytes.ReplaceAll(lines, []byte("\n"), []byte(f.lineBreak()))
 }
 
-// trimText is the text of a file with no document, trimmed when trimming is
-// asked for: it holds no scalar, so every line of it may be.
+// trimText is the text of a file with no document as it is written. It
+// starts with no byte order mark: the parser skips that character there,
+// and written first it would be the output's own mark. It is trimmed when
+// trimming is asked for: it holds no scalar, so every line of it may be.
 func (f *BasicFormatter) trimText(text []byte) []byte {
+	for marked := true; marked; {
+		text, marked = bytes.CutPrefix(text, []byte(utf8Mark))
+	}
+
 	if !f.Config.TrimTrailingWhitespace {
 		return text
 	}
@@ -169,6 +180,66 @@ func trimNodeComments(node *yaml.Node) {
 
 	for _, child := range node.Content {
 		trimNodeComments(child)
+	}
+}
+
+// utf8Text is input as the parser reads it, in UTF-8 with no byte order
+// mark, and whether it is text: an input in UTF-16, which is one that
+// starts with its mark, may hold half a unit or half a pair.
+func utf8Text(input []byte) ([]byte, bool) {
+	if text, marked := bytes.CutPrefix(input, []byte(utf8Mark)); marked {
+		return text, true
+	}
+
+	if encoded, marked := bytes.CutPrefix(input, []byte("\xff\xfe")); marked {
+		return fromUTF16(encoded, binary.LittleEndian)
+	}
+
+	if encoded, marked := bytes.CutPrefix(input, []byte("\xfe\xff")); marked {
+		return fromUTF16(encoded, binary.BigEndian)
+	}
+
+	return input, true
+}
+
+// fromUTF16 is encoded in UTF-8, and whether it was UTF-16 in that order.
+func fromUTF16(encoded []byte, order binary.ByteOrder) ([]byte, bool) {
+	if len(encoded)%2 != 0 {
+		return nil, false
+	}
+
+	units := make([]uint16, len(encoded)/2)
+	for i := range units {
+		units[i] = order.Uint16(encoded[2*i:])
+	}
+
+	// Half a pair decodes to the replacement character, which encodes to
+	// itself and not to what was read.
+	runes := utf16.Decode(units)
+	if !slices.Equal(utf16.Encode(runes), units) {
+		return nil, false
+	}
+
+	return []byte(string(runes)), true
+}
+
+// decode reads every document of text.
+func (f *BasicFormatter) decode(text []byte) ([]yaml.Node, error) {
+	decoder := f.getNewDecoder(bytes.NewReader(text))
+	documents := []yaml.Node{}
+
+	for {
+		var docNode yaml.Node
+
+		if err := decoder.Decode(&docNode); err != nil {
+			if errors.Is(err, io.EOF) {
+				return documents, nil
+			}
+
+			return nil, err
+		}
+
+		documents = append(documents, docNode)
 	}
 }
 
