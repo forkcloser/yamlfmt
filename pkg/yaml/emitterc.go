@@ -714,11 +714,11 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 			return false
 		}
 
-		if !yaml_emitter_process_line_comment(emitter) {
+		if !yaml_emitter_trail_nested_flow(emitter) {
 			return false
 		}
 
-		if !yaml_emitter_trail_nested_flow(emitter) {
+		if !yaml_emitter_process_line_comment(emitter) {
 			return false
 		}
 
@@ -849,11 +849,11 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 			return false
 		}
 
-		if !yaml_emitter_process_line_comment(emitter) {
+		if !yaml_emitter_trail_nested_flow(emitter) {
 			return false
 		}
 
-		if !yaml_emitter_trail_nested_flow(emitter) {
+		if !yaml_emitter_process_line_comment(emitter) {
 			return false
 		}
 
@@ -1114,11 +1114,13 @@ func yaml_emitter_set_head_apart_from_nested(emitter *yaml_emitter_t) bool {
 }
 
 // yaml_emitter_trail_nested_flow writes the comma after a flow collection
-// that is another's item or value, when its foot comment is pending, as the
-// comma is written before a scalar's foot there. The foot written first
-// read back as the next item's head.
+// that is another's item or value, when its line or its foot comment is
+// pending, as the comma is written before a scalar's there. The foot
+// written first read back as the next item's head, and after the line
+// comment the comma started a line at no indent, which is no line of a
+// flow collection inside a block one.
 func yaml_emitter_trail_nested_flow(emitter *yaml_emitter_t) bool {
-	if len(emitter.foot_comment) == 0 {
+	if len(emitter.line_comment)+len(emitter.foot_comment) == 0 {
 		return true
 	}
 
