@@ -951,6 +951,9 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 		}
 
 		if token.typ == yaml_TAG_TOKEN {
+			// A comment on a line of its own between the two properties
+			// precedes the node's content as those before them do.
+			prior_head_len = len(parser.head_comment)
 			tag_token = true
 			tag_handle = token.value
 			tag_suffix = token.suffix
@@ -981,6 +984,7 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 		}
 
 		if token.typ == yaml_ANCHOR_TOKEN {
+			prior_head_len = len(parser.head_comment)
 			anchor = token.value
 			end_mark = token.end_mark
 			line_head_len = len(parser.head_comment)
