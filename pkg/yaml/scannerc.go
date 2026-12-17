@@ -3207,8 +3207,49 @@ func yaml_parser_scan_line_comment(parser *yaml_parser_t, token_mark yaml_mark_t
 	return true
 }
 
+// yaml_parser_content_is_awaited is whether the content peek characters
+// ahead, at a column counted from zero, is that of the node a token of
+// this type began and left without content: a comment between the two
+// follows nothing it could be the foot of.
+func yaml_parser_content_is_awaited(parser *yaml_parser_t, typ yaml_token_type_t, peek, column int) bool {
+	if typ != yaml_VALUE_TOKEN && typ != yaml_BLOCK_ENTRY_TOKEN && typ != yaml_KEY_TOKEN &&
+		typ != yaml_TAG_TOKEN && typ != yaml_ANCHOR_TOKEN &&
+		typ != yaml_FLOW_SEQUENCE_START_TOKEN && typ != yaml_FLOW_MAPPING_START_TOKEN {
+		return false
+	}
+
+	if parser.flow_level > 0 {
+		c := parser.buffer[parser.buffer_pos+peek]
+
+		return c != ',' && c != ':'
+	}
+
+	if parser.indent >= 0 {
+		return column > parser.indent
+	}
+
+	// At the root, anything but a document marker is the node's.
+	if column > 0 || parser.unread < peek+4 && !yaml_parser_update_buffer(parser, peek+4) {
+		return true
+	}
+
+	return !is_document_indicator(parser.buffer, parser.buffer_pos+peek)
+}
+
 func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
 	token := parser.tokens[len(parser.tokens)-1]
+
+	// What this scan would be as one head comment, were none of it split
+	// off as a foot: it is one when the content after it is the content
+	// the last token left to come.
+	var (
+		last       = token.typ
+		first_mark = scan_mark
+		prior      = len(parser.comments)
+		whole      []byte
+		whole_mark yaml_mark_t
+		awaited    bool
+	)
 
 	if token.typ == yaml_FLOW_ENTRY_TOKEN && len(parser.tokens) > 1 {
 		token = parser.tokens[len(parser.tokens)-2]
@@ -3278,6 +3319,10 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 			// empty, at its indent, where as a head with nothing to head it
 			// drifted to the document's end.
 			stream_end := !is_break(parser.buffer, parser.buffer_pos+peek)
+
+			if !recent_empty {
+				whole = append(whole, '\n')
+			}
 
 			if close_flow || !recent_empty {
 				if close_flow ||
@@ -3381,6 +3426,8 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 		}
 
 		if parser.buffer[parser.buffer_pos+peek] != '#' {
+			awaited = yaml_parser_content_is_awaited(parser, last, peek, column-1)
+
 			break
 		}
 
@@ -3390,7 +3437,14 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 			text = append(text, '\n')
 		}
 
+		if len(whole) == 0 {
+			whole_mark = yaml_mark_t{parser.mark.index + peek, line, column}
+		} else {
+			whole = append(whole, '\n')
+		}
+
 		recent_empty = false
+		read_from := len(text)
 
 		// Consume until after the consumed comment line.
 		seen := parser.mark.index + peek
@@ -3415,6 +3469,8 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 				skip(parser)
 			}
 		}
+
+		whole = append(whole, text[read_from:]...)
 
 		// The loop's increment steps over the comment line's break. A CRLF
 		// is two bytes, so start one further, or its LF reads as a break of
@@ -3441,6 +3497,11 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 	// empty line of its own after an empty document's comment, which the
 	// next pass did not read as part of the comment; the foots above are
 	// trimmed, and so is a head that ends as a document's foot.
+	if awaited {
+		parser.comments = parser.comments[:prior]
+		text, start_mark, scan_mark = whole, whole_mark, first_mark
+	}
+
 	if len(text) > 0 {
 		parser.comments = append(parser.comments, yaml_comment_t{
 			scan_mark:  scan_mark,
