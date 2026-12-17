@@ -662,8 +662,6 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 	emitter.marker_written = false
 
 	if first {
-		yaml_emitter_hold_flow_head(emitter)
-
 		if !yaml_emitter_write_indicator(emitter, []byte{'['}, true, true, false) {
 			return false
 		}
@@ -707,8 +705,6 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 		if !yaml_emitter_process_foot_comment(emitter) {
 			return false
 		}
-
-		yaml_emitter_release_flow_head(emitter)
 
 		emitter.state = emitter.states[len(emitter.states)-1]
 		emitter.states = emitter.states[:len(emitter.states)-1]
@@ -770,8 +766,6 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 	emitter.marker_written = false
 
 	if first {
-		yaml_emitter_hold_flow_head(emitter)
-
 		if !yaml_emitter_write_indicator(emitter, []byte{'{'}, true, true, false) {
 			return false
 		}
@@ -846,8 +840,6 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 			return false
 		}
 
-		yaml_emitter_release_flow_head(emitter)
-
 		emitter.state = emitter.states[len(emitter.states)-1]
 		emitter.states = emitter.states[:len(emitter.states)-1]
 
@@ -912,6 +904,19 @@ func yaml_emitter_emit_flow_mapping_value(emitter *yaml_emitter_t, event *yaml_e
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_MAPPING_TRAIL_KEY_STATE)
 	} else {
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_MAPPING_KEY_STATE)
+	}
+
+	// Inside a flow mapping every value is written on its key's line, with
+	// no line for the comment over it, which stayed pending and came out
+	// after the value. The value takes a line of its own under its comment.
+	if len(emitter.head_comment) > 0 {
+		if !yaml_emitter_process_head_comment(emitter) {
+			return false
+		}
+
+		if !yaml_emitter_write_indent(emitter) {
+			return false
+		}
 	}
 
 	if !yaml_emitter_emit_node(emitter, event, false, false, true, false) {
@@ -1085,37 +1090,6 @@ func yaml_emitter_set_head_apart_from_nested(emitter *yaml_emitter_t) bool {
 	emitter.foot_indent = indent
 
 	return true
-}
-
-// yaml_emitter_hold_flow_head sets aside the head comment pending when a
-// flow collection opens: it is the collection's own head, and written after
-// the opening bracket it stood inside the collection, where the next pass
-// read it as nothing. It comes back pending after the closing bracket.
-func yaml_emitter_hold_flow_head(emitter *yaml_emitter_t) {
-	var head []byte
-	if len(emitter.head_comment) > 0 {
-		head = append([]byte(nil), emitter.head_comment...)
-		emitter.head_comment = emitter.head_comment[:0]
-	}
-
-	emitter.flow_heads = append(emitter.flow_heads, head)
-}
-
-// yaml_emitter_release_flow_head puts the head set aside at the collection's
-// opening back among the pending heads, for the enclosing context to place
-// as it places the head of a value written as nothing.
-func yaml_emitter_release_flow_head(emitter *yaml_emitter_t) {
-	n := len(emitter.flow_heads)
-	if n == 0 {
-		return
-	}
-
-	head := emitter.flow_heads[n-1]
-	emitter.flow_heads = emitter.flow_heads[:n-1]
-
-	if len(head) > 0 {
-		emitter.head_comment = yaml_emitter_join_comments(head, emitter.head_comment)
-	}
 }
 
 // yaml_emitter_trail_nested_flow writes the comma after a flow collection

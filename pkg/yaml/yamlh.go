@@ -734,12 +734,6 @@ type yaml_emitter_t struct {
 	// value_apart is whether the node being written is a mapping value on
 	// a line of its own under its comment, one indent past its key's line.
 	value_apart bool
-	// flow_heads holds, per open flow collection, the head comment pending
-	// when its opening bracket was written: the collection's own head, which
-	// has no line inside the brackets and comes back pending after the
-	// closing one, for the enclosing block context to place as it places
-	// the head of a value written on its key's line.
-	flow_heads [][]byte
 	// leaf_depth is the nesting of the last scalar or alias written, the
 	// number of indents open at it: none at the root, one for a root
 	// collection's own entry, more below. A document foot adjacent to a leaf
