@@ -375,11 +375,16 @@ func footOfItem(item *Node, foot string) {
 		break
 	}
 
-	if item.FootComment != "" {
-		foot = item.FootComment + "\n" + foot
+	item.FootComment = footAfter(item.FootComment, foot)
+}
+
+// footAfter is foot written after the foot a node has already.
+func footAfter(has, foot string) string {
+	if has == "" {
+		return foot
 	}
 
-	item.FootComment = foot
+	return has + "\n" + foot
 }
 
 // isBlockCollection reports a block mapping or sequence with content.
@@ -405,15 +410,14 @@ func (p *parser) mapping() *Node {
 		k := p.parseChild(n)
 
 		v := p.parseChild(n)
-		if k.FootComment == "" && v.FootComment != "" {
-			k.FootComment = v.FootComment
+		if v.FootComment != "" {
+			k.FootComment = footAfter(k.FootComment, v.FootComment)
 			v.FootComment = ""
 		}
 
+		// A key that has a foot already keeps it, the tail after it.
 		if p.peek() == yaml_TAIL_COMMENT_EVENT {
-			if k.FootComment == "" {
-				k.FootComment = string(p.event.foot_comment)
-			}
+			k.FootComment = footAfter(k.FootComment, string(p.event.foot_comment))
 
 			p.expect(yaml_TAIL_COMMENT_EVENT)
 		}
@@ -428,7 +432,8 @@ func (p *parser) mapping() *Node {
 
 	n.FootComment = string(p.event.foot_comment)
 	if n.Style&FlowStyle == 0 && n.FootComment != "" && len(n.Content) > 1 {
-		n.Content[len(n.Content)-2].FootComment = n.FootComment
+		last := n.Content[len(n.Content)-2]
+		last.FootComment = footAfter(last.FootComment, n.FootComment)
 		n.FootComment = ""
 	}
 
