@@ -740,8 +740,10 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 
 	comment_mark := parser.mark
 	if len(parser.tokens) > 0 &&
-		(parser.flow_level == 0 && buf[pos] == ':' || parser.flow_level > 0 && buf[pos] == ',') {
-		// Associate any following comments with the prior token.
+		(parser.flow_level == 0 && buf[pos] == ':' && is_blankz(buf, pos+1) || parser.flow_level > 0 && buf[pos] == ',') {
+		// Associate any following comments with the prior token. A colon
+		// before anything but a blank starts a scalar, whose comment is
+		// its own: `:0 # c`.
 		comment_mark = parser.tokens[len(parser.tokens)-1].start_mark
 	}
 	defer func() {
