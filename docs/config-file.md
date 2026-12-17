@@ -44,8 +44,8 @@ A key is read in whatever case it is written. A key that names no setting, at th
 | `match_type`             | `standard`, `doublestar` or `gitignore` | `standard` | Controls how `include` and `exclude` are interpreted. Any other value fails the run. See [Specifying Paths][] for more details. |
 | `include`                | []string            | []            | The paths for the command to include for formatting. See [Specifying Paths][] for more details. |
 | `exclude`                | []string            | []            | The paths for the command to exclude from formatting. See [Specifying Paths][] for more details. |
-| `gitignore_excludes`     | bool                | false         | Use gitignore files for exclude paths. This is in addition to the patterns from the `exclude` option. |
-| `gitignore_path`         | string              | `.gitignore`  | The path to the gitignore file to use. |
+| `gitignore_excludes`     | bool                | false         | Exclude the files git ignores by the gitignore files of the repository. This is in addition to the patterns from the `exclude` option. See [Specifying Paths][] for more details. |
+| `gitignore_path`         | string              | `.gitignore`  | The name of the gitignore file of every directory, or the path of one gitignore file. See [Specifying Paths][] for more details. |
 | `regex_exclude`          | []string            | []            | Regex patterns to match file contents for, if the file content matches the regex the file will be excluded. Use [Go regexes](https://regex101.com/). |
 | `extensions`             | []string            | `[yaml, yml]` | The extensions to use for standard mode path collection. See [Specifying Paths][] for more details. |
 | `formatter`              | map[string]any      | `type: basic` | Formatter settings. See [Formatter](#formatter) for more details. |

@@ -392,13 +392,13 @@ func pathFromRoot(root, path string) (string, bool, error) {
 }
 
 // errNoGitignore is a repository, or a tree outside one, with no gitignore
-// at the configured name: nothing is ignored, and nothing is wrong.
+// at the configured path: nothing is ignored, and nothing is wrong.
 var errNoGitignore = errors.New("no gitignore found")
 
-// findGitIgnorePath finds the gitignore: an absolute path as given, a
-// relative one in the working directory or its parents up to the one that
-// holds .git. It returns errNoGitignore when no such file exists along the
-// way, which excludes nothing.
+// findGitIgnorePath finds the one gitignore a path names: an absolute path
+// as given, a relative one in the working directory or its parents up to
+// the one that holds .git. It returns errNoGitignore when no such file
+// exists along the way, which excludes nothing.
 func findGitIgnorePath(gitignorePath string) (string, error) {
 	// if path is absolute, check if exists and return
 	if filepath.IsAbs(gitignorePath) {
@@ -436,12 +436,95 @@ func findGitIgnorePath(gitignorePath string) (string, error) {
 	}
 }
 
-// ExcludeWithGitignore drops the paths the gitignore ignores. The patterns
-// are git's, relative to the gitignore's own directory, so each path is
-// matched as its path from there, wherever the command runs, and a path
-// outside that directory is kept; a tree with no gitignore ignores nothing.
-func ExcludeWithGitignore(gitignorePath string, paths []string) ([]string, error) {
+// gitignored reports whether a path, as pathFromRoot gives it, is ignored,
+// with the pattern that decides.
+type gitignored func(path string) (pattern string, ignored bool, err error)
+
+// oneGitignore is the patterns of the one file gitignorePath names, for
+// the paths under the file's directory, which is the root returned.
+func oneGitignore(gitignorePath string) (string, gitignored, error) {
 	gitignorePath, err := findGitIgnorePath(gitignorePath)
+	if err != nil {
+		return gitignorePath, nil, err
+	}
+
+	slog.Debug("excluding paths with gitignore", DebugCodeAttr, DebugCodePaths, "path", gitignorePath)
+
+	data, err := xos.ReadFile(gitignorePath)
+	if err != nil {
+		return "", nil, err
+	}
+
+	root, err := filepath.Abs(filepath.Dir(gitignorePath))
+	if err != nil {
+		return "", nil, fmt.Errorf("gitignore directory: %w", err)
+	}
+
+	patterns := gitignore.Parse(data)
+
+	return root, func(path string) (string, bool, error) {
+		pattern, ignored := patterns.Ignores(path, false)
+		if !ignored {
+			return "", false, nil
+		}
+
+		return patterns[pattern].Line, true, nil
+	}, nil
+}
+
+// everyGitignore is the patterns of the files named name in the directory
+// that holds .git, at the working directory or above it, and in every
+// directory under that one, which is the root returned. Where no directory
+// holds .git there is no repository to stop at: the root is that of the
+// filesystem, and the files of every directory above the working one are
+// read, so that a tree gives one verdict wherever the command runs in it.
+func everyGitignore(name string) (string, gitignored, error) {
+	root, err := os.Getwd()
+	if err != nil {
+		return "", nil, fmt.Errorf("cannot get current working directory: %w", err)
+	}
+
+	for {
+		if _, err := xos.Stat(filepath.Join(root, ".git")); err == nil {
+			break
+		}
+
+		parent := filepath.Dir(root)
+		if parent == root {
+			break
+		}
+
+		root = parent
+	}
+
+	slog.Debug("excluding paths with every gitignore", DebugCodeAttr, DebugCodePaths, "name", name, "under", root)
+
+	tree := gitignore.NewTree(root, name)
+
+	return root, func(path string) (string, bool, error) {
+		verdict, err := tree.Ignores(path, false)
+		if err != nil || !verdict.Ignored() {
+			return "", false, err
+		}
+
+		return verdict.Pattern.Line, true, nil
+	}, nil
+}
+
+// ExcludeWithGitignore drops the paths git ignores. A gitignorePath that is
+// a file name and no more names the gitignore of every directory, as
+// .gitignore is in git: a path is judged by the files of the directories
+// above it, from the top of the repository the command runs in, the nearest
+// deciding first. Any other gitignorePath names one file, whose patterns
+// are relative to its own directory; a missing one that is relative ignores
+// nothing. A path outside the tree the patterns are for is kept.
+func ExcludeWithGitignore(gitignorePath string, paths []string) ([]string, error) {
+	lookup := oneGitignore
+	if filepath.Base(gitignorePath) == gitignorePath {
+		lookup = everyGitignore
+	}
+
+	root, ignores, err := lookup(gitignorePath)
 	if errors.Is(err, errNoGitignore) {
 		slog.Debug("no gitignore, nothing excluded", DebugCodeAttr, DebugCodePaths, "path", gitignorePath)
 
@@ -450,20 +533,6 @@ func ExcludeWithGitignore(gitignorePath string, paths []string) ([]string, error
 
 	if err != nil {
 		return nil, err
-	}
-
-	slog.Debug("excluding paths with gitignore", DebugCodeAttr, DebugCodePaths, "path", gitignorePath)
-
-	data, err := xos.ReadFile(gitignorePath)
-	if err != nil {
-		return nil, err
-	}
-
-	patterns := gitignore.Parse(data)
-
-	root, err := filepath.Abs(filepath.Dir(gitignorePath))
-	if err != nil {
-		return nil, fmt.Errorf("gitignore directory: %w", err)
 	}
 
 	pathsToFormat := []string{}
@@ -480,11 +549,15 @@ func ExcludeWithGitignore(gitignorePath string, paths []string) ([]string, error
 			continue
 		}
 
-		if pattern, ignored := patterns.Ignores(fromRoot, false); !ignored {
+		pattern, ignored, err := ignores(fromRoot)
+		if err != nil {
+			return nil, err
+		}
+
+		if !ignored {
 			pathsToFormat = append(pathsToFormat, path)
 		} else {
-			slog.Debug("pattern matches, excluding",
-				DebugCodeAttr, DebugCodePaths, "pattern", patterns[pattern].Line, "path", path)
+			slog.Debug("pattern matches, excluding", DebugCodeAttr, DebugCodePaths, "pattern", pattern, "path", path)
 		}
 	}
 

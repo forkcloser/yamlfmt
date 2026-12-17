@@ -56,12 +56,12 @@
     "gitignore_excludes": {
       "type": "boolean",
       "default": false,
-      "description": "Use gitignore files for exclude paths. This is in addition to the patterns from the exclude option."
+      "description": "Exclude the files git ignores by the gitignore files of the repository. This is in addition to the patterns from the exclude option."
     },
     "gitignore_path": {
       "type": "string",
       "default": ".gitignore",
-      "description": "The path to the gitignore file to use."
+      "description": "The name of the gitignore file of every directory, or the path of one gitignore file."
     },
     "regex_exclude": {
       "type": "array",
