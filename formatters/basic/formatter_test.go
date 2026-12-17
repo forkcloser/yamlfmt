@@ -829,13 +829,10 @@ b: 1
 	}
 }
 
-// TestRetainLineBreaksLongLine is a regression test for a line longer than
-// bufio.Scanner's default 64KiB token limit. The retain-line-breaks feature
-// scans the document line by line; before the fix this failed with
-// "bufio.Scanner: token too long" on real YAML carrying a large single-line
-// value (e.g. SwiftPM .build manifests). See internal/linescan.
+// TestRetainLineBreaksLongLine: a value of more than 64KiB on one line, as
+// SwiftPM .build manifests carry, is kept with the empty lines retained.
 func TestRetainLineBreaksLongLine(t *testing.T) {
-	longValue := strings.Repeat("x", 200*1024) // 200KiB, well past the 64KiB limit
+	longValue := strings.Repeat("x", 200*1024)
 	input := "a: 1\n\nbig: " + longValue + "\nb: 2\n"
 
 	for _, single := range []bool{false, true} {
@@ -1024,9 +1021,9 @@ func TestEmptyDocuments(t *testing.T) {
 	}
 	trailingRetained := map[string]string{
 		"---\n#\n\n":    "---\n#\n\n",
-		"---\r\r#\r\r":  "---\n#\n",
+		"---\r\r#\r\r":  "---\n\n#\n\n",
 		"---\n#\n\n#\n": "---\n#\n\n#\n",
-		"---\r\r#\r\r#": "---\n#\n#\n",
+		"---\r\r#\r\r#": "---\n\n#\n\n#\n",
 	}
 
 	// With explicit document starts asked for, every document the encoder

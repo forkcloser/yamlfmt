@@ -489,6 +489,7 @@ type yaml_parser_t struct {
 	// Option
 
 	scan_folded_as_literal bool
+	retain_lines           bool // Keep the empty lines between tokens as lines of the comments around them.
 
 	// Error handling
 
@@ -697,6 +698,11 @@ type yaml_emitter_t struct {
 	line_break                yaml_break_t        // The preferred line break.
 	explicit_document_start   bool                // Force an explicit document start
 	assume_folded_as_literal  bool                // Assume blocks were scanned as literals
+	retain_lines              bool                // Write no empty line but one a comment holds, or a scalar.
+	retain_one_line           bool                // Write one empty line for a run of them in comments.
+	own_break                 bool                // The break being written is a scalar's, or an empty line a comment holds.
+	kept_line                 int                 // One past the line after a scalar that keeps its trailing lines, where an empty line is its content.
+	empty_line                int                 // One past the line after an empty line a comment held.
 	pad_line_comments         int                 // The number of spaces to insert before line comments.
 	preserve_comment_indents  bool                // Restore each line comment to its original source column when possible.
 	correct_alias_keys        bool                // Whether to correct alias nodes used as map keys.

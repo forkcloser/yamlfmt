@@ -86,6 +86,15 @@ func yaml_parser_set_scan_folded_as_literal(parser *yaml_parser_t, scan_literal 
 	parser.scan_folded_as_literal = scan_literal
 }
 
+func yaml_parser_set_retain_lines(parser *yaml_parser_t, retain bool) {
+	parser.retain_lines = retain
+}
+
+func yaml_emitter_set_retain_lines(emitter *yaml_emitter_t, retain, one bool) {
+	emitter.retain_lines = retain
+	emitter.retain_one_line = one
+}
+
 // Set a string input.
 func yaml_parser_set_input_string(parser *yaml_parser_t, input []byte) {
 	if parser.read_handler != nil {

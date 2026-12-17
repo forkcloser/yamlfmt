@@ -120,12 +120,12 @@
         "retain_line_breaks": {
           "type": "boolean",
           "default": false,
-          "description": "Retain line breaks in formatted YAML."
+          "description": "Keep the empty lines of the file, each written where a comment in its place is, which is not always where it was (see docs/config-file.md); no empty line is added outside a scalar. An empty line inside a scalar is its content, kept with or without this option."
         },
         "retain_line_breaks_single": {
           "type": "boolean",
           "default": false,
-          "description": "Retain line breaks in formatted YAML, but only keep a single line in groups of many blank lines. Takes precedence over retain_line_breaks."
+          "description": "As retain_line_breaks, with one empty line kept for a run of them. Takes precedence over retain_line_breaks."
         },
         "disallow_anchors": {
           "type": "boolean",

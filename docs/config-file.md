@@ -82,8 +82,8 @@ The `basic` formatter is the default formatter that takes the data provided, ser
 | `indent`                    | int            | 2       | The indentation level in spaces to use for the formatted YAML, from 2 to 9. 0 is written as 4, and any other value outside that range as 2. |
 | `include_document_start`    | bool           | false   | Include `---` at document start. |
 | `line_ending`               | `lf` or `crlf` | `lf` | Write the file with "lf" or "crlf" line endings. Where it is not set, the global `line_ending` is used. Any other value fails the run. |
-| `retain_line_breaks`        | bool           | false   | Retain line breaks in formatted YAML. |
-| `retain_line_breaks_single` | bool           | false   | (NOTE: Takes precedence over `retain_line_breaks`) Retain line breaks in formatted YAML, but only keep a single line in groups of many blank lines. |
+| `retain_line_breaks`        | bool           | false   | Keep the empty lines of the file: between entries, around comments and document markers, at its start and at its end. Each is written where a comment in its place is ([see note below](#retain_line_breaks)), and no empty line is added outside a scalar. An empty line inside a scalar is the scalar's content, and is kept with or without this option. |
+| `retain_line_breaks_single` | bool           | false   | (NOTE: Takes precedence over `retain_line_breaks`) As `retain_line_breaks`, with one empty line kept for a run of them. |
 | `disallow_anchors`          | bool           | false   | If true, reject any YAML anchors or aliases found in the document. |
 | `max_line_length`           | int            | 0       | Set the maximum line length ([see note below](#max_line_length)). if not set, defaults to 0 which means no limit. |
 | `scan_folded_as_literal`    | bool           | false   | Option that will preserve newlines in folded block scalars (blocks that start with `>`). |
@@ -104,6 +104,14 @@ The `basic` formatter is the default formatter that takes the data provided, ser
 #### `max_line_length`
 
 It's not perfect; it uses the `best_width` setting from the [gopkg.in/yaml.v3][1] library. If there's a very long token that extends too far for the line width, it won't split it up properly. I will keep trying to make this work better, but decided to get a version of the feature in that works for a lot of scenarios even if not all of them.
+
+#### `retain_line_breaks`
+
+An empty line is read as a line of the comment that stands there, or as a comment of its own, and is written where that comment is. Where a comment is moved or lost, an empty line in its place, or right after it, is too:
+
+- between a sequence dash or a `?` and, on a later line, a scalar, a flow collection or the tag or anchor line of a block collection, it is written above the dash or the `?`;
+- before the colon of an entry written with a `?`, it is written after the colon;
+- after the marker of a last document that holds nothing, it is written before the marker, and not written when the document before ends in a block scalar that keeps its trailing lines (`|+`, `>+`), where it would be one more of them ([#252](https://github.com/forkcloser/yamlfmt/issues/252)).
 
 #### Directives
 
