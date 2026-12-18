@@ -1570,6 +1570,8 @@ func yaml_parser_parse_block_mapping_value(parser *yaml_parser_t, event *yaml_ev
 
 	if token.typ == yaml_VALUE_TOKEN {
 		mark := token.end_mark
+		index := token.start_mark.index
+		prior_head_len := len(parser.head_comment)
 
 		skip_token(parser)
 
@@ -1587,7 +1589,13 @@ func yaml_parser_parse_block_mapping_value(parser *yaml_parser_t, event *yaml_ev
 
 		parser.state = yaml_PARSE_BLOCK_MAPPING_KEY_STATE
 
-		return yaml_parser_process_empty_scalar(parser, event, mark)
+		if !yaml_parser_process_empty_scalar(parser, event, mark) {
+			return false
+		}
+
+		yaml_parser_take_comments_before_indicator(parser, event, index, prior_head_len)
+
+		return true
 	}
 
 	parser.state = yaml_PARSE_BLOCK_MAPPING_KEY_STATE
@@ -1718,7 +1726,11 @@ func yaml_parser_parse_flow_sequence_entry_mapping_value(parser *yaml_parser_t, 
 		return false
 	}
 
+	index, prior_head_len := 0, 0
+
 	if token.typ == yaml_VALUE_TOKEN {
+		index, prior_head_len = token.start_mark.index, len(parser.head_comment)
+
 		skip_token(parser)
 
 		token = peek_token(parser)
@@ -1734,7 +1746,7 @@ func yaml_parser_parse_flow_sequence_entry_mapping_value(parser *yaml_parser_t, 
 
 	parser.state = yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_END_STATE
 
-	return yaml_parser_process_empty_flow_value(parser, event, token)
+	return yaml_parser_process_empty_flow_value(parser, event, token, index, prior_head_len)
 }
 
 // Parse the productions:
@@ -1861,7 +1873,11 @@ func yaml_parser_parse_flow_mapping_value(parser *yaml_parser_t, event *yaml_eve
 		return yaml_parser_process_empty_scalar(parser, event, token.start_mark)
 	}
 
+	index, prior_head_len := 0, 0
+
 	if token.typ == yaml_VALUE_TOKEN {
+		index, prior_head_len = token.start_mark.index, len(parser.head_comment)
+
 		skip_token(parser)
 
 		token = peek_token(parser)
@@ -1877,7 +1893,7 @@ func yaml_parser_parse_flow_mapping_value(parser *yaml_parser_t, event *yaml_eve
 
 	parser.state = yaml_PARSE_FLOW_MAPPING_KEY_STATE
 
-	return yaml_parser_process_empty_flow_value(parser, event, token)
+	return yaml_parser_process_empty_flow_value(parser, event, token, index, prior_head_len)
 }
 
 // Generate an empty scalar event.
@@ -1895,15 +1911,61 @@ func yaml_parser_process_empty_scalar(parser *yaml_parser_t, event *yaml_event_t
 }
 
 // Generate an empty scalar event for the value of a flow collection's pair,
-// with the foot of the pair: token follows the pair.
-func yaml_parser_process_empty_flow_value(parser *yaml_parser_t, event *yaml_event_t, token *yaml_token_t) bool {
+// with the foot of the pair: token follows the pair. The comments before
+// the pair's value indicator, at index, come first.
+func yaml_parser_process_empty_flow_value(
+	parser *yaml_parser_t, event *yaml_event_t, token *yaml_token_t, index, prior_head_len int,
+) bool {
 	if !yaml_parser_process_empty_scalar(parser, event, token.start_mark) {
 		return false
 	}
 
-	yaml_parser_take_empty_flow_node_foot(parser, event)
+	yaml_parser_take_comments_before_indicator(parser, event, index, prior_head_len)
+
+	if after := yaml_parser_take_prior_foot_comment(parser, parser.skipped_index+1); len(after) > 0 {
+		if len(event.foot_comment) > 0 {
+			event.foot_comment = append(append(event.foot_comment, '\n'), after...)
+		} else {
+			event.foot_comment = after
+		}
+	}
 
 	return true
+}
+
+// yaml_parser_take_comments_before_indicator gives event, an empty value,
+// the comments between its key and its value indicator, at index, as its
+// foot: the foot comments pending that are stamped before the indicator,
+// then the first prior_head_len bytes of the head comments. A value with
+// content takes them as its head; an empty one takes no pending comment,
+// and they went to the next key or were lost with the mapping's end. As a
+// foot they are the entry's, written after it as a key's own foot is.
+func yaml_parser_take_comments_before_indicator(parser *yaml_parser_t, event *yaml_event_t, index, prior_head_len int) {
+	event.foot_comment = yaml_parser_take_prior_foot_comment(parser, index)
+
+	if prior_head_len == 0 {
+		return
+	}
+
+	head := parser.head_comment[:prior_head_len]
+	if prior_head_len < len(parser.head_comment) {
+		parser.head_comment = append([]byte(nil), parser.head_comment[prior_head_len+1:]...)
+	} else {
+		parser.head_comment = nil
+	}
+
+	// An empty line ends a foot comment: one inside it is not read back.
+	for line := range bytes.SplitSeq(head, []byte{'\n'}) {
+		if len(line) == 0 {
+			continue
+		}
+
+		if len(event.foot_comment) > 0 {
+			event.foot_comment = append(event.foot_comment, '\n')
+		}
+
+		event.foot_comment = append(event.foot_comment, line...)
+	}
 }
 
 var default_tag_directives = []yaml_tag_directive_t{
