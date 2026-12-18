@@ -105,18 +105,18 @@ func TestContractFlowKeyCommentFollowsTheCollection(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"- a: # c\n    - x\n":                       "[{a: [x] # c\n  }]\n",
-		"a: # c\n  x: 1\n":                          "{a: {x: 1} # c\n}\n",
-		"- a: 1\n  b: # c\n    x: 1\n":              "[{a: 1, b: {x: 1} # c\n  }]\n",
-		"a: # c\n  []\n":                            "{a: [] # c\n}\n",
-		"a: # c\n  [x] # d\n":                       "{a: [x] # c # d\n}\n",
-		"a: # c\n  &k\n  - x\n":                     "{a: &k [x] # c\n}\n",
-		"a: &k # c\n  - x\n":                        "{a: &k [x] # c\n}\n",
-		"a: # c\n  &k\n  x: 1\n":                    "{a: &k {x: 1} # c\n}\n",
-		"k: # c\n  - a: # d\n      - x\n":           "{k: [{a: [x] # d\n    }] # c\n}\n",
-		"- a: # c\n    - x\n  b: 2\n":               "[{a: [x] # c\n, b: 2}]\n",
+		"- a: # c\n    - x\n":                       "[{a: [x], # c\n  }]\n",
+		"a: # c\n  x: 1\n":                          "{a: {x: 1}, # c\n}\n",
+		"- a: 1\n  b: # c\n    x: 1\n":              "[{a: 1, b: {x: 1}, # c\n  }]\n",
+		"a: # c\n  []\n":                            "{a: [], # c\n}\n",
+		"a: # c\n  [x] # d\n":                       "{a: [x], # c # d\n}\n",
+		"a: # c\n  &k\n  - x\n":                     "{a: &k [x], # c\n}\n",
+		"a: &k # c\n  - x\n":                        "{a: &k [x], # c\n}\n",
+		"a: # c\n  &k\n  x: 1\n":                    "{a: &k {x: 1}, # c\n}\n",
+		"k: # c\n  - a: # d\n      - x\n":           "{k: [{a: [x], # d\n    }], # c\n}\n",
+		"- a: # c\n    - x\n  b: 2\n":               "[{a: [x], # c\n    b: 2}]\n",
 		"a: # c\n  x\n":                             "{a: x, # c\n}\n",
-		"a: # c\n  b: # d\n    c: # e\n      - 1\n": "{a: {b: {c: [1] # e\n    } # d\n  } # c\n}\n",
+		"a: # c\n  b: # d\n    c: # e\n      - 1\n": "{a: {b: {c: [1], # e\n    }, # d\n  }, # c\n}\n",
 	} {
 		for _, marked := range []int{outermost, every} {
 			got := written(t, in, marked)
