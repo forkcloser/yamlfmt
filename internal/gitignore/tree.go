@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 )
 
 // Tree is the gitignore files of a directory and of every directory under

@@ -18,7 +18,7 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 
 	"github.com/forkcloser/yamlfmt/internal/collections"
 )
