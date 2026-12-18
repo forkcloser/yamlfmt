@@ -298,9 +298,6 @@ golangci:
           linters: # 5 findings
             - modernize # 3
             - gocritic # 2
-        - path: ^internal/hotfix/retain_line_break\.go$
-          linters: # 2 findings
-            - revive # 2
         - path: ^internal/jsonschema/schema_test\.go$
           linters: # 1 findings
             - paralleltest # 1

@@ -110,6 +110,10 @@ func is_z(b []byte, i int) bool {
 	return b[i] == 0x00
 }
 
+// yaml_EMPTY_LINE is the line of a comment that stands for an empty line.
+// The reader refuses the character, so no comment of the input holds it.
+const yaml_EMPTY_LINE = 0
+
 // Check if the beginning of the buffer is a BOM.
 func is_bom(b []byte, i int) bool {
 	return b[i] == 0xEF && b[i+1] == 0xBB && b[i+2] == 0xBF

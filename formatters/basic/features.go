@@ -18,7 +18,6 @@ import (
 	"github.com/forkcloser/yamlfmt"
 	yamlFeatures "github.com/forkcloser/yamlfmt/formatters/basic/features"
 	"github.com/forkcloser/yamlfmt/internal/features"
-	"github.com/forkcloser/yamlfmt/internal/hotfix"
 )
 
 func ConfigureFeaturesFromConfig(config *Config) yamlfmt.FeatureList {
@@ -28,12 +27,6 @@ func ConfigureFeaturesFromConfig(config *Config) yamlfmt.FeatureList {
 	}
 
 	configuredFeatures := []yamlfmt.Feature{}
-	if config.RetainLineBreaks || config.RetainLineBreaksSingle {
-		configuredFeatures = append(
-			configuredFeatures,
-			hotfix.MakeFeatureRetainLineBreak(lineSep, config.RetainLineBreaksSingle),
-		)
-	}
 
 	if config.EOFNewline {
 		configuredFeatures = append(

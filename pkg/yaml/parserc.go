@@ -623,6 +623,30 @@ func yaml_parser_take_properties_line_comment(parser *yaml_parser_t, event *yaml
 	parser.line_comment_column = 0
 }
 
+// yaml_parser_take_empty_lines_over_properties gives event, the start of a
+// block collection with properties, an anchor or a tag, the retained empty
+// lines that start the comments pending before them, the first
+// prior_head_len bytes of the heads: they stand above the properties line.
+// Left pending they went to the collection's first entry, written under
+// that line. It returns how many of those bytes are still pending.
+func yaml_parser_take_empty_lines_over_properties(
+	parser *yaml_parser_t, event *yaml_event_t, properties bool, prior_head_len int,
+) int {
+	end := 0
+	for properties && end < prior_head_len && parser.head_comment[end] == yaml_EMPTY_LINE {
+		end += 2
+	}
+
+	if end == 0 {
+		return prior_head_len
+	}
+
+	event.head_comment = yaml_parser_join_comment(event.head_comment, parser.head_comment[:end-1], "\n")
+	parser.head_comment = parser.head_comment[min(end, len(parser.head_comment)):]
+
+	return max(prior_head_len-end, 0)
+}
+
 // yaml_parser_take_properties_lines_comments is
 // yaml_parser_take_properties_line_comment for a block collection, whose
 // properties may be on two lines with a comment on each. They are written
@@ -1196,6 +1220,10 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
+		prior_head_len = yaml_parser_take_empty_lines_over_properties(
+			parser, event, tag_token || len(anchor) > 0, prior_head_len,
+		)
+
 		yaml_parser_take_properties_lines_comments(
 			parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
 		)
@@ -1220,6 +1248,10 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			event.head_comment = parser.stem_comment
 			parser.stem_comment = nil
 		}
+
+		prior_head_len = yaml_parser_take_empty_lines_over_properties(
+			parser, event, tag_token || len(anchor) > 0, prior_head_len,
+		)
 
 		yaml_parser_take_properties_lines_comments(
 			parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,

@@ -113,6 +113,18 @@ func (dec *Decoder) SetScanBlockScalarAsLiteral(scanLiteral bool) {
 	yaml_parser_set_scan_folded_as_literal(&dec.parser.parser, scanLiteral)
 }
 
+// EmptyLine is the line of a comment that stands for an empty line: the
+// decoder makes one for each empty line it retains, and the encoder
+// writes each as an empty line. No input holds its character.
+const EmptyLine = "\x00"
+
+// SetRetainEmptyLines keeps the empty lines between the tokens of the input
+// as lines of the comments around them, each one EmptyLine. An empty line
+// of a scalar is its content, and no comment's.
+func (dec *Decoder) SetRetainEmptyLines(retain bool) {
+	yaml_parser_set_retain_lines(&dec.parser.parser, retain)
+}
+
 // Decode reads the next YAML-encoded value from its input
 // and stores it in the value pointed to by v.
 //
@@ -359,6 +371,14 @@ func (e *Encoder) SetExplicitDocumentStart(documentStart bool) {
 	yaml_emitter_set_explicit_document_start(&e.encoder.emitter, documentStart)
 }
 
+// SetRetainEmptyLines writes no empty line outside a scalar but for an
+// EmptyLine of a comment, and with single, one for a run of them. None is
+// written right after a block scalar that keeps its trailing lines, where
+// it would be read as one more of them.
+func (e *Encoder) SetRetainEmptyLines(retain, single bool) {
+	yaml_emitter_set_retain_lines(&e.encoder.emitter, retain, retain && single)
+}
+
 // SetAssumeBlockAsLiteral is a workaround to allow block literals
 // to retain their scanned form in the resulting marshalled document.
 func (e *Encoder) SetAssumeBlockAsLiteral(assumeLiteralBlock bool) {
@@ -421,6 +441,19 @@ func (e *Encoder) OutsideMarker() bool {
 	e.encoder.emitter.foot_ends_document = false
 
 	return separate
+}
+
+// WriteOutside writes lines between two documents as they are, each ended
+// as the encoder ends its own: what a caller writes for a document the
+// encoder writes nothing for. An EmptyLine line is written as it is in a
+// comment.
+func (e *Encoder) WriteOutside(lines string) (err error) {
+	defer handleErr(&err)
+
+	e.encoder.init()
+	e.encoder.must(yaml_emitter_write_outside(&e.encoder.emitter, []byte(lines)))
+
+	return nil
 }
 
 // Close closes the encoder by writing any remaining data.

@@ -53,6 +53,12 @@ func put(emitter *yaml_emitter_t, value byte) bool {
 
 // Put a line break to the output buffer.
 func put_break(emitter *yaml_emitter_t) bool {
+	// With retained lines, a break on a line that holds nothing would be
+	// an empty line of the emitter's own.
+	if emitter.retain_lines && emitter.column == 0 && !emitter.own_break {
+		return true
+	}
+
 	if emitter.buffer_pos+5 >= len(emitter.buffer) && !yaml_emitter_flush(emitter) {
 		return false
 	}
@@ -1882,8 +1888,20 @@ func yaml_emitter_process_tag(emitter *yaml_emitter_t) bool {
 	return true
 }
 
-// Write a scalar.
+// Write a scalar. Its empty lines are its content.
 func yaml_emitter_process_scalar(emitter *yaml_emitter_t) bool {
+	emitter.own_break = true
+	written := yaml_emitter_write_scalar(emitter)
+	emitter.own_break = false
+
+	if emitter.keep_chomped {
+		emitter.kept_line = emitter.line + 1
+	}
+
+	return written
+}
+
+func yaml_emitter_write_scalar(emitter *yaml_emitter_t) bool {
 	switch emitter.scalar_data.style {
 	case yaml_PLAIN_SCALAR_STYLE:
 		return yaml_emitter_write_plain_scalar(emitter, emitter.scalar_data.value, !emitter.simple_key_context)
@@ -1907,7 +1925,7 @@ func yaml_emitter_process_scalar(emitter *yaml_emitter_t) bool {
 // Write a head comment.
 func yaml_emitter_process_head_comment(emitter *yaml_emitter_t) bool {
 	if len(emitter.tail_comment) > 0 {
-		if !yaml_emitter_write_indent(emitter) {
+		if !yaml_emitter_write_comment_indent(emitter, emitter.tail_comment) {
 			return false
 		}
 
@@ -1938,13 +1956,14 @@ func yaml_emitter_process_head_comment(emitter *yaml_emitter_t) bool {
 
 	line, after := emitter.line, emitter.column
 
-	if !yaml_emitter_write_indent(emitter) {
+	if !yaml_emitter_write_comment_indent(emitter, emitter.head_comment) {
 		return false
 	}
 
 	// The indent may leave the comment on the line of a dash written
 	// before it, where it is a line comment to a reader, padded as one.
-	if emitter.line == line && after > 0 {
+	// An empty line is none: it takes the next line.
+	if emitter.line == line && after > 0 && emitter.head_comment[0] != yaml_EMPTY_LINE {
 		for emitter.column < after+emitter.pad_line_comments {
 			if !put(emitter, ' ') {
 				return false
@@ -2012,7 +2031,7 @@ func yaml_emitter_process_foot_comment(emitter *yaml_emitter_t) bool {
 		return true
 	}
 
-	if !yaml_emitter_write_indent(emitter) {
+	if !yaml_emitter_write_comment_indent(emitter, emitter.foot_comment) {
 		return false
 	}
 
@@ -3161,11 +3180,89 @@ func yaml_emitter_write_folded_scalar(emitter *yaml_emitter_t, value []byte) boo
 	return true
 }
 
+// yaml_emitter_write_comment_indent starts the line a comment begins on,
+// at the indent. An empty line takes none.
+func yaml_emitter_write_comment_indent(emitter *yaml_emitter_t, comment []byte) bool {
+	if comment[0] == yaml_EMPTY_LINE {
+		return true
+	}
+
+	return yaml_emitter_write_indent(emitter)
+}
+
+// yaml_emitter_write_empty_line writes an empty line a comment held: no
+// indent, no pound, and a break that is written whatever the column, after
+// the one that ends an open line. None is written right after a scalar
+// that keeps its trailing lines, where it would be one more of them, nor
+// after an empty line when one is written for a run.
+func yaml_emitter_write_empty_line(emitter *yaml_emitter_t) bool {
+	if emitter.column > 0 && !put_break(emitter) {
+		return false
+	}
+
+	// The line that follows starts after white space, as after an indent.
+	emitter.whitespace = true
+
+	above := emitter.line + 1
+	if above == emitter.kept_line || above == emitter.empty_line && emitter.retain_one_line {
+		return true
+	}
+
+	emitter.own_break = true
+	written := put_break(emitter)
+	emitter.own_break = false
+	emitter.empty_line = emitter.line + 1
+
+	return written
+}
+
+// yaml_emitter_write_outside writes lines between two documents as they
+// are, an empty line a comment held as in a comment, so that the emitter
+// knows what its next line follows.
+func yaml_emitter_write_outside(emitter *yaml_emitter_t, lines []byte) bool {
+	for more := true; more; {
+		var line []byte
+
+		line, lines, more = bytes.Cut(lines, []byte{'\n'})
+
+		if len(line) == 1 && line[0] == yaml_EMPTY_LINE {
+			if !yaml_emitter_write_empty_line(emitter) {
+				return false
+			}
+
+			continue
+		}
+
+		// A line that holds nothing is no line a comment held: with
+		// retained lines its break is not written.
+		if !write_all(emitter, line) || !put_break(emitter) {
+			return false
+		}
+	}
+
+	return yaml_emitter_flush(emitter)
+}
+
 func yaml_emitter_write_comment(emitter *yaml_emitter_t, comment []byte) bool {
 	breaks := false
 	pound := false
 
 	for i := 0; i < len(comment); {
+		if comment[i] == yaml_EMPTY_LINE {
+			if !yaml_emitter_write_empty_line(emitter) {
+				return false
+			}
+
+			i++
+			if i < len(comment) && comment[i] == '\n' {
+				i++
+			}
+
+			breaks, pound = true, false
+
+			continue
+		}
+
 		if is_break(comment, i) {
 			if !write_break(emitter, comment, &i) {
 				return false

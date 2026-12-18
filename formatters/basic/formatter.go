@@ -36,6 +36,9 @@ const BasicFormatterType string = "basic"
 // utf8Mark is the byte order mark in UTF-8.
 const utf8Mark = "\xef\xbb\xbf"
 
+// endMarker is the line that ends a document.
+const endMarker = "..."
+
 type BasicFormatter struct {
 	Config       *Config
 	Features     yamlfmt.FeatureList
@@ -78,7 +81,11 @@ func (f *BasicFormatter) Format(input []byte) ([]byte, error) {
 	// No document (empty, whitespace, or comments alone): nothing to encode,
 	// but the features that act on the text still apply.
 	if len(documents) == 0 {
-		_, text, afterErr := f.Features.ApplyFeatures(ctx, f.trimText(f.ended(yamlContent)), yamlfmt.FeatureApplyAfter)
+		_, text, afterErr := f.Features.ApplyFeatures(
+			ctx,
+			f.trimText(f.keptLines(f.ended(yamlContent))),
+			yamlfmt.FeatureApplyAfter,
+		)
 		if afterErr != nil {
 			return nil, afterErr
 		}
@@ -249,6 +256,8 @@ func (f *BasicFormatter) getNewDecoder(reader io.Reader) *yaml.Decoder {
 		d.SetScanBlockScalarAsLiteral(true)
 	}
 
+	d.SetRetainEmptyLines(f.retains())
+
 	return d
 }
 
@@ -265,15 +274,9 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 
 	for i, doc := range documents {
 		if isEmptyDocument(&doc) {
-			if e.OutsideMarker() {
-				b.WriteString(f.lineBreak())
+			if err := f.writeEmptyDocument(e, &doc, i == 0); err != nil {
+				return nil, err
 			}
-
-			if i > 0 {
-				b.WriteString(f.endBefore(doc.HeadComment, true))
-			}
-
-			f.writeEmptyDocument(&b, &doc, i == 0)
 
 			markers++
 
@@ -281,7 +284,9 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 		}
 
 		if encoded == 0 && markers > 0 {
-			f.afterMarkers(&b, e, &doc)
+			if err := f.afterEmptyDocuments(e, &doc); err != nil {
+				return nil, err
+			}
 		}
 
 		if err := e.Encode(&doc); err != nil {
@@ -294,18 +299,22 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 	return b.Bytes(), nil
 }
 
-// afterMarkers prepares the encoder's first document when markers were
-// written here before it: the encoder knows of no document before its own.
-func (f *BasicFormatter) afterMarkers(b *bytes.Buffer, e *yaml.Encoder, doc *yaml.Node) {
+// afterEmptyDocuments tells the encoder, before its first document, of the
+// empty ones written before it, of which it knows nothing.
+func (f *BasicFormatter) afterEmptyDocuments(e *yaml.Encoder, doc *yaml.Node) error {
 	// The end marker the encoder writes from its second document on: before
 	// a head comment, or before a directive, which needs the document
 	// before it ended and stands between the marker and the comment.
-	end := f.endBefore(doc.HeadComment, false)
+	end := endBefore(doc.HeadComment, false)
 	if len(doc.Directives) > 0 {
-		end = "..." + f.lineBreak()
+		end = []string{endMarker}
 	}
 
-	b.WriteString(end)
+	if len(end) > 0 {
+		if err := e.WriteOutside(strings.Join(end, "\n")); err != nil {
+			return err
+		}
+	}
 
 	// The encoder's first document starts implicitly unless explicit starts
 	// were asked for, and would merge with a marker before it: the encoder
@@ -315,24 +324,26 @@ func (f *BasicFormatter) afterMarkers(b *bytes.Buffer, e *yaml.Encoder, doc *yam
 	if !f.Config.IncludeDocumentStart {
 		e.SetExplicitDocumentStart(true)
 	}
+
+	return nil
 }
 
-// endBefore is what ends the document before a later one with that head
-// comment: a comment before a marker is read as the foot of the document
-// before it unless that one's end is marked, and so is what comes before an
-// empty line in a comment that starts on the line after the end marker. The
-// encoder writes no empty line for one a comment ends with; an empty
-// document's comment is written with it.
-func (f *BasicFormatter) endBefore(head string, empty bool) string {
+// endBefore is the lines that end the document before a later one with that
+// head comment: a comment before a marker is read as the foot of the
+// document before it unless that one's end is marked, and so is what comes
+// before an empty line in a comment that starts on the line after the end
+// marker. The encoder writes no empty line for one a comment ends with; an
+// empty document's comment is written with it.
+func endBefore(head string, empty bool) []string {
 	if head == "" {
-		return ""
+		return nil
 	}
 
 	if strings.Contains(head, "\n\n") || empty && strings.HasSuffix(head, "\n") {
-		return "..." + f.lineBreak() + f.lineBreak()
+		return []string{endMarker, ""}
 	}
 
-	return "..." + f.lineBreak()
+	return []string{endMarker}
 }
 
 // writeEmptyDocument writes an empty document: its comments before the
@@ -344,9 +355,25 @@ func (f *BasicFormatter) endBefore(head string, empty bool) string {
 // when line breaks are retained, so there the first comment line goes on
 // the marker's line, the form that reads back as this document's whatever
 // the configuration.
-func (f *BasicFormatter) writeEmptyDocument(b *bytes.Buffer, doc *yaml.Node, first bool) {
-	f.writeComment(b, doc.HeadComment)
-	b.WriteString("---")
+func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, first bool) error {
+	var lines []string
+
+	// On the line right after a comment that ends the document before, the
+	// marker would make that comment this document's: a line apart.
+	if e.OutsideMarker() {
+		lines = append(lines, "")
+	}
+
+	if !first {
+		lines = append(lines, endBefore(doc.HeadComment, true)...)
+	}
+
+	if doc.HeadComment != "" {
+		lines = append(lines, strings.Split(doc.HeadComment, "\n")...)
+	}
+
+	marker := len(lines)
+	lines = append(lines, "---")
 
 	scalar := doc.Content[0]
 	onMarker := !first
@@ -356,36 +383,65 @@ func (f *BasicFormatter) writeEmptyDocument(b *bytes.Buffer, doc *yaml.Node, fir
 		// for the parser's own reading of it; here it would be an empty
 		// line of its own, which the next pass does not read as comment.
 		comment = strings.TrimRight(comment, "\n")
+		if comment == "" {
+			continue
+		}
 
 		for line := range strings.SplitSeq(comment, "\n") {
-			if comment == "" {
-				break
+			// An empty line that was retained is no text for the marker's
+			// line: it is the line after it.
+			if onMarker && line != yaml.EmptyLine {
+				lines[marker] += " " + line
+			} else {
+				lines = append(lines, line)
 			}
 
-			if onMarker {
-				b.WriteString(" " + line)
-
-				onMarker = false
-
-				continue
-			}
-
-			b.WriteString(f.lineBreak() + line)
+			onMarker = false
 		}
 	}
 
-	b.WriteString(f.lineBreak())
+	// Through the encoder, which knows what line an empty one would follow.
+	return e.WriteOutside(strings.Join(lines, "\n"))
 }
 
-// writeComment writes a comment block's lines, if any.
-func (f *BasicFormatter) writeComment(b *bytes.Buffer, comment string) {
-	if comment == "" {
-		return
+// retains is whether the empty lines of the input are kept, and no other
+// written.
+func (f *BasicFormatter) retains() bool {
+	return f.Config.RetainLineBreaks || f.Config.RetainLineBreaksSingle
+}
+
+// keptLines is the text of a file with no document, with the empty lines
+// the configuration keeps: a line of blanks alone as an empty line, and one
+// for a run of them when one is kept for a run. The text holds no scalar,
+// so every line break of it ends a line, and is written as configured.
+func (f *BasicFormatter) keptLines(text []byte) []byte {
+	if !f.retains() {
+		return text
 	}
 
-	for line := range strings.SplitSeq(comment, "\n") {
-		b.WriteString(line + f.lineBreak())
+	breaks := strings.NewReplacer("\r\n", "\n", "\r", "\n")
+	lines := strings.Split(breaks.Replace(string(text)), "\n")
+	kept := make([]string, 0, len(lines))
+	empty := false
+
+	// What follows the last break is no line unless it holds text.
+	for i, line := range lines {
+		if strings.Trim(line, " \t") != "" {
+			kept, empty = append(kept, line), false
+
+			continue
+		}
+
+		if i < len(lines)-1 && (!empty || !f.Config.RetainLineBreaksSingle) {
+			kept, empty = append(kept, ""), true
+		}
 	}
+
+	if len(kept) > 0 && strings.Trim(lines[len(lines)-1], " \t") == "" {
+		kept = append(kept, "")
+	}
+
+	return []byte(strings.Join(kept, f.lineBreak()))
 }
 
 // isEmptyDocument reports a document with no text at all: a null scalar
@@ -433,6 +489,7 @@ func (f *BasicFormatter) getNewEncoder(buf *bytes.Buffer) *yaml.Encoder {
 
 	e.SetExplicitDocumentStart(f.Config.IncludeDocumentStart)
 	e.SetAssumeBlockAsLiteral(f.Config.ScanFoldedAsLiteral)
+	e.SetRetainEmptyLines(f.retains(), f.Config.RetainLineBreaksSingle)
 	e.SetIndentlessBlockSequence(f.Config.IndentlessArrays)
 	e.SetDropMergeTag(f.Config.DropMergeTag)
 	e.SetPadLineComments(f.Config.PadLineComments)
