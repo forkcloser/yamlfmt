@@ -559,6 +559,13 @@ type yaml_parser_t struct {
 	stream_start_produced bool // Have we started to scan the input stream?
 	stream_end_produced   bool // Have we reached the end of the input stream?
 
+	// A byte order mark starts a document and stands nowhere else outside a
+	// quoted scalar.
+	in_directives bool        // The last token is a directive, which its document's marker follows.
+	in_document   bool        // A document started and no marker ended it: only a marker or the end follows a mark.
+	marked        bool        // A mark at the start of a line was skipped inside a document.
+	marked_at     yaml_mark_t // Where that mark is.
+
 	flow_level int // The number of unclosed '[' and '{' indicators.
 
 	tokens          []yaml_token_t // The tokens queue.
