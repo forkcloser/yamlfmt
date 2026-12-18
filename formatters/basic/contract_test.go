@@ -104,7 +104,6 @@ func configurations() map[string]map[string]any {
 		"preserve_comment_indents":  {"preserve_comment_indents": true},
 		"trim_trailing_whitespace":  {"trim_trailing_whitespace": true},
 		"eof_newline":               {"eof_newline": true},
-		"strip_directives":          {"strip_directives": true},
 		"array_indent 2":            {"array_indent": 2},
 		"indent_root_array":         {"indent_root_array": true},
 		"max_line_length 40":        {"max_line_length": 40},

@@ -67,8 +67,7 @@ func TestContractTrimLeavesScalarsAlone(t *testing.T) {
 // TestContractTrimTrimsWhatIsNotContent: the spaces that end a line after
 // anything but a scalar's content are trimmed: after a value, a key, a
 // marker, in a line of spaces, and at the end of a comment, wherever the
-// comment is, in a file with no document too. A directive that
-// strip_directives sets aside is trimmed with the rest.
+// comment is, in a file with no document too, and after a directive.
 func TestContractTrimTrimsWhatIsNotContent(t *testing.T) {
 	t.Parallel()
 
@@ -88,7 +87,7 @@ func TestContractTrimTrimsWhatIsNotContent(t *testing.T) {
 		{nil, "# only   \n   \n# two   \n", "# only\n\n# two\n"},
 		{nil, "# only   ", "# only"},
 		{map[string]any{"retain_line_breaks": true}, "a: 1   \n   \n# c   \nb: 2\n", "a: 1\n\n# c\nb: 2\n"},
-		{map[string]any{"strip_directives": true}, "%YAML 1.2   \n---   \na: 1   \n", "%YAML 1.2\n---\na: 1\n"},
+		{nil, "%YAML 1.2   \n---   \na: 1   \n", "%YAML 1.2\n---\na: 1\n"},
 		{map[string]any{"line_ending": "crlf"}, "# only   \r\na: 1 # c   \r\n", "# only\r\na: 1 # c\r\n"},
 		{map[string]any{"line_ending": "crlf"}, "# only   \r\n# two   \r\n", "# only\r\n# two\r\n"},
 	}

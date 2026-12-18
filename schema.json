@@ -172,11 +172,6 @@
           "default": false,
           "description": "Always add a newline at end of file."
         },
-        "strip_directives": {
-          "type": "boolean",
-          "default": false,
-          "description": "Strip YAML directives before formatting and put them back. Use this feature at your own risk."
-        },
         "array_indent": {
           "type": "integer",
           "default": 0,
