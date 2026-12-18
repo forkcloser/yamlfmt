@@ -31,7 +31,7 @@ func TestContractAnErrorNamesTheLineOfItsProblem(t *testing.T) {
 		"a:\n  - 1\n  - 2\n b\n":           "yaml: line 4: did not find expected key",
 		"- [a,\n  b: c: d]\n":              "yaml: line 2: did not find expected ',' or ']'",
 		"- {a: 1\n- c\n":                   "yaml: line 3: did not find expected ',' or '}'",
-		"%YAML 1.3\n---\na\n":              "yaml: line 1: found incompatible YAML document",
+		"%YAML 2.0\n---\na\n":              "yaml: line 1: found incompatible YAML document",
 		"\n\n%YAML 1.1\n%YAML 1.1\n---\n":  "yaml: line 4: found duplicate %YAML directive",
 		"a\n---\n%TAG !e! x\n%TAG !e! y\n": "yaml: line 4: found duplicate %TAG directive",
 		// The parser, at the end of the stream.

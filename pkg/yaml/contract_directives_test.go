@@ -65,7 +65,7 @@ func TestContractDirectivesAreReadIntoTheDocument(t *testing.T) {
 	}
 }
 
-func scalar(tag, value string) *yaml.Node {
+func taggedScalar(tag, value string) *yaml.Node {
 	return &yaml.Node{Kind: yaml.ScalarNode, Tag: tag, Value: value}
 }
 
@@ -88,17 +88,21 @@ func TestContractDirectivesAreWrittenFromTheDocument(t *testing.T) {
 		documents []*yaml.Node
 		want      string
 	}{
-		{[]*yaml.Node{document(scalar("", "a"), version)}, "# over\n%YAML 1.2 # on\n---\na\n"},
+		{[]*yaml.Node{document(taggedScalar("", "a"), version)}, "# over\n%YAML 1.2 # on\n---\na\n"},
 		{
-			[]*yaml.Node{document(scalar("tag:e,1:x", "a"), handle, version)},
+			[]*yaml.Node{document(taggedScalar("tag:e,1:x", "a"), handle, version)},
 			"%TAG !e! tag:e,1:\n# over\n%YAML 1.2 # on\n---\n!e!x a\n",
 		},
-		{[]*yaml.Node{document(scalar("tag:e,1:x", "a"))}, "!<tag:e,1:x> a\n"},
+		{[]*yaml.Node{document(taggedScalar("tag:e,1:x", "a"))}, "!<tag:e,1:x> a\n"},
 		{
-			[]*yaml.Node{document(scalar("", "a")), document(scalar("", "b"), handle), document(scalar("", "c"))},
+			[]*yaml.Node{
+				document(taggedScalar("", "a")),
+				document(taggedScalar("", "b"), handle),
+				document(taggedScalar("", "c")),
+			},
 			"a\n...\n%TAG !e! tag:e,1:\n---\nb\n---\nc\n",
 		},
-		{[]*yaml.Node{document(scalar("", ""), version)}, "# over\n%YAML 1.2 # on\n---\n"},
+		{[]*yaml.Node{document(taggedScalar("", ""), version)}, "# over\n%YAML 1.2 # on\n---\n"},
 	}
 
 	for _, c := range cases {
@@ -124,25 +128,38 @@ func TestContractDirectivesAreWrittenFromTheDocument(t *testing.T) {
 
 // TestContractDirectivesThatAreNotOnesAreRefused: a directive the encoder
 // has no line for fails the encoding with an error, and is not written as
-// something else: a name that is neither YAML nor TAG, a wrong count of
-// parameters, a version that is not 1.1 or 1.2, two versions, a handle
-// that is not one, an empty prefix, a handle given twice.
+// something else: no name, a name or a parameter that is not one word, a
+// parameter that would read as a comment, a wrong count of parameters for
+// %YAML or %TAG, a version that is not 1.1 or later in the first major
+// version, two versions, a handle that is not one, an empty prefix, a
+// handle given twice.
 func TestContractDirectivesThatAreNotOnesAreRefused(t *testing.T) {
 	t.Parallel()
 
 	refused := map[string][]yaml.Directive{
-		"an unknown name":       {{Name: "FOO", Parameters: []string{"bar"}}},
-		"no name":               {{}},
-		"a version of no parts": {{Name: "YAML", Parameters: []string{"1"}}},
-		"no version":            {{Name: "YAML"}},
-		"two parameters":        {{Name: "YAML", Parameters: []string{"1.2", "1.1"}}},
-		"version 1.3":           {{Name: "YAML", Parameters: []string{"1.3"}}},
-		"version 2.0":           {{Name: "YAML", Parameters: []string{"2.0"}}},
-		"version 1.10":          {{Name: "YAML", Parameters: []string{"1.10"}}},
-		"version x.y":           {{Name: "YAML", Parameters: []string{"x.y"}}},
-		"version 1.2.3":         {{Name: "YAML", Parameters: []string{"1.2.3"}}},
-		"version 11.2":          {{Name: "YAML", Parameters: []string{"11.2"}}},
-		"a handle, two more":    {{Name: "TAG", Parameters: []string{"!e!", "tag:e,1:", "x"}}},
+		"no name":                {{}},
+		"a name of two words":    {{Name: "FOO BAR"}},
+		"a name on two lines":    {{Name: "FOO\nBAR"}},
+		"a parameter of two":     {{Name: "FOO", Parameters: []string{"a b"}}},
+		"a parameter with a tab": {{Name: "FOO", Parameters: []string{"a\tb"}}},
+		"an empty parameter":     {{Name: "FOO", Parameters: []string{""}}},
+		"a comment":              {{Name: "FOO", Parameters: []string{"a", "#b"}}},
+		"a control character":    {{Name: "FOO", Parameters: []string{"a\x01"}}},
+		"a version of no parts":  {{Name: "YAML", Parameters: []string{"1"}}},
+		"no version":             {{Name: "YAML"}},
+		"two parameters":         {{Name: "YAML", Parameters: []string{"1.2", "1.1"}}},
+		"version 1.0":            {{Name: "YAML", Parameters: []string{"1.0"}}},
+		"version 2.0":            {{Name: "YAML", Parameters: []string{"2.0"}}},
+		"version 0.9":            {{Name: "YAML", Parameters: []string{"0.9"}}},
+		"version 1.100":          {{Name: "YAML", Parameters: []string{"1.100"}}},
+		"version 1.":             {{Name: "YAML", Parameters: []string{"1."}}},
+		"version .2":             {{Name: "YAML", Parameters: []string{".2"}}},
+		"version 1.x":            {{Name: "YAML", Parameters: []string{"1.x"}}},
+		"version 1.\\x165":       {{Name: "YAML", Parameters: []string{"1.\x165"}}},
+		"version x.y":            {{Name: "YAML", Parameters: []string{"x.y"}}},
+		"version 1.2.3":          {{Name: "YAML", Parameters: []string{"1.2.3"}}},
+		"version 11.2":           {{Name: "YAML", Parameters: []string{"11.2"}}},
+		"a handle, two more":     {{Name: "TAG", Parameters: []string{"!e!", "tag:e,1:", "x"}}},
 		"two versions": {
 			{Name: "YAML", Parameters: []string{"1.2"}},
 			{Name: "YAML", Parameters: []string{"1.2"}},
@@ -160,7 +177,7 @@ func TestContractDirectivesThatAreNotOnesAreRefused(t *testing.T) {
 	}
 
 	for name, directives := range refused {
-		out, err := yaml.Marshal(document(scalar("", "a"), directives...))
+		out, err := yaml.Marshal(document(taggedScalar("", "a"), directives...))
 		if err == nil {
 			t.Errorf("%s: written as %q", name, out)
 		}

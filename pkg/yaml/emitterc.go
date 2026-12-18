@@ -26,6 +26,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"strconv"
 )
 
 // Flush the buffer if needed.
@@ -2050,6 +2051,10 @@ func yaml_emitter_analyze_directives(emitter *yaml_emitter_t, directives []yaml_
 			continue
 		}
 
+		if directive.name != nil {
+			continue
+		}
+
 		if !yaml_emitter_analyze_tag_directive(emitter, &directive.tag) {
 			return false
 		}
@@ -2099,10 +2104,26 @@ func yaml_emitter_write_directives(emitter *yaml_emitter_t, directives []yaml_di
 
 func yaml_emitter_write_directive(emitter *yaml_emitter_t, directive *yaml_directive_t) bool {
 	if directive.version != nil {
-		version := []byte{'0' + byte(directive.version.major), '.', '0' + byte(directive.version.minor)}
+		version := strconv.AppendInt(nil, int64(directive.version.major), 10)
+		version = append(version, '.')
+		version = strconv.AppendInt(version, int64(directive.version.minor), 10)
 
 		return yaml_emitter_write_indicator(emitter, []byte("%YAML"), true, false, false) &&
 			yaml_emitter_write_indicator(emitter, version, true, false, false)
+	}
+
+	if directive.name != nil {
+		if !yaml_emitter_write_indicator(emitter, append([]byte{'%'}, directive.name...), true, false, false) {
+			return false
+		}
+
+		for _, parameter := range directive.parameters {
+			if !yaml_emitter_write_indicator(emitter, parameter, true, false, false) {
+				return false
+			}
+		}
+
+		return true
 	}
 
 	return yaml_emitter_write_indicator(emitter, []byte("%TAG"), true, false, false) &&
@@ -2112,7 +2133,7 @@ func yaml_emitter_write_directive(emitter *yaml_emitter_t, directive *yaml_direc
 
 // Check if a %YAML directive is valid.
 func yaml_emitter_analyze_version_directive(emitter *yaml_emitter_t, version_directive *yaml_version_directive_t) bool {
-	if version_directive.major != 1 || (version_directive.minor != 1 && version_directive.minor != 2) {
+	if version_directive.major != 1 || version_directive.minor < 1 {
 		return yaml_emitter_set_emitter_error(emitter, "incompatible %YAML directive")
 	}
 

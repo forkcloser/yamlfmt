@@ -108,13 +108,13 @@ It's not perfect; it uses the `best_width` setting from the [gopkg.in/yaml.v3][1
 
 #### `strip_directives`
 
-The formatter keeps directives without this option: each `%YAML` and `%TAG` line is written back before the `---` of its document, in the order it was in, with the comment over it and the comment on its line, and a tag written with a `%TAG` handle keeps a handle. A directive after another document is written after a `...`, which it needs.
+The formatter keeps directives without this option: each `%YAML` and `%TAG` line, and each line of a directive YAML gives no meaning to, is written back before the `---` of its document, in the order it was in, with the comment over it and the comment on its line, and a tag written with a `%TAG` handle keeps a handle. A directive after another document is written after a `...`, which it needs.
 
 With this option the directives are taken out of the text before the formatter reads it, so it does not see them: a tag written with a `%TAG` handle is then an error.
 
 This hotfix is flaky. It is very hard to reconstruct data like this without parsing or knowing what may have changed about the structure of the document. What it attempts to do is find the directives in the document before formatting, keep track of them, and put them back where they "belong". However, the only mechanism it has to decide where it "belongs" is the line it was at originally. This can easily change based on what the formatter ended up changing. This means that the only way this fix predictably and reliably works is for directives that are at the top of the document before the document actually starts (i.e. where the `%YAML` directive goes).
 
-With or without this option, the formatter reads every document as [YAML 1.2](https://yaml.org/spec/1.2.2/), whatever its `%YAML` directive says: `%YAML 1.1` and `%YAML 1.2` are written back as they are, and any other version is an error.
+With or without this option, the formatter reads every document as [YAML 1.2](https://yaml.org/spec/1.2.2/), whatever its `%YAML` directive says: a version from 1.1 on in the first major version, such as `%YAML 1.1`, `%YAML 1.2` or `%YAML 1.3`, is written back as it is, and any other version is an error.
 
 ## KYAML Formatter
 

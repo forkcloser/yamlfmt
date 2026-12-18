@@ -246,9 +246,17 @@ func nodeDirective(directive *yaml_directive_t) Directive {
 		LineCommentColumn: directive.line_comment_column,
 	}
 
-	if directive.version != nil {
+	switch {
+	case directive.version != nil:
 		written.Name = versionDirectiveName
 		written.Parameters = []string{fmt.Sprintf("%d.%d", directive.version.major, directive.version.minor)}
+	case directive.name != nil:
+		written.Name = string(directive.name)
+		written.Parameters = make([]string, len(directive.parameters))
+
+		for i, parameter := range directive.parameters {
+			written.Parameters[i] = string(parameter)
+		}
 	}
 
 	return written

@@ -1714,7 +1714,7 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 	return true
 }
 
-// Scan a YAML-DIRECTIVE or TAG-DIRECTIVE token.
+// Scan a YAML-DIRECTIVE, TAG-DIRECTIVE or RESERVED-DIRECTIVE token.
 //
 // Scope:
 //
@@ -1722,6 +1722,8 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 //	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //	%TAG    !yaml!  tag:yaml.org,2002:  \n
 //	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//	%FOO    bar baz # a comment \n
+//	^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 func yaml_parser_scan_directive(parser *yaml_parser_t, token *yaml_token_t) bool {
 	// Eat '%'.
 	start_mark := parser.mark
@@ -1771,12 +1773,20 @@ func yaml_parser_scan_directive(parser *yaml_parser_t, token *yaml_token_t) bool
 			prefix:     prefix,
 		}
 
-		// Unknown directive.
+		// A reserved directive: it is kept and means nothing here.
 	} else {
-		yaml_parser_set_scanner_error(parser, "while scanning a directive",
-			start_mark, "found unknown directive name")
+		var parameters [][]byte
+		if !yaml_parser_scan_reserved_directive_parameters(parser, &parameters) {
+			return false
+		}
 
-		return false
+		*token = yaml_token_t{
+			typ:        yaml_RESERVED_DIRECTIVE_TOKEN,
+			start_mark: start_mark,
+			end_mark:   parser.mark,
+			value:      name,
+			parameters: parameters,
+		}
 	}
 
 	// Eat the rest of the line including any comments.
@@ -1827,17 +1837,11 @@ func yaml_parser_scan_directive(parser *yaml_parser_t, token *yaml_token_t) bool
 //	%TAG    !yaml!  tag:yaml.org,2002:  \n
 //	 ^^^
 func yaml_parser_scan_directive_name(parser *yaml_parser_t, start_mark yaml_mark_t, name *[]byte) bool {
-	// Consume the directive name.
-	if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
-		return false
-	}
-
+	// The name is every character up to white space: a reserved directive
+	// is named with any of them, and "YAML:1.0" is one.
 	var s []byte
-	for is_alpha(parser.buffer, parser.buffer_pos) {
-		s = read(parser, s)
-		if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
-			return false
-		}
+	if !yaml_parser_scan_directive_word(parser, &s) {
+		return false
 	}
 
 	// Check if the name is empty.
@@ -1848,17 +1852,59 @@ func yaml_parser_scan_directive_name(parser *yaml_parser_t, start_mark yaml_mark
 		return false
 	}
 
-	// Check for an blank character after the name.
-	if !is_blankz(parser.buffer, parser.buffer_pos) {
-		yaml_parser_set_scanner_error(parser, "while scanning a directive",
-			start_mark, "found unexpected non-alphabetical character")
-
-		return false
-	}
-
 	*name = s
 
 	return true
+}
+
+// Scan the characters up to white space or the end of the line.
+func yaml_parser_scan_directive_word(parser *yaml_parser_t, word *[]byte) bool {
+	if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
+		return false
+	}
+
+	for !is_blankz(parser.buffer, parser.buffer_pos) {
+		*word = read(parser, *word)
+		if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// Scan the parameters of a reserved directive.
+//
+// Scope:
+//
+//	%FOO    bar baz # a comment \n
+//	    ^^^^^^^^^^^
+func yaml_parser_scan_reserved_directive_parameters(parser *yaml_parser_t, parameters *[][]byte) bool {
+	for {
+		if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
+			return false
+		}
+
+		for is_blank(parser.buffer, parser.buffer_pos) {
+			skip(parser)
+
+			if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
+				return false
+			}
+		}
+
+		// After white space a "#" starts the line's comment.
+		if is_breakz(parser.buffer, parser.buffer_pos) || parser.buffer[parser.buffer_pos] == '#' {
+			return true
+		}
+
+		var parameter []byte
+		if !yaml_parser_scan_directive_word(parser, &parameter) {
+			return false
+		}
+
+		*parameters = append(*parameters, parameter)
+	}
 }
 
 // Scan the value of VERSION-DIRECTIVE.

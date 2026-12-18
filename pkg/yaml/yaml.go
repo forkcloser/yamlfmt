@@ -574,13 +574,15 @@ type Node struct {
 // Directive is a directive of a document: a line that starts with % before
 // the document's start marker.
 type Directive struct {
-	// Name is YAML or TAG.
+	// Name is YAML, TAG, or the name of a reserved directive: one this
+	// version of YAML gives no meaning to, which is kept and has no effect.
 	Name string
 
 	// Parameters holds what follows the name: the version of a %YAML
-	// directive, such as 1.2, or the handle and the prefix of a %TAG
-	// directive. When encoding, a tag that starts with the prefix of a
-	// %TAG directive is written with its handle.
+	// directive, such as 1.2, the handle and the prefix of a %TAG
+	// directive, or the words of a reserved one. When encoding, a tag that
+	// starts with the prefix of a %TAG directive is written with its
+	// handle. A version above 1.2 in its minor number is read as 1.2.
 	Parameters []string
 
 	// HeadComment holds any comments in the lines preceding the directive.
