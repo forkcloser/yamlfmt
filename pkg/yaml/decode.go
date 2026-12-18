@@ -336,7 +336,7 @@ func (p *parser) sequence() *Node {
 
 	// A block sequence's foot at its end is the last entry's, as a block
 	// mapping's is its last key's: written there it reads back as such.
-	n.FootComment = string(p.event.foot_comment)
+	n.FootComment = footAfter(n.FootComment, string(p.event.foot_comment))
 	if n.Style&FlowStyle == 0 && n.FootComment != "" && len(n.Content) > 0 {
 		footOfItem(n.Content[len(n.Content)-1], n.FootComment)
 		n.FootComment = ""
@@ -382,6 +382,10 @@ func footOfItem(item *Node, foot string) {
 func footAfter(has, foot string) string {
 	if has == "" {
 		return foot
+	}
+
+	if foot == "" {
+		return has
 	}
 
 	return has + "\n" + foot
@@ -430,7 +434,7 @@ func (p *parser) mapping() *Node {
 		n.LineCommentColumn = p.event.line_comment_column
 	}
 
-	n.FootComment = string(p.event.foot_comment)
+	n.FootComment = footAfter(n.FootComment, string(p.event.foot_comment))
 	if n.Style&FlowStyle == 0 && n.FootComment != "" && len(n.Content) > 1 {
 		last := n.Content[len(n.Content)-2]
 		last.FootComment = footAfter(last.FootComment, n.FootComment)
