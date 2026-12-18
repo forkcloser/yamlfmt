@@ -72,6 +72,7 @@ func corpus() map[string]string {
 		"multi document":      "a: 1\n---\nb: 2\n---\n- c\n",
 		"document markers":    "---\na: 1\n...\n---\nb: 2\n",
 		"end marker comments": "a: 1\n# b\n... # c\n# d\n\n# e\n... # f\n---\nb: 2\n... # g\n",
+		"bare documents":      "... # a\nb: 1\n...\n# c\n- d\n...\n...\ne\n",
 		"empty values":        "a:\nb: ''\nc: []\nd: {}\n",
 		"long line":           "key: " + strings.Repeat("word ", 40) + "\n",
 		"trailing spaces":     "a: 1   \nb:   \n  c: 2  \n",

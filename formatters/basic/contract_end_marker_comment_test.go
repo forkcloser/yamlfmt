@@ -23,6 +23,42 @@ func comments(text []byte) []string {
 	return found
 }
 
+// kept formats an input under a configuration and holds the output to what
+// every input here is owed: its comments are all there, in their order, its
+// documents read back as they read, and a second pass changes nothing. It
+// returns the output, nil when there is none.
+func kept(t *testing.T, name string, config map[string]any, input string) []byte {
+	t.Helper()
+
+	f := formatter(t, config)
+
+	out, err := f.Format([]byte(input))
+	if err != nil {
+		t.Errorf("%s: %q: %v", name, input, err)
+
+		return nil
+	}
+
+	if got, had := comments(out), comments([]byte(input)); !reflect.DeepEqual(got, had) {
+		t.Errorf("%s: %q was written as %q: comments %q, want %q", name, input, out, got, had)
+	}
+
+	meant, err := decode([]byte(input))
+	if err != nil {
+		t.Fatalf("%q: the oracle: %v", input, err)
+	}
+
+	if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
+		t.Errorf("%s: %q was written as %q, which reads back as %#v (%v), want %#v", name, input, out, read, err, meant)
+	}
+
+	if again, err := f.Format(out); err != nil || !bytes.Equal(again, out) {
+		t.Errorf("%s: %q was written as %q, then as %q (%v)", name, input, out, again, err)
+	}
+
+	return out
+}
+
 // TestContractCommentsAroundAnEndMarkerAreKept: the comment on the line of
 // a document end marker, the comments before and after it, after an empty
 // line too, and those around each marker more, are the foot of the document
@@ -65,35 +101,9 @@ func TestContractCommentsAroundAnEndMarkerAreKept(t *testing.T) {
 		"a: 1\n...\n...\n---\nb\n":                   "a: 1\n---\nb\n",
 	}
 
-	f := formatter(t, nil)
-
 	for input, want := range cases {
-		out, err := f.Format([]byte(input))
-		if err != nil {
-			t.Errorf("%q: %v", input, err)
-
-			continue
-		}
-
-		if string(out) != want {
+		if out := kept(t, "default", nil, input); out != nil && string(out) != want {
 			t.Errorf("%q was written as %q, want %q", input, out, want)
-		}
-
-		if got, had := comments(out), comments([]byte(input)); !reflect.DeepEqual(got, had) {
-			t.Errorf("%q was written as %q: comments %q, want %q", input, out, got, had)
-		}
-
-		meant, err := decode([]byte(input))
-		if err != nil {
-			t.Fatalf("%q: the oracle: %v", input, err)
-		}
-
-		if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
-			t.Errorf("%q was written as %q, which reads back as %#v (%v), want %#v", input, out, read, err, meant)
-		}
-
-		if again, err := f.Format(out); err != nil || !bytes.Equal(again, out) {
-			t.Errorf("%q was written as %q, then as %q (%v)", input, out, again, err)
 		}
 	}
 }
@@ -111,40 +121,8 @@ func TestContractCommentsAroundAnEndMarkerUnderEveryConfiguration(t *testing.T) 
 	}
 
 	for name, config := range configurations() {
-		f := formatter(t, config)
-
 		for _, input := range inputs {
-			out, err := f.Format([]byte(input))
-			if err != nil {
-				t.Errorf("%s: %q: %v", name, input, err)
-
-				continue
-			}
-
-			if got, had := comments(out), comments([]byte(input)); !reflect.DeepEqual(got, had) {
-				t.Errorf("%s: %q was written as %q: comments %q, want %q", name, input, out, got, had)
-			}
-
-			meant, err := decode([]byte(input))
-			if err != nil {
-				t.Fatalf("%q: the oracle: %v", input, err)
-			}
-
-			if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
-				t.Errorf(
-					"%s: %q was written as %q, which reads back as %#v (%v), want %#v",
-					name,
-					input,
-					out,
-					read,
-					err,
-					meant,
-				)
-			}
-
-			if again, err := f.Format(out); err != nil || !bytes.Equal(again, out) {
-				t.Errorf("%s: %q was written as %q, then as %q (%v)", name, input, out, again, err)
-			}
+			kept(t, name, config, input)
 		}
 	}
 }
