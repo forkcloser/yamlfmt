@@ -20,7 +20,7 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 
 	"github.com/forkcloser/yamlfmt"
 )

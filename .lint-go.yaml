@@ -71,7 +71,7 @@ golangci:
         - path: (_test\.go|^internal/tempfile/|^pkg/yaml/formattest/)
           linters:
             - forbidigo
-          text: go-xos
+          text: go\.farcloser\.world/xos
         # The vendored go-yaml's tests exercise its legacy bare struct tags
         # (`",inline"`, `"a,flow"`) on purpose; tagalign cannot parse them, so
         # there is nothing to align.
@@ -531,14 +531,14 @@ golangci:
               - github.com/google/go-cmp/cmp
               # The files the formatter opens, through the one way this
               # organization opens files.
-              - github.com/forkcloser/go-xos
+              - go.farcloser.world/xos
       forbidigo:
         forbid:
           # What the formatter opens, the files it formats, its configuration
-          # and the .gitignore files it applies, goes through go-xos, whose
+          # and the .gitignore files it applies, goes through xos, whose
           # handles let a file be renamed or removed while open on Windows.
           - pattern: '^os\.(Open|OpenFile|Create|CreateTemp|MkdirTemp|ReadFile|WriteFile|ReadDir|Rename|Stat|Truncate)$'
-            msg: "open files through github.com/forkcloser/go-xos"
+            msg: "open files through go.farcloser.world/xos"
 
 nilaway:
   exclude-errors-in-files:

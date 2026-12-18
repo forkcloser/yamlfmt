@@ -20,7 +20,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 
 	"github.com/forkcloser/yamlfmt/internal/collections"
 	"github.com/forkcloser/yamlfmt/internal/multilinediff"
