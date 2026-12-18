@@ -1055,6 +1055,15 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
+		// As a value only: the comment on a collection key's properties
+		// line is written on the line of the value, where this sequence's
+		// own start does not read it back.
+		if parser.states[len(parser.states)-1] == yaml_PARSE_BLOCK_MAPPING_KEY_STATE {
+			yaml_parser_take_properties_lines_comments(
+				parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
+			)
+		}
+
 		return true
 	}
 
