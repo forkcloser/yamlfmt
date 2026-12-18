@@ -725,6 +725,9 @@ type yaml_emitter_t struct {
 	// after it is set apart by an empty line, since on the line after the
 	// marker it reads back as the prior document's foot.
 	marker_written bool
+	// bare_start is whether the current document opened with no marker and
+	// no anchor or tag of a root collection is written on a line of its own.
+	bare_start bool
 	// explicit_value_open is whether the last thing written is the value
 	// indicator of an explicit key, `? key` then `:` on its own line, which
 	// counts as indentation so a value follows on its line; a head comment
