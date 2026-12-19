@@ -780,15 +780,34 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 			return
 		}
 
-		if len(parser.tokens) > 0 && parser.tokens[len(parser.tokens)-1].typ == yaml_BLOCK_ENTRY_TOKEN {
-			// Sequence indicators alone have no line comments. It becomes
-			// a head comment for whatever follows.
-			return
+		if len(parser.tokens) > 0 {
+			// A sequence indicator alone has no line comment, nor has the
+			// bracket that opens a flow collection: the comment heads
+			// whatever follows, the first entry.
+			switch parser.tokens[len(parser.tokens)-1].typ { //nolint:exhaustive // the three that take none
+			case yaml_BLOCK_ENTRY_TOKEN, yaml_FLOW_SEQUENCE_START_TOKEN, yaml_FLOW_MAPPING_START_TOKEN:
+				return
+			}
 		}
+
+		queued := len(parser.comments)
 
 		if !yaml_parser_scan_line_comment(parser, comment_mark) {
 			ok = false
 			return
+		}
+
+		// After the foot of the entry a comma ends, the comment on the
+		// comma's line is one more line of it: as the entry's line comment
+		// it was written before the foot.
+		if len(parser.comments) == queued+1 && queued > 0 &&
+			parser.tokens[len(parser.tokens)-1].typ == yaml_FLOW_ENTRY_TOKEN {
+			foot, line := &parser.comments[queued-1], parser.comments[queued]
+
+			if len(foot.foot) > 0 && foot.token_mark == line.token_mark {
+				foot.foot = append(append(foot.foot, '\n'), line.line...)
+				parser.comments = parser.comments[:queued]
+			}
 		}
 	}()
 
@@ -3342,42 +3361,6 @@ func yaml_parser_scan_line_comment(parser *yaml_parser_t, token_mark yaml_mark_t
 	return true
 }
 
-// yaml_parser_content_is_awaited is whether the content peek characters
-// ahead in a flow collection is that of the node a token of this type
-// began and left without content: a comment between the two follows nothing
-// it could be the foot of.
-func yaml_parser_content_is_awaited(parser *yaml_parser_t, typ yaml_token_type_t, peek int) bool {
-	if typ != yaml_VALUE_TOKEN && typ != yaml_BLOCK_ENTRY_TOKEN && typ != yaml_KEY_TOKEN &&
-		typ != yaml_TAG_TOKEN && typ != yaml_ANCHOR_TOKEN &&
-		typ != yaml_FLOW_SEQUENCE_START_TOKEN && typ != yaml_FLOW_MAPPING_START_TOKEN {
-		return false
-	}
-
-	c := parser.buffer[parser.buffer_pos+peek]
-
-	return c != ',' && c != ':'
-}
-
-// yaml_parser_comment_lines is the lines of comment with no empty line
-// between them, before them or after them.
-func yaml_parser_comment_lines(comment []byte) []byte {
-	var lines []byte
-
-	for line := range bytes.SplitSeq(comment, []byte{'\n'}) {
-		if len(line) == 0 {
-			continue
-		}
-
-		if len(lines) > 0 {
-			lines = append(lines, '\n')
-		}
-
-		lines = append(lines, line...)
-	}
-
-	return lines
-}
-
 // yaml_parser_comment_block_apart is where the comments that start at
 // line from, with no empty line before them, end as the foot of the entry
 // before them: at the last empty line of the run. It is zero when no empty
@@ -3403,42 +3386,31 @@ type yaml_comment_line_t struct {
 	text []byte
 }
 
-// yaml_parser_scan_block_comments reads the comments and the empty lines
-// between two tokens of the block context, up to the line of the next
-// token, and gives each comment its place by its column alone.
-//
-// A comment stands in the innermost open block collection that starts at
-// or before its column, and no deeper than the comment before it. When
-// the content after the run leaves that collection, the comment closes
-// with it: it is a foot, taken by the collection's end. The first comment
-// that stands in a collection the content after it is in, or opens, heads
-// that content, with all that follows it. No empty line moves a comment to
-// another collection, or past another comment: one only says, of comments
-// between two entries of one collection, which are written under the first.
-func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
-	var (
-		lines  []yaml_comment_line_t
-		retain = parser.retain_lines
-		// beside is whether the first comment is on the line of the token
-		// before: it is that line's, whatever its column.
-		beside = parser.newlines == 0 && (scan_mark.line > 0 || scan_mark.column > 0)
-		// adjacent is whether the run starts on the line after content.
-		adjacent = parser.newlines <= 1 && (scan_mark.line > 0 || scan_mark.column > 0)
-		next     = -1 // The column of the content after the run; -1 where the document ends.
-		eaten    = false
-		// ended is whether the stream ends after the run.
-		ended = false
-	)
+// yaml_comment_run_t is the comments and the empty lines between two tokens.
+type yaml_comment_run_t struct {
+	lines []yaml_comment_line_t
+	// eaten is whether a line ended in the run.
+	eaten bool
+	// ended is whether the stream ends after the run.
+	ended bool
+	// tabbed is whether a tab stands before the content after the run, on
+	// its line, at tab_mark.
+	tabbed   bool
+	tab_mark yaml_mark_t
+}
 
+// yaml_parser_read_comment_run reads the comments and the empty lines up
+// to the content after them, or the end of the stream, however far that is.
+func yaml_parser_read_comment_run(parser *yaml_parser_t, run *yaml_comment_run_t) bool {
 	// The empty lines the scan has passed, or the scalar before took.
 	for before := parser.newlines - 1; before > 0; before-- {
-		lines = append(lines, yaml_comment_line_t{
+		run.lines = append(run.lines, yaml_comment_line_t{
 			mark: yaml_mark_t{parser.mark.index, parser.mark.line - before, 0},
 		})
 	}
 
 	for {
-		tabbed, tab_mark := false, parser.mark
+		run.tabbed, run.tab_mark = false, parser.mark
 
 		for {
 			if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
@@ -3449,21 +3421,21 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 				break
 			}
 
-			if is_tab(parser.buffer, parser.buffer_pos) && !tabbed {
-				tabbed, tab_mark = true, parser.mark
+			if is_tab(parser.buffer, parser.buffer_pos) && !run.tabbed {
+				run.tabbed, run.tab_mark = true, parser.mark
 			}
 
 			skip(parser)
 		}
 
 		if is_z(parser.buffer, parser.buffer_pos) {
-			ended = true
+			run.ended = true
 
-			break
+			return true
 		}
 
 		if is_break(parser.buffer, parser.buffer_pos) {
-			lines = append(lines, yaml_comment_line_t{mark: parser.mark})
+			run.lines = append(run.lines, yaml_comment_line_t{mark: parser.mark})
 
 			if parser.unread < 2 && !yaml_parser_update_buffer(parser, 2) {
 				return false
@@ -3471,32 +3443,13 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 
 			skip_line(parser)
 
-			eaten = true
+			run.eaten = true
 
 			continue
 		}
 
 		if parser.buffer[parser.buffer_pos] != '#' {
-			// A tab indents nothing.
-			if tabbed && eaten {
-				return yaml_parser_set_scanner_error(parser,
-					"while scanning for the next token", tab_mark,
-					"found character that cannot start any token")
-			}
-
-			next = parser.mark.column
-
-			if next == 0 {
-				if parser.unread < 4 && !yaml_parser_update_buffer(parser, 4) {
-					return false
-				}
-
-				if is_document_indicator(parser.buffer, parser.buffer_pos) {
-					next = -1
-				}
-			}
-
-			break
+			return true
 		}
 
 		line := yaml_comment_line_t{mark: parser.mark, text: []byte{}}
@@ -3517,7 +3470,7 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 			line.text = read(parser, line.text)
 		}
 
-		lines = append(lines, line)
+		run.lines = append(run.lines, line)
 
 		if is_break(parser.buffer, parser.buffer_pos) {
 			if parser.unread < 2 && !yaml_parser_update_buffer(parser, 2) {
@@ -3526,7 +3479,137 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 
 			skip_line(parser)
 
-			eaten = true
+			run.eaten = true
+		}
+	}
+}
+
+// yaml_parser_add_comment appends lines as one comment: a head, or a foot,
+// which closes with the block collection at level, or is no collection's
+// when level is negative. Without retained lines the empty lines that start
+// it are none of its text, nor those that end a foot; the ones that end a
+// head are one break after it. It reports whether there was any text.
+func yaml_parser_add_comment(
+	parser *yaml_parser_t,
+	scan_mark yaml_mark_t,
+	lines []yaml_comment_line_t,
+	foot bool,
+	level int,
+) bool {
+	retain := parser.retain_lines
+
+	for !retain && len(lines) > 0 && lines[0].text == nil {
+		lines = lines[1:]
+	}
+
+	apart := false
+
+	for !retain && len(lines) > 0 && lines[len(lines)-1].text == nil {
+		lines, apart = lines[:len(lines)-1], true
+	}
+
+	if len(lines) == 0 {
+		return false
+	}
+
+	var text []byte
+
+	for i, line := range lines {
+		if i > 0 {
+			// Without retained lines the empty lines between two
+			// comments are one.
+			if !retain && line.text == nil && lines[i-1].text == nil {
+				continue
+			}
+
+			text = append(text, '\n')
+		}
+
+		if line.text == nil && retain {
+			text = append(text, yaml_EMPTY_LINE)
+		}
+
+		text = append(text, line.text...)
+	}
+
+	// The marks' columns count from one, as those of the flow context.
+	start_mark := lines[0].mark
+	start_mark.column++
+
+	comment := yaml_comment_t{
+		scan_mark:  scan_mark,
+		token_mark: start_mark,
+		start_mark: start_mark,
+		end_mark:   parser.mark,
+	}
+
+	switch {
+	case foot && level < 0:
+		comment.foot = text
+	case foot:
+		comment.foot, comment.leveled, comment.level = text, true, level
+		comment.start_mark.column = level + 1
+	default:
+		if apart {
+			text = append(text, '\n')
+		}
+
+		comment.head = text
+	}
+
+	parser.comments = append(parser.comments, comment)
+
+	return true
+}
+
+// yaml_parser_scan_block_comments reads the comments and the empty lines
+// between two tokens of the block context, up to the line of the next
+// token, and gives each comment its place by its column alone.
+//
+// A comment stands in the innermost open block collection that starts at
+// or before its column, and no deeper than the comment before it. When
+// the content after the run leaves that collection, the comment closes
+// with it: it is a foot, taken by the collection's end. The first comment
+// that stands in a collection the content after it is in, or opens, heads
+// that content, with all that follows it. No empty line moves a comment to
+// another collection, or past another comment: one only says, of comments
+// between two entries of one collection, which are written under the first.
+func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
+	var (
+		run    yaml_comment_run_t
+		retain = parser.retain_lines
+		// beside is whether the first comment is on the line of the token
+		// before: it is that line's, whatever its column.
+		beside = parser.newlines == 0 && (scan_mark.line > 0 || scan_mark.column > 0)
+		// adjacent is whether the run starts on the line after content.
+		adjacent = parser.newlines <= 1 && (scan_mark.line > 0 || scan_mark.column > 0)
+		next     = -1 // The column of the content after the run; -1 where the document ends.
+	)
+
+	if !yaml_parser_read_comment_run(parser, &run) {
+		return false
+	}
+
+	lines, ended, eaten := run.lines, run.ended, run.eaten
+
+	if !ended {
+		// A tab indents nothing.
+		if run.tabbed && eaten {
+			return yaml_parser_set_scanner_error(parser,
+				"while scanning for the next token", run.tab_mark,
+				"found character that cannot start any token")
+		}
+
+		next = parser.mark.column
+
+		if next == 0 {
+			if parser.unread < 4 && !yaml_parser_update_buffer(parser, 4) {
+				return false
+			}
+
+			if is_document_indicator(parser.buffer, parser.buffer_pos) {
+				next = -1
+			}
 		}
 	}
 
@@ -3537,71 +3620,8 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 
 	parser.newlines = 1
 
-	// add appends lines as one comment: a head, or the foot that closes
-	// with the collection at level. Without retained lines the empty lines
-	// that start it are none of its text, nor those that end a foot; the
-	// ones that end a head are one break after it.
 	add := func(lines []yaml_comment_line_t, foot bool, level int) {
-		for !retain && len(lines) > 0 && lines[0].text == nil {
-			lines = lines[1:]
-		}
-
-		apart := false
-
-		for !retain && len(lines) > 0 && lines[len(lines)-1].text == nil {
-			lines, apart = lines[:len(lines)-1], true
-		}
-
-		if len(lines) == 0 {
-			return
-		}
-
-		var text []byte
-
-		for i, line := range lines {
-			if i > 0 {
-				// Without retained lines the empty lines between two
-				// comments are one.
-				if !retain && line.text == nil && lines[i-1].text == nil {
-					continue
-				}
-
-				text = append(text, '\n')
-			}
-
-			if line.text == nil && retain {
-				text = append(text, yaml_EMPTY_LINE)
-			}
-
-			text = append(text, line.text...)
-		}
-
-		// The marks' columns count from one, as those of the flow context.
-		start_mark := lines[0].mark
-		start_mark.column++
-
-		comment := yaml_comment_t{
-			scan_mark:  scan_mark,
-			token_mark: start_mark,
-			start_mark: start_mark,
-			end_mark:   parser.mark,
-		}
-
-		switch {
-		case foot && level < 0:
-			comment.foot = text
-		case foot:
-			comment.foot, comment.leveled, comment.level = text, true, level
-			comment.start_mark.column = level + 1
-		default:
-			if apart {
-				text = append(text, '\n')
-			}
-
-			comment.head = text
-		}
-
-		parser.comments = append(parser.comments, comment)
+		yaml_parser_add_comment(parser, scan_mark, lines, foot, level)
 	}
 
 	// headed is whether the comment on the line of the token before heads
@@ -3764,385 +3784,73 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 	return true
 }
 
+// yaml_parser_scan_comments reads the comments and the empty lines between
+// two tokens, and gives each comment its place.
 func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
 	if parser.flow_level == 0 {
 		return yaml_parser_scan_block_comments(parser, scan_mark)
 	}
 
-	token := parser.tokens[len(parser.tokens)-1]
+	return yaml_parser_scan_flow_comments(parser, scan_mark)
+}
 
-	// What this scan would be as one head comment, were none of it split
-	// off as a foot: it is one when the content after it is the content
-	// the last token left to come.
+// yaml_parser_scan_flow_comments reads the comments and the empty lines
+// between two tokens of a flow collection, and gives each comment its place
+// by the tokens around it: before the bracket that closes the collection
+// they are the foot of its last entry, all of them; anywhere else they head
+// the content after them. No empty line decides, nor how far the content is.
+func yaml_parser_scan_flow_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
 	var (
-		last       = token.typ
-		first_mark = scan_mark
-		prior      = len(parser.comments)
-		whole      []byte
-		whole_mark yaml_mark_t
-		awaited    bool
+		run    yaml_comment_run_t
+		beside = parser.newlines == 0
 	)
 
+	if !yaml_parser_read_comment_run(parser, &run) {
+		return false
+	}
+
+	parser.newlines = 1
+
+	lines := run.lines
+
+	token := parser.tokens[len(parser.tokens)-1]
+	opens := token.typ == yaml_FLOW_SEQUENCE_START_TOKEN || token.typ == yaml_FLOW_MAPPING_START_TOKEN
+
+	var next byte
+	if !run.ended {
+		next = parser.buffer[parser.buffer_pos]
+	}
+
+	// Before the comma of the entry they follow they are that entry's too:
+	// the comma may be the last thing of the collection, and a head there
+	// has nothing to head.
+	comma := next == ',' && !opens && token.typ != yaml_FLOW_ENTRY_TOKEN
+
+	if next != ']' && next != '}' && !comma {
+		yaml_parser_add_comment(parser, scan_mark, lines, false, 0)
+
+		return true
+	}
+
+	// On the line of the bracket that opens a collection with no entry, it
+	// is the collection's line comment.
+	if opens && beside && len(lines) > 0 && lines[0].text != nil {
+		parser.comments = append(parser.comments, yaml_comment_t{
+			token_mark: token.start_mark,
+			start_mark: lines[0].mark,
+			line:       lines[0].text,
+		})
+
+		lines = lines[1:]
+	}
+
+	// After a comma the entry is the one before it.
 	if token.typ == yaml_FLOW_ENTRY_TOKEN && len(parser.tokens) > 1 {
 		token = parser.tokens[len(parser.tokens)-2]
 	}
 
-	var (
-		token_mark  = token.start_mark
-		start_mark  yaml_mark_t
-		next_indent = parser.indent
-	)
-	if next_indent < 0 {
-		next_indent = 0
-	}
-
-	var (
-		recent_empty = false
-		first_empty  = parser.newlines <= 1
-		// adjacent is whether the first comment line follows the prior
-		// token with no empty line between: only then can a block be the
-		// token's foot.
-		adjacent = parser.newlines <= 1
-	)
-
-	var (
-		line   = parser.mark.line
-		column = parser.mark.column
-	)
-
-	var text []byte
-
-	// With retained lines an empty line is a line of the comment, so none
-	// sets a block apart. It has no column: real is whether text holds a
-	// comment line, which gives the block its own.
-	var (
-		retain = parser.retain_lines
-		real   = !retain
-		before = 0 // the empty lines the scalar before took
-	)
-
-	if retain {
-		first_empty, adjacent = true, true
-
-		if parser.newlines > 1 {
-			before = parser.newlines - 1
-		}
-	}
-
-	// The foot line is the place where a comment must start to
-	// still be considered as a foot of the prior content.
-	// If there's some content in the currently parsed line, then
-	// the foot is the line below it. Content on the first line counts
-	// too: a quoted scalar there, which leaves the scanner on its own
-	// line, has its trailing comment as a foot like a plain scalar, whose
-	// scanner eats the break and starts the scan on the comment's line.
-	foot_line := -1
-	if scan_mark.line > 0 || scan_mark.column > 0 {
-		foot_line = parser.mark.line - parser.newlines + 1
-		if parser.newlines == 0 && parser.mark.column > 1 {
-			foot_line++
-		}
-	}
-
-	// keep adds an empty line to the comment, and to the whole scan.
-	keep := func(mark yaml_mark_t) {
-		if len(text) == 0 {
-			start_mark, real = mark, false
-		} else {
-			text = append(text, '\n')
-		}
-
-		text = append(text, yaml_EMPTY_LINE)
-
-		if len(whole) == 0 {
-			whole_mark = mark
-		} else {
-			whole = append(whole, '\n')
-		}
-
-		whole = append(whole, yaml_EMPTY_LINE)
-	}
-
-	for ; before > 0; before-- {
-		keep(yaml_mark_t{parser.mark.index, parser.mark.line - before, next_indent + 1})
-
-		parser.newlines = 1
-	}
-
-	peek := 0
-	for ; peek < 512; peek++ {
-		if parser.unread < peek+1 && !yaml_parser_update_buffer(parser, peek+1) {
-			break
-		}
-
-		column++
-
-		if is_blank(parser.buffer, parser.buffer_pos+peek) {
-			continue
-		}
-
-		c := parser.buffer[parser.buffer_pos+peek]
-
-		close_flow := c == ']' || c == '}'
-
-		if retain && is_break(parser.buffer, parser.buffer_pos+peek) {
-			// The line is taken here, with its break, so that no other
-			// scan counts it.
-			mark := yaml_mark_t{parser.mark.index + peek, line, next_indent + 1}
-
-			// What stands before it is blanks, after the break of the
-			// comment line before it.
-			for parser.mark.index <= mark.index {
-				if parser.unread < 2 && !yaml_parser_update_buffer(parser, 2) {
-					return false
-				}
-
-				if is_break(parser.buffer, parser.buffer_pos) {
-					skip_line(parser)
-				} else {
-					skip(parser)
-				}
-			}
-
-			// A line has ended: in the block context the next one may
-			// start a simple key, as after a break the token scan eats.
-			parser.newlines = 1
-
-			keep(mark)
-
-			peek, column = -1, 0
-			line = parser.mark.line
-
-			continue
-		}
-
-		if close_flow || is_breakz(parser.buffer, parser.buffer_pos+peek) {
-			// Got line break or terminator.
-			//
-			// A comment on the foot line after a value indicator heads the
-			// value that may follow, except at the stream's end, where
-			// nothing follows: it is the foot of the key whose value was
-			// empty, at its indent, where as a head with nothing to head it
-			// drifted to the document's end.
-			stream_end := !is_break(parser.buffer, parser.buffer_pos+peek)
-
-			if !recent_empty {
-				whole = append(whole, '\n')
-			}
-
-			if close_flow || !recent_empty {
-				if close_flow ||
-					first_empty &&
-						(start_mark.line == foot_line && (token.typ != yaml_VALUE_TOKEN || stream_end) || start_mark.column-1 < next_indent) {
-					// This is the first empty line and there were no empty lines before,
-					// so this initial part of the comment is a foot of the prior token
-					// instead of being a head for the following one. Split it up.
-					// Alternatively, this might also be the last comment inside a flow
-					// scope, so it must be a footer.
-					if len(text) > 0 {
-						if start_mark.column-1 < next_indent {
-							// If dedented it's unrelated to the prior token.
-							token_mark = start_mark
-						}
-
-						// Inside a flow collection the comment before the
-						// closing bracket is a foot of the prior entry for its
-						// first block only; a block after an empty line is
-						// the collection's own foot, read back after the
-						// bracket, as the next pass reads it once written.
-						foot, rest := text, []byte(nil)
-						if close_flow {
-							foot, rest, _ = bytes.Cut(text, []byte("\n\n"))
-						}
-
-						parser.comments = append(parser.comments, yaml_comment_t{
-							scan_mark:  scan_mark,
-							token_mark: token_mark,
-							start_mark: start_mark,
-							end_mark:   yaml_mark_t{parser.mark.index + peek, line, column},
-							foot:       bytes.TrimRight(foot, "\n"),
-						})
-						scan_mark = yaml_mark_t{parser.mark.index + peek, line, column}
-						token_mark = scan_mark
-						text = nil
-
-						// An empty line ends a foot comment where one is
-						// read: the blocks of this one are written with none
-						// between them.
-						if rest = yaml_parser_comment_lines(rest); len(rest) > 0 {
-							parser.comments = append(parser.comments, yaml_comment_t{
-								scan_mark:  scan_mark,
-								token_mark: scan_mark,
-								start_mark: scan_mark,
-								end_mark:   scan_mark,
-								foot:       rest,
-							})
-						}
-					}
-				} else {
-					if len(text) > 0 && parser.buffer[parser.buffer_pos+peek] != 0 {
-						text = append(text, '\n')
-					}
-				}
-			}
-
-			if !is_break(parser.buffer, parser.buffer_pos+peek) {
-				break
-			}
-
-			first_empty = false
-			recent_empty = true
-			column = 0
-			line++
-
-			continue
-		}
-
-		// A comment on the foot line after a value indicator heads the
-		// value that may follow it; when an empty line follows the comment
-		// instead and the content after that is not indented past the key,
-		// no value follows, and the comment is the key's foot: as a head it
-		// drifted to the next key with the empty line in its text.
-		value_foot := token.typ == yaml_VALUE_TOKEN && start_mark.line == foot_line &&
-			recent_empty && column-1 <= next_indent
-
-		if len(text) > 0 &&
-			(close_flow || real && column-1 < next_indent && column != start_mark.column || value_foot) {
-			// The comment at the different indentation is a foot of the
-			// preceding data rather than a head of the upcoming one.
-			//
-			// A foot is one block, the lines adjacent to the data; a block
-			// after an empty line heads what follows, or ends as the
-			// document's foot when nothing does, which is how the next
-			// pass reads it back. Glued to the foot, it moved there then.
-			foot, rest, more := bytes.Cut(text, []byte("\n\n"))
-
-			// A block that an empty line sets apart from the content before
-			// it is that content's foot only when it stands at its indent.
-			// Before that indent and past what follows, it is a foot at
-			// its own column, of no token; at the column of what follows,
-			// or before it, it heads that.
-			owned := adjacent
-			if retain && text[0] == yaml_EMPTY_LINE && start_mark.column-1 < next_indent {
-				if owned = start_mark.column > column; owned {
-					token_mark = start_mark
-				}
-			}
-
-			if owned {
-				parser.comments = append(parser.comments, yaml_comment_t{
-					scan_mark:  scan_mark,
-					token_mark: token_mark,
-					start_mark: start_mark,
-					end_mark:   yaml_mark_t{parser.mark.index + peek, line, column},
-					foot:       bytes.TrimRight(foot, "\n"),
-				})
-				scan_mark = yaml_mark_t{parser.mark.index + peek, line, column}
-				token_mark = scan_mark
-				text = nil
-
-				if more {
-					text = append([]byte(nil), rest...)
-				}
-			}
-		}
-
-		// Empty lines alone take the column of what follows them.
-		if !real && len(text) > 0 {
-			start_mark.column = column
-		}
-
-		if parser.buffer[parser.buffer_pos+peek] != '#' {
-			awaited = yaml_parser_content_is_awaited(parser, last, peek)
-
-			break
-		}
-
-		real = true
-
-		if len(text) == 0 {
-			start_mark = yaml_mark_t{parser.mark.index + peek, line, column}
-		} else {
-			text = append(text, '\n')
-		}
-
-		if len(whole) == 0 {
-			whole_mark = yaml_mark_t{parser.mark.index + peek, line, column}
-		} else {
-			whole = append(whole, '\n')
-		}
-
-		recent_empty = false
-		read_from := len(text)
-
-		// Consume until after the consumed comment line.
-		seen := parser.mark.index + peek
-		for {
-			if parser.unread < 1 && !yaml_parser_update_buffer(parser, 1) {
-				return false
-			}
-
-			if is_breakz(parser.buffer, parser.buffer_pos) {
-				if parser.mark.index >= seen {
-					break
-				}
-
-				if parser.unread < 2 && !yaml_parser_update_buffer(parser, 2) {
-					return false
-				}
-
-				skip_line(parser)
-			} else if parser.mark.index >= seen {
-				if !yaml_parser_no_mark(parser, "while scanning a comment") {
-					return false
-				}
-
-				text = read(parser, text)
-			} else {
-				skip(parser)
-			}
-		}
-
-		whole = append(whole, text[read_from:]...)
-
-		// The loop's increment steps over the comment line's break. A CRLF
-		// is two bytes, so start one further, or its LF reads as a break of
-		// its own: an empty line after the comment, which made it a foot of
-		// the prior token where under LF it heads the next.
-		peek = 0
-		if parser.unread >= 2 && is_crlf(parser.buffer, parser.buffer_pos) {
-			peek = 1
-		}
-
-		column = 0
-		line = parser.mark.line
-
-		next_indent = parser.indent
-		if next_indent < 0 {
-			next_indent = 0
-		}
-	}
-
-	// A head keeps the break an empty line after it added to its text: the
-	// implicit document start reads it as the empty line that makes the
-	// block the document's head rather than the first node's. A foot has
-	// no such reader, and the break it carried was written back as an
-	// empty line of its own after an empty document's comment, which the
-	// next pass did not read as part of the comment; the foots above are
-	// trimmed, and so is a head that ends as a document's foot.
-	if awaited {
-		parser.comments = parser.comments[:prior]
-		text, start_mark, scan_mark = whole, whole_mark, first_mark
-	}
-
-	if len(text) > 0 {
-		parser.comments = append(parser.comments, yaml_comment_t{
-			scan_mark:  scan_mark,
-			token_mark: start_mark,
-			start_mark: start_mark,
-			end_mark:   yaml_mark_t{parser.mark.index + peek - 1, line, column},
-			head:       text,
-		})
+	if yaml_parser_add_comment(parser, scan_mark, lines, true, -1) {
+		parser.comments[len(parser.comments)-1].token_mark = token.start_mark
 	}
 
 	return true

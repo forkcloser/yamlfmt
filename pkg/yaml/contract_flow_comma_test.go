@@ -21,7 +21,7 @@ func TestContractTheCommaAfterANestedFlowCollectionIsOnItsLine(t *testing.T) {
 		"- [{a: 1}, # c\n  y]\n":            "- [{a: 1}, # c\n  y]\n",
 		"- - [[x], # c\n    y]\n":           "- - [[x], # c\n    y]\n",
 		"[[x], # c\n  y]\n":                 "[[x], # c\n  y]\n",
-		"- [[x], # c\n  # f\n\n  y]\n":      "- [[x], # c\n  # f\n\n  y]\n",
+		"- [[x], # c\n  # f\n\n  y]\n":      "- [[x], # c\n  # f\n  y]\n",
 		"- [[x] # c\n  ]\n":                 "- [[x], # c\n  ]\n",
 		"a: {b: [x] # c\n  }\n":             "a: {b: [x], # c\n  }\n",
 		"a: [x, [y, [z], # c\n  w], v]\n":   "a: [x, [y, [z], # c\n    w], v]\n",

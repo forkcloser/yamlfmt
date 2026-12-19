@@ -87,7 +87,7 @@ func TestContractABlockCollectionsFootCommentStaysBeforeTheNextEntry(t *testing.
 		"- [w, []]\n# c\n\n- b\n":           "- - w\n  - []\n# c\n\n- b\n",
 		"- {a: {b: [w]}}\n# c\n\n- b\n":     "- a:\n    b:\n      - w\n# c\n\n- b\n",
 		"- [w]\n# c\n\n- [x]\n# d\n\n- b\n": "- - w\n# c\n\n- - x\n# d\n\n- b\n",
-		"- [0\n  # c\n\n  # d\n  ]\n- b\n":  "- - 0\n  # c\n# d\n\n- b\n",
+		"- [0\n  # c\n\n  # d\n  ]\n- b\n":  "- - 0\n  # c\n\n  # d\n- b\n",
 		"- {a: [w], b: 1}\n# c\n\n- z\n":    "- a:\n    - w\n  b: 1\n# c\n\n- z\n",
 		// With no entry after it the comment stays under the collection.
 		"- [w]\n# c\n":                   "- - w\n# c\n",

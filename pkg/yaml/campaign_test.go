@@ -212,11 +212,9 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		// stays over the collection, which takes a line of its own.
 		{"head comment on an empty flow mapping value", "0:\n#\n {}\n", false, "0:\n    #\n    {}\n"},
 		{"head comment on a flow sequence value", "0:\n#\n [1]\n", false, "0:\n    #\n    [1]\n"},
-		// Inside a flow mapping, the first comment block before the closing
-		// brace is the last entry's foot and a block after an empty line
-		// the mapping's, as written back; as one foot the second block
-		// moved out on the next pass.
-		{"two comment blocks inside a flow mapping", "{0\n\n#\n\n#\n}\n", false, "{0: null,\n    #\n}\n#\n"},
+		// Inside a flow mapping, the comment blocks before the closing
+		// brace are the last entry's foot, both of them.
+		{"two comment blocks inside a flow mapping", "{0\n\n#\n\n#\n}\n", false, "{0: null,\n    #\n\n    #\n}\n"},
 		// A key's line comment before a block value with a tag goes on the
 		// tag's line, the value's; written first, the tag followed at no
 		// indent and the output did not parse.

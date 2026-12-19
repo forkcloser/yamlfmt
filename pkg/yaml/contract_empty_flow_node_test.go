@@ -50,36 +50,36 @@ func commentedNodes(t *testing.T, in string) []commented {
 }
 
 // TestContractAnEmptyFlowNodeHasTheCommentAfterIt: in a flow collection, the
-// comment block on the line after an empty node, with an empty line or the
-// closing bracket after it, is that node's foot, as it is the foot of a
-// scalar in the node's place: of the node itself when it is a sequence
-// entry or a key, of its key when it is a value. The node is empty with a
-// tag or an anchor alone, or with nothing after its value or key indicator.
-// A block after the empty line heads the next entry, or is the collection's
-// foot at a closing bracket.
+// comments on the lines after an empty node are read as they are after a
+// scalar in the node's place. Before the closing bracket they are the
+// node's foot, all of them: of the node itself when it is a sequence entry
+// or a key, of its key when it is a value. Before another entry they head
+// that entry, all of them. An empty line among them changes neither. The
+// node is empty with a tag or an anchor alone, or with nothing after its
+// value or key indicator.
 func TestContractAnEmptyFlowNodeHasTheCommentAfterIt(t *testing.T) {
 	t.Parallel()
 
-	const scalar, sequence, mapping = yaml.ScalarNode, yaml.SequenceNode, yaml.MappingNode
+	const scalar = yaml.ScalarNode
 
 	for in, want := range map[string][]commented{
-		// Before a comma: a sequence entry, a value, a key.
-		"[!t,\n# m\n\n# n\nb]\n":          {{scalar, "", "", "", "# m"}, {scalar, "b", "# n", "", ""}},
-		"[&x,\n# m\n\n# n\nb]\n":          {{scalar, "", "", "", "# m"}, {scalar, "b", "# n", "", ""}},
-		"[!t,\n# m\n\nb]\n":               {{scalar, "", "", "", "# m"}},
-		"[!t, # l\n# m\n\n# n\nb]\n":      {{scalar, "", "", "# l", "# m"}, {scalar, "b", "# n", "", ""}},
-		"{k: ,\n# m\n\n# n\nj: w}\n":      {{scalar, "k", "", "", "# m"}, {scalar, "j", "# n", "", ""}},
-		"{k: !t,\n# m\n\n# n\nj: w}\n":    {{scalar, "k", "", "", "# m"}, {scalar, "j", "# n", "", ""}},
-		"{? ,\n# m\n\n# n\nj: w}\n":       {{scalar, "", "", "", "# m"}, {scalar, "j", "# n", "", ""}},
-		"{!t ,\n# m\n\n# n\nj: w}\n":      {{scalar, "", "", "", "# m"}, {scalar, "j", "# n", "", ""}},
-		"{: ,\n# m\n\n# n\nj: w}\n":       {{scalar, "", "", "", "# m"}, {scalar, "j", "# n", "", ""}},
-		"[k: ,\n# m\n\n# n\nb]\n":         {{scalar, "k", "", "", "# m"}, {scalar, "b", "# n", "", ""}},
-		"[? ,\n# m\n\n# n\nb]\n":          {{scalar, "", "", "", "# m"}, {scalar, "b", "# n", "", ""}},
-		"x: [!t,\n  # m\n\n  # n\n  b]\n": {{scalar, "", "", "", "# m"}, {scalar, "b", "# n", "", ""}},
-		// Each empty node its own.
-		"[!s,\n# x\n\n!t,\n# m\n\n# n\nb]\n": {
-			{scalar, "", "", "", "# x"}, {scalar, "", "", "", "# m"}, {scalar, "b", "# n", "", ""},
-		},
+		// Before another entry: after a sequence entry, a value, a key.
+		"[!t,\n# m\n\n# n\nb]\n":          {{scalar, "b", "# m\n\n# n", "", ""}},
+		"[&x,\n# m\n\n# n\nb]\n":          {{scalar, "b", "# m\n\n# n", "", ""}},
+		"[!t,\n# m\n\nb]\n":               {{scalar, "b", "# m\n", "", ""}},
+		"[!t, # l\n# m\n\n# n\nb]\n":      {{scalar, "", "", "# l", ""}, {scalar, "b", "# m\n\n# n", "", ""}},
+		"{k: ,\n# m\n\n# n\nj: w}\n":      {{scalar, "j", "# m\n\n# n", "", ""}},
+		"{k: !t,\n# m\n\n# n\nj: w}\n":    {{scalar, "j", "# m\n\n# n", "", ""}},
+		"{? ,\n# m\n\n# n\nj: w}\n":       {{scalar, "j", "# m\n\n# n", "", ""}},
+		"{!t ,\n# m\n\n# n\nj: w}\n":      {{scalar, "j", "# m\n\n# n", "", ""}},
+		"{: ,\n# m\n\n# n\nj: w}\n":       {{scalar, "j", "# m\n\n# n", "", ""}},
+		"[k: ,\n# m\n\n# n\nb]\n":         {{scalar, "b", "# m\n\n# n", "", ""}},
+		"[? ,\n# m\n\n# n\nb]\n":          {{scalar, "b", "# m\n\n# n", "", ""}},
+		"x: [!t,\n  # m\n\n  # n\n  b]\n": {{scalar, "b", "# m\n\n# n", "", ""}},
+		"[!t,\n# m\nb]\n":                 {{scalar, "b", "# m", "", ""}},
+		"{k: ,\n# m\nj: w}\n":             {{scalar, "j", "# m", "", ""}},
+		// Each run heads the entry after it.
+		"[!s,\n# x\n\n!t,\n# m\n\n# n\nb]\n": {{scalar, "", "# x\n", "", ""}, {scalar, "b", "# m\n\n# n", "", ""}},
 		// Before a closing bracket.
 		"[!t\n# m\n]\n":          {{scalar, "", "", "", "# m"}},
 		"[!t,\n# m\n]\n":         {{scalar, "", "", "", "# m"}},
@@ -89,12 +89,9 @@ func TestContractAnEmptyFlowNodeHasTheCommentAfterIt(t *testing.T) {
 		"{? \n# m\n}\n":          {{scalar, "", "", "", "# m"}},
 		"[k:\n# m\n]\n":          {{scalar, "k", "", "", "# m"}},
 		"[? \n# m\n]\n":          {{scalar, "", "", "", "# m"}},
-		"[!t\n# m\n\n# n\n]\n":   {{sequence, "", "", "", "# n"}, {scalar, "", "", "", "# m"}},
-		"[!t,\n# m\n\n# n\n]\n":  {{sequence, "", "", "", "# n"}, {scalar, "", "", "", "# m"}},
-		"{k: ,\n# m\n\n# n\n}\n": {{mapping, "", "", "", "# n"}, {scalar, "k", "", "", "# m"}},
-		// With no empty line the comment heads the next entry.
-		"[!t,\n# m\nb]\n":     {{scalar, "b", "# m", "", ""}},
-		"{k: ,\n# m\nj: w}\n": {{scalar, "j", "# m", "", ""}},
+		"[!t\n# m\n\n# n\n]\n":   {{scalar, "", "", "", "# m\n\n# n"}},
+		"[!t,\n# m\n\n# n\n]\n":  {{scalar, "", "", "", "# m\n\n# n"}},
+		"{k: ,\n# m\n\n# n\n}\n": {{scalar, "k", "", "", "# m\n\n# n"}},
 		// A block collection's entry is not a flow collection's: at its
 		// key's column, the comment is the key's.
 		"a:\n- !t\n# m\n\nb: 1\n": {{scalar, "a", "", "", "# m"}},

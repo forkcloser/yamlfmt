@@ -12,33 +12,35 @@ import (
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
 
-// TestContractACollectionsTwoLineCommentsAreOne: the line comment at a
-// collection's start and the one at its end are both the collection's, the
-// first before the second, and either alone is read as it is.
+// TestContractACollectionsTwoLineCommentsAreOne: the line comment at the
+// start of a collection that holds nothing, and the one at its end, are
+// both the collection's, the first before the second; so are the two of a
+// block mapping key. The one on the line of the bracket that opens a flow
+// collection with entries heads the first of them: it stands before it.
 func TestContractACollectionsTwoLineCommentsAreOne(t *testing.T) {
 	t.Parallel()
 
 	const seq, mapping, scalar = yaml.SequenceNode, yaml.MappingNode, yaml.ScalarNode
 
 	for in, want := range map[string][]commented{
-		"[ # l\n  a] # t\n":                      {{seq, "", "", "# l # t", ""}},
-		"{ # l\n  a: 1} # t\n":                   {{mapping, "", "", "# l # t", ""}},
+		"[ # l\n  a] # t\n":                      {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
+		"{ # l\n  a: 1} # t\n":                   {{mapping, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
 		"[ # l\n] # t\n":                         {{seq, "", "", "# l # t", ""}},
 		"{ # l\n} # t\n":                         {{mapping, "", "", "# l # t", ""}},
-		"k: [ # l\n  a] # t\nj: 1\n":             {{seq, "", "", "# l # t", ""}},
-		"- { # l\n  a: 1} # t\n- z\n":            {{mapping, "", "", "# l # t", ""}},
-		"[[ # l\n  a] # t\n, z]\n":               {{seq, "", "", "# l # t", ""}},
-		"{k: [ # l\n  a] # t\n}\n":               {{seq, "", "", "# l # t", ""}},
-		"[ # l\n  a # e\n] # t\n":                {{seq, "", "", "# l # t", ""}, {scalar, "a", "", "# e", ""}},
+		"k: [ # l\n  a] # t\nj: 1\n":             {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
+		"- { # l\n  a: 1} # t\n- z\n":            {{mapping, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
+		"[[ # l\n  a] # t\n, z]\n":               {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
+		"{k: [ # l\n  a] # t\n}\n":               {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
+		"[ # l\n  a # e\n] # t\n":                {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "# e", ""}},
 		"[ # l\n# c\n] # t\n":                    {{seq, "", "", "# l # t", "# c"}},
-		"? [ # l\n  a] # t\n: v\n":               {{seq, "", "", "# l # t", ""}},
-		"k: !t [ # l\n  a] # t\n":                {{seq, "", "", "# l # t", ""}},
-		"[ # l\n  a] # t\n# f\n":                 {{seq, "", "", "# l # t", "# f"}},
+		"? [ # l\n  a] # t\n: v\n":               {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
+		"k: !t [ # l\n  a] # t\n":                {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
+		"[ # l\n  a] # t\n# f\n":                 {{seq, "", "", "# t", "# f"}, {scalar, "a", "# l", "", ""}},
 		"? !t # k\n  x: 1\n: # v\n  c\n":         {{mapping, "", "", "# k # v", ""}},
 		"- ? !t # k\n    x: 1\n  : # v\n    c\n": {{mapping, "", "", "# k # v", ""}},
 		"? !t # k\n  x: 1\n: # v\n  - c\n":       {{mapping, "", "", "# k # v", ""}},
 		// One alone.
-		"[ # l\n  a]\n":           {{seq, "", "", "# l", ""}},
+		"[ # l\n  a]\n":           {{scalar, "a", "# l", "", ""}},
 		"[a] # t\n":               {{seq, "", "", "# t", ""}},
 		"? !t # k\n  x: 1\n: c\n": {{mapping, "", "", "# k", ""}},
 	} {
@@ -49,30 +51,31 @@ func TestContractACollectionsTwoLineCommentsAreOne(t *testing.T) {
 }
 
 // TestContractACollectionsTwoLineCommentsAreWritten: the two line comments
-// of a collection are written on one line, where either alone is, and the
-// text is written the same again.
+// of a collection are written on one line, where either alone is; the one
+// that heads a flow collection's first entry is written over that entry.
+// The text is written the same again.
 func TestContractACollectionsTwoLineCommentsAreWritten(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"[ # l\n  a] # t\n":                      "[a] # l # t\n",
-		"{ # l\n  a: 1} # t\n":                   "{a: 1} # l # t\n",
+		"[ # l\n  a] # t\n":                      "[\n  # l\n  a] # t\n",
+		"{ # l\n  a: 1} # t\n":                   "{\n  # l\n  a: 1} # t\n",
 		"[ # l\n] # t\n":                         "[] # l # t\n",
 		"{ # l\n} # t\n":                         "{} # l # t\n",
-		"k: [ # l\n  a] # t\nj: 1\n":             "k: [a] # l # t\nj: 1\n",
-		"- { # l\n  a: 1} # t\n- z\n":            "- {a: 1} # l # t\n- z\n",
-		"[[ # l\n  a] # t\n, z]\n":               "[[a], # l # t\n  z]\n",
-		"{k: [ # l\n  a] # t\n}\n":               "{k: [a], # l # t\n}\n",
-		"[ # l\n  a # e\n] # t\n":                "[a, # e\n] # l # t\n",
+		"k: [ # l\n  a] # t\nj: 1\n":             "k: [\n  # l\n  a] # t\nj: 1\n",
+		"- { # l\n  a: 1} # t\n- z\n":            "- {\n  # l\n  a: 1} # t\n- z\n",
+		"[[ # l\n  a] # t\n, z]\n":               "[[\n    # l\n    a], # t\n  z]\n",
+		"{k: [ # l\n  a] # t\n}\n":               "{k: [\n    # l\n    a], # t\n}\n",
+		"[ # l\n  a # e\n] # t\n":                "[\n  # l\n  a, # e\n] # t\n",
 		"[ # l\n# c\n] # t\n":                    "[] # l # t\n# c\n",
-		"? [ # l\n  a] # t\n: v\n":               "? [a]\n: v # l # t\n",
-		"k: !t [ # l\n  a] # t\n":                "k: !t [a] # l # t\n",
-		"[ # l\n  a] # t\n# f\n":                 "[a] # l # t\n# f\n",
+		"? [ # l\n  a] # t\n: v\n":               "? [\n  # l\n  a]\n: v # t\n",
+		"k: !t [ # l\n  a] # t\n":                "k: !t [\n  # l\n  a] # t\n",
+		"[ # l\n  a] # t\n# f\n":                 "[\n  # l\n  a] # t\n# f\n",
 		"? !t # k\n  x: 1\n: # v\n  c\n":         "? !t\n  x: 1\n: c # k # v\n",
 		"- ? !t # k\n    x: 1\n  : # v\n    c\n": "- ? !t\n    x: 1\n  : c # k # v\n",
 		"? !t # k\n  x: 1\n: # v\n  - c\n":       "? !t\n  x: 1 # k # v\n: - c\n",
 		// One alone.
-		"[ # l\n  a]\n":           "[a] # l\n",
+		"[ # l\n  a]\n":           "[\n  # l\n  a]\n",
 		"[a] # t\n":               "[a] # t\n",
 		"? !t # k\n  x: 1\n: c\n": "? !t\n  x: 1\n: c # k\n",
 	} {

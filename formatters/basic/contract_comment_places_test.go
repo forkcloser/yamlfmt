@@ -56,6 +56,14 @@ func placeBases() []string {
 		"%YAML 1.2\n---\na: b\n",
 		"a:\n  b:\n    c: d\ne: f\n",
 		"a:\n  b:\n    - c\n    - d\n",
+		"[\n  a\n  ,\n  b\n]\n",
+		"{\n  a\n  :\n  b\n  ,\n  c: d\n}\n",
+		"- [\n    a,\n    [\n      b\n    ],\n    {\n      c: d\n    }\n  ]\n- e\n",
+		"a: [\n]\nb: {\n}\nc: d\n",
+		"[\n  !t\n  ,\n  &x\n  b\n  ,\n  ? c\n  : d\n]\n",
+		"a: {\n  b: [\n    c\n  ],\n  d: e\n}\nf: g\n",
+		"[\n  a\n  ,\n]\n",
+		"a: {\n  b: c\n  ,\n}\nd: e\n",
 	}
 }
 

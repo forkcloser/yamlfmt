@@ -66,10 +66,10 @@ func TestContractACommentOverAFlowValueIsWrittenInOrder(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"{a:\n#x\n\n#y\n0,\n#v\n\n#z\n}":    "{a:\n  #x\n\n  #y\n  0,\n  #v\n}\n#z\n",
+		"{a:\n#x\n\n#y\n0,\n#v\n\n#z\n}":    "{a:\n  #x\n\n  #y\n  0,\n  #v\n\n  #z\n}\n",
 		"{:\n#x\n\n#y\n0}":                  "{null:\n  #x\n\n  #y\n  0}\n",
-		"[{a:\n\n#x\n\n0\n#v\n\n#z\n}]\n":   "[{a:\n    #x\n    0,\n    #v\n  },\n  #z\n]\n",
-		"[{:\n#\n\n0\n#\n\n#\n} ]":          "[{null:\n    #\n    0,\n    #\n  },\n  #\n]\n",
+		"[{a:\n\n#x\n\n0\n#v\n\n#z\n}]\n":   "[{a:\n    #x\n    0,\n    #v\n\n    #z\n  }]\n",
+		"[{:\n#\n\n0\n#\n\n#\n} ]":          "[{null:\n    #\n    0,\n    #\n\n    #\n  }]\n",
 		"{a:\n\n  # h\n\n  x}\n":            "{a:\n  # h\n  x}\n",
 		"- [\n    # h\n    x]\n":            "- [\n  # h\n  x]\n",
 		"a:\n  # g\n  [\n    # h\n    x]\n": "a:\n  # g\n  [\n  # h\n  x]\n",
