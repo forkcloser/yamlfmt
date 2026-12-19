@@ -1,0 +1,10 @@
+description: "Fork of google/yamlfmt: a YAML formatter CLI and Go library, with LF line endings by default, path-aware excludes and preserved comment columns, tested on Linux, macOS and Windows"
+topics:
+  - cli
+  - fork
+  - formatter
+  - go
+  - golang
+  - linter
+  - yaml
+  - yaml-formatter
