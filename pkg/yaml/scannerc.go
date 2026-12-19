@@ -1733,6 +1733,7 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 			comment := &parser.comments[len(parser.comments)-1]
 			if tokenA.typ == yaml_BLOCK_SEQUENCE_START_TOKEN && tokenB.typ == yaml_BLOCK_ENTRY_TOKEN &&
 				len(comment.line) > 0 && comment.token_mark != tokenB.start_mark &&
+				comment.start_mark.index > tokenB.start_mark.index &&
 				!is_break(parser.buffer, parser.buffer_pos) {
 				// If it was in the prior line, reposition so it becomes a
 				// header of the follow up token. Otherwise, keep it in place
@@ -3653,8 +3654,9 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 		}
 
 		// A dash with no node after it has no line for that node: the
-		// comment is its null entry's own, and stays on the dash's line.
-		bare := false
+		// comment is its null entry's own, and stays on the dash's line. A
+		// start marker's line is the document's.
+		bare := len(parser.tokens) > 0 && parser.tokens[len(parser.tokens)-1].typ == yaml_DOCUMENT_START_TOKEN
 
 		if len(parser.tokens) > 0 && next <= parser.indent {
 			switch parser.tokens[len(parser.tokens)-1].typ { //nolint:exhaustive // the two indicators a node follows
@@ -3672,10 +3674,21 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 		}
 
 		if bare {
+			token_mark := parser.tokens[len(parser.tokens)-1].start_mark
+			marker := parser.tokens[len(parser.tokens)-1].typ == yaml_DOCUMENT_START_TOKEN
+
+			// The marker may be peeked before it starts its document, as
+			// what ends the one before: its comment waits for the token
+			// after it.
+			if marker {
+				token_mark = parser.tokens[len(parser.tokens)-1].end_mark
+			}
+
 			parser.comments = append(parser.comments, yaml_comment_t{
-				token_mark: parser.tokens[len(parser.tokens)-1].start_mark,
+				token_mark: token_mark,
 				start_mark: lines[0].mark,
 				line:       lines[0].text,
+				apart:      marker && !retain && end > 1,
 			})
 
 			if retain {
@@ -3715,6 +3728,12 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 		// The value of an explicit key is awaited whatever closes before
 		// its indicator: a foot of the key's entry is written after it.
 		awaited = last == yaml_DOCUMENT_START_TOKEN || deeper && next > parser.indent || under || indicator(':')
+	}
+
+	// A directive ends no content: what is under it precedes the document.
+	if parser.indicator == yaml_VERSION_DIRECTIVE_TOKEN || parser.indicator == yaml_TAG_DIRECTIVE_TOKEN ||
+		parser.indicator == yaml_RESERVED_DIRECTIVE_TOKEN || parser.indicator == yaml_DOCUMENT_END_TOKEN {
+		awaited = true
 	}
 
 	// The open block collections, the innermost last.

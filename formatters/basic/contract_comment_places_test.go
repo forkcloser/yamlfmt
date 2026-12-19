@@ -66,6 +66,7 @@ func placeBases() []string {
 		"a: {\n  b: c\n  ,\n}\nd: e\n",
 		"- !t\n  - a\n- b\n",
 		"&x\n- a\n- b\n",
+		"---\n- a\n- b\n",
 	}
 }
 

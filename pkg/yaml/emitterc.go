@@ -501,8 +501,16 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 			}
 		}
 
-		emitter.marker_written = !implicit
 		emitter.bare_start = implicit
+
+		// The break of the empty line after the marker's comment is no
+		// text of the comment.
+		emitter.start_apart = bytes.HasSuffix(emitter.line_comment, []byte{'\n'})
+		emitter.line_comment = bytes.TrimSuffix(emitter.line_comment, []byte{'\n'})
+
+		// Nothing of the document before stands over this one's first
+		// comment: the marker does.
+		emitter.leaf_depth = 0
 
 		if !implicit {
 			if !yaml_emitter_write_indent(emitter) {
@@ -513,11 +521,21 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 				return false
 			}
 
+			if !yaml_emitter_process_line_comment(emitter) {
+				return false
+			}
+
 			if emitter.canonical || true {
 				if !yaml_emitter_write_indent(emitter) {
 					return false
 				}
 			}
+		} else {
+			// No marker is written: its line comment heads the content, on
+			// a line of its own, where it is read before the content again.
+			emitter.start_comment = emitter.line_comment
+			emitter.line_comment = nil
+			emitter.line_comment_column = 0
 		}
 
 		// braydonk: Yes I know leaving commented out code in source control
@@ -569,6 +587,18 @@ func yaml_emitter_emit_document_content(emitter *yaml_emitter_t, event *yaml_eve
 	emitter.root_block_mapping = event.typ == yaml_MAPPING_START_EVENT &&
 		event.mapping_style() != yaml_FLOW_MAPPING_STYLE
 
+	// The first line of a block collection with no head, tag or anchor is
+	// its first entry's, and so is a comment over it: the entry places it.
+	block := event.typ == yaml_SEQUENCE_START_EVENT && event.sequence_style() != yaml_FLOW_SEQUENCE_STYLE &&
+		!yaml_emitter_check_empty_sequence(emitter) ||
+		event.typ == yaml_MAPPING_START_EVENT && event.mapping_style() != yaml_FLOW_MAPPING_STYLE &&
+			!yaml_emitter_check_empty_mapping(emitter)
+	bare := len(emitter.head_comment) == 0 && len(event.anchor) == 0 && (len(event.tag) == 0 || event.implicit)
+
+	if !(block && bare) && !yaml_emitter_place_start_comment(emitter) {
+		return false
+	}
+
 	if !yaml_emitter_set_head_apart_from_nested(emitter) {
 		return false
 	}
@@ -587,6 +617,40 @@ func yaml_emitter_emit_document_content(emitter *yaml_emitter_t, event *yaml_eve
 
 	if !yaml_emitter_process_foot_comment(emitter) {
 		return false
+	}
+
+	return true
+}
+
+// yaml_emitter_place_start_comment puts the line comment of a start marker
+// that was not written before the head of the node about to be written,
+// the first of the document that has a line, as its first block, and keeps
+// the empty line that followed the comment: between the two blocks, or
+// after a written marker's line. It does so once a document.
+func yaml_emitter_place_start_comment(emitter *yaml_emitter_t) bool {
+	comment, apart := emitter.start_comment, emitter.start_apart
+	emitter.start_comment, emitter.start_apart = nil, false
+
+	switch {
+	case len(comment) == 0:
+		// The marker is written, its comment with it.
+		return !apart || len(emitter.head_comment) == 0 || put_break(emitter)
+	case len(emitter.head_comment) == 0 && apart:
+		// Apart from the content it is written as a document's head is,
+		// at no indent, and read as one.
+		indent := emitter.indent
+		emitter.indent = 0
+		written := yaml_emitter_write_indent(emitter) && yaml_emitter_write_comment(emitter, comment) &&
+			put_break(emitter)
+		emitter.indent = indent
+
+		return written
+	case len(emitter.head_comment) == 0:
+		emitter.head_comment = comment
+	case apart:
+		emitter.head_comment = append(append(comment, "\n\n"...), emitter.head_comment...)
+	default:
+		emitter.head_comment = append(append(comment, '\n'), emitter.head_comment...)
 	}
 
 	return true
@@ -673,8 +737,6 @@ func yaml_emitter_write_flow_end_indent(emitter *yaml_emitter_t, entries int) bo
 
 // Expect a flow item node.
 func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_event_t, first, trail bool) bool {
-	emitter.marker_written = false
-
 	if first {
 		if !yaml_emitter_write_indicator(emitter, []byte{'['}, true, true, false) {
 			return false
@@ -780,8 +842,6 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 
 // Expect a flow key node.
 func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_event_t, first, trail bool) bool {
-	emitter.marker_written = false
-
 	if first {
 		if !yaml_emitter_write_indicator(emitter, []byte{'{'}, true, true, false) {
 			return false
@@ -1026,6 +1086,10 @@ func yaml_emitter_emit_block_sequence_item(emitter *yaml_emitter_t, event *yaml_
 		return false
 	}
 
+	if first && !yaml_emitter_place_start_comment(emitter) {
+		return false
+	}
+
 	if first && !yaml_emitter_write_document_head_of_item(emitter) {
 		return false
 	}
@@ -1133,26 +1197,20 @@ func yaml_emitter_write_document_head_of_item(emitter *yaml_emitter_t) bool {
 
 // yaml_emitter_set_head_apart_from_nested has an empty line written before
 // an entry's head comment when the leaf last written lies deeper than the
-// entry, the end of a nested block, or when the comment is the first thing
-// after a written document marker. Adjacent to a nested block at the
+// entry, the end of a nested block. Adjacent to a nested block at the
 // entry's indent the comment reads back as the block's foot, dedented, and
-// on the line after a marker as the prior document's foot; either moved
-// there on the next pass. The empty line keeps it the entry's head; the
-// indent's write puts it, as it does after a foot.
+// moved there on the next pass. The empty line keeps it the entry's head;
+// the indent's write puts it, as it does after a foot.
 func yaml_emitter_set_head_apart_from_nested(emitter *yaml_emitter_t) bool {
 	if len(emitter.head_comment) == 0 {
 		return true
 	}
 
-	after_marker := emitter.marker_written
-	emitter.marker_written = false
-
 	// After a block scalar with keep chomping the empty line would be the
 	// scalar's content, and the scalar ends with one of its own.
 	// A foot written first stands between the two, with its own empty line
 	// after it.
-	if !after_marker &&
-		(emitter.keep_chomped || emitter.leaf_depth <= len(emitter.indents) || len(emitter.tail_comment) > 0) {
+	if emitter.keep_chomped || emitter.leaf_depth <= len(emitter.indents) || len(emitter.tail_comment) > 0 {
 		return true
 	}
 
@@ -1234,6 +1292,10 @@ func yaml_emitter_emit_block_mapping_key(emitter *yaml_emitter_t, event *yaml_ev
 			return false
 		}
 	} else if !yaml_emitter_process_ended_foot(emitter) {
+		return false
+	}
+
+	if first && !yaml_emitter_place_start_comment(emitter) {
 		return false
 	}
 
@@ -1538,7 +1600,6 @@ func yaml_emitter_emit_node(emitter *yaml_emitter_t, event *yaml_event_t,
 // Expect ALIAS.
 func yaml_emitter_emit_alias(emitter *yaml_emitter_t) bool {
 	emitter.leaf_depth = len(emitter.indents)
-	emitter.marker_written = false
 	emitter.explicit_value_open = false
 
 	if !yaml_emitter_process_anchor(emitter) {
@@ -1561,7 +1622,6 @@ func yaml_emitter_emit_alias(emitter *yaml_emitter_t) bool {
 // Expect SCALAR.
 func yaml_emitter_emit_scalar(emitter *yaml_emitter_t, event *yaml_event_t) bool {
 	emitter.leaf_depth = len(emitter.indents)
-	emitter.marker_written = false
 	emitter.explicit_value_open = false
 
 	if !yaml_emitter_select_scalar_style(emitter, event) {
@@ -2151,6 +2211,7 @@ func yaml_emitter_analyze_directives(emitter *yaml_emitter_t, directives []yaml_
 // its marker.
 func yaml_emitter_write_directives(emitter *yaml_emitter_t, directives []yaml_directive_t) bool {
 	head_comment := emitter.head_comment
+	line_comment, line_comment_column := emitter.line_comment, emitter.line_comment_column
 
 	for i := range directives {
 		directive := &directives[i]
@@ -2177,6 +2238,7 @@ func yaml_emitter_write_directives(emitter *yaml_emitter_t, directives []yaml_di
 	}
 
 	emitter.head_comment = head_comment
+	emitter.line_comment, emitter.line_comment_column = line_comment, line_comment_column
 
 	return true
 }

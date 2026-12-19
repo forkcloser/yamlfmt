@@ -552,6 +552,10 @@ type yaml_parser_t struct {
 	// from a later one unfolded with it.
 	line_comment_lines []int
 
+	// line_comment_apart is whether an empty line follows the pending line
+	// comment of a start marker, where empty lines are not retained.
+	line_comment_apart bool
+
 	comments      []yaml_comment_t // The folded comments for all parsed tokens
 	comments_head int
 	comments_run  int // The first of the comments the scan for the next token read.
@@ -627,6 +631,9 @@ type yaml_comment_t struct {
 	// closes with, the one whose end takes it.
 	leveled bool
 	level   int
+
+	// apart says an empty line follows the line comment of a start marker.
+	apart bool
 }
 
 // Emitter Definitions
@@ -770,14 +777,14 @@ type yaml_emitter_t struct {
 	// the node's foot and the document's read back as one another, and are
 	// written alike, adjacent.
 	root_block_mapping bool
-	// marker_written is whether the current document opened with a written
-	// marker and nothing has been written since; the first head comment
-	// after it is set apart by an empty line, since on the line after the
-	// marker it reads back as the prior document's foot.
-	marker_written bool
 	// bare_start is whether the current document opened with no marker and
 	// no anchor or tag of a root collection is written on a line of its own.
 	bare_start bool
+	// start_comment is the line comment of a start marker that was not
+	// written, which heads the document's content; start_apart is whether
+	// an empty line follows the marker's line comment, written or not.
+	start_comment []byte
+	start_apart   bool
 	// explicit_value_open is whether the last thing written is the value
 	// indicator of an explicit key, `? key` then `:` on its own line, which
 	// counts as indentation so a value follows on its line; a head comment

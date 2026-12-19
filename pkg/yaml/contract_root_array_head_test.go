@@ -66,7 +66,7 @@ func TestContractAnIndentedRootSequencesFirstHeadIsWrittenOnce(t *testing.T) {
 		"-\n\n  # a\n\n  # b\n  x: 1\n":   "  - # a\n\n    # b\n    x: 1\n",
 		"- x\n-\n\n  # a\n\n  # b\n  v\n": "  - x\n  # a\n\n  # b\n  - v\n",
 		// A marker, a tag or an anchor before the first item.
-		"k: 1\n---\n-\n\n  # a\n\n  # b\n  v\n": "k: 1\n---\n\n  # a\n\n  # b\n  - v\n",
+		"k: 1\n---\n-\n\n  # a\n\n  # b\n  v\n": "k: 1\n---\n  # a\n\n  # b\n  - v\n",
 		"!t\n-\n\n  # a\n\n  # b\n  v\n":        "  !t\n  # a\n\n  # b\n  - v\n",
 		"&x\n-\n\n  # a\n\n  # b\n  v\n":        "  &x\n  # a\n\n  # b\n  - v\n",
 		"!t # c\n-\n\n  # a\n\n  # b\n  v\n":    "  !t # c\n  # a\n\n  # b\n  - v\n",

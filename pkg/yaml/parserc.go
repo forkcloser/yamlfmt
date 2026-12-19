@@ -122,6 +122,7 @@ func yaml_parser_unfold_comments(parser *yaml_parser_t, token *yaml_token_t) {
 			// it may be on.
 			parser.line_comment_lines = append(parser.line_comment_lines, comment.start_mark.line)
 			parser.line_comment = append(parser.line_comment, comment.line...)
+			parser.line_comment_apart = parser.line_comment_apart || comment.apart
 		}
 
 		*comment = yaml_comment_t{}
@@ -408,6 +409,24 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		}
 		parser.head_comment = []byte{}
 		skip_token(parser)
+
+		// The comment on the marker's line is scanned with the token after
+		// the marker. After content on that line it is the content's.
+		next := peek_token(parser)
+		if next == nil {
+			return false
+		}
+
+		if next.start_mark.line > end_mark.line || next.typ == yaml_STREAM_END_TOKEN {
+			yaml_parser_take_properties_line_comment(parser, event, true, end_mark.line)
+
+			// As a head does, it keeps the break of the empty line after it.
+			if parser.line_comment_apart && len(event.line_comment) > 0 {
+				event.line_comment = append(event.line_comment, '\n')
+			}
+		}
+
+		parser.line_comment_apart = false
 	} else {
 		// Parse the stream end.
 		parser.state = yaml_PARSE_END_STATE
