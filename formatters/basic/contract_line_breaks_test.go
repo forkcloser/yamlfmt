@@ -596,7 +596,7 @@ func TestContractRetainLineBreaksMovesNoCommentWhereNoLineIsEmpty(t *testing.T) 
 // TestContractRetainLineBreaksKeepsTheEmptyLineOverAnAnchorLine: an empty
 // line over a block collection whose anchor or tag stands alone on its
 // line, after a dash or at the start, is written over that line, not
-// under it. One between the dash or the question mark and that line is
+// under it, and so is a comment over that line. One between the dash or the question mark and that line is
 // written over them too, as it is before a scalar.
 func TestContractRetainLineBreaksKeepsTheEmptyLineOverAnAnchorLine(t *testing.T) {
 	t.Parallel()
@@ -606,10 +606,10 @@ func TestContractRetainLineBreaksKeepsTheEmptyLineOverAnAnchorLine(t *testing.T)
 		"- x\n\n- !t\n  - y\n":                       "- x\n\n- !t\n  - y\n",
 		"k:\n- x\n\n- &an !t\n  y: 2\n":              "k:\n  - x\n\n  - &an !t\n    y: 2\n",
 		"\n&an\ny: 2\n":                              "\n&an\ny: 2\n",
-		"a:\n  - x: 1\n\n  # c\n  - &an\n    y: 2\n": "a:\n  - x: 1\n\n  - &an\n    # c\n    y: 2\n",
+		"a:\n  - x: 1\n\n  # c\n  - &an\n    y: 2\n": "a:\n  - x: 1\n\n  # c\n  - &an\n    y: 2\n",
 		"- x: 1\n\n- &an\n\n  y: 2\n":                "- x: 1\n\n- &an\n\n  y: 2\n",
 		"- x\n\n- &an # c\n  !t # d\n  - y\n":        "- x\n\n- &an !t # c\n  # d\n  - y\n",
-		"- x\n\n# h\n- &an # c\n  !t # d\n  - y\n":   "- x\n\n- &an !t # c\n  # h\n  # d\n  - y\n",
+		"- x\n\n# h\n- &an # c\n  !t # d\n  - y\n":   "- x\n\n# h\n- &an !t # c\n  # d\n  - y\n",
 		"- x\n-\n\n  &a\n\n  b: 1\n":                 "- x\n\n- &a\n\n  b: 1\n",
 		"z: 1\n?\n\n  !t\n  - a\n: c\n":              "z: 1\n\n? !t\n  - a\n: c\n",
 	} {

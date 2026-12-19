@@ -64,6 +64,8 @@ func placeBases() []string {
 		"a: {\n  b: [\n    c\n  ],\n  d: e\n}\nf: g\n",
 		"[\n  a\n  ,\n]\n",
 		"a: {\n  b: c\n  ,\n}\nd: e\n",
+		"- !t\n  - a\n- b\n",
+		"&x\n- a\n- b\n",
 	}
 }
 
@@ -180,7 +182,8 @@ func isContent(line string) bool {
 
 // atALevel is whether every comment on a line of its own stands at the
 // column of a collection that is open there: under a key whose value
-// starts on a later line, the value's column; anywhere else, a column
+// starts on a later line, or a dash or a question mark whose node does,
+// the column of that value or node; anywhere else, a column
 // from that of the content after it to that of the collection the content
 // before it is in, and no deeper than a comment between that content and it.
 func atALevel(document string) bool {
@@ -200,10 +203,10 @@ func atALevel(document string) bool {
 		for before := at - 1; before >= 0; before-- {
 			if isContent(lines[before]) {
 				high = levelOf(lines[before])
-				underKey = strings.HasSuffix(
-					strings.TrimRight(properties.ReplaceAllString(lines[before], ""), " "),
-					":",
-				)
+				// A dash or a question mark whose node starts on a later
+				// line awaits it as a key does its value.
+				bare := strings.TrimRight(properties.ReplaceAllString(lines[before], ""), " ")
+				underKey = strings.HasSuffix(bare, ":") || strings.HasSuffix(bare, "-") || strings.HasSuffix(bare, "?")
 
 				break
 			}

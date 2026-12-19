@@ -97,10 +97,10 @@ func TestContractRetainedEmptyLinesAreLinesOfComments(t *testing.T) {
 		{"a:\n  b:\n    c: 1\n\n  # x\nd: 1\n", []string{"b foot \"\\x00\\n# x\""}},
 		{"a:\n  b: 1\n\n# end\n", []string{"a foot \"\\x00\\n# end\""}},
 		{"a:\n  b: 1\n\n# end", []string{"a foot \"\\x00\\n# end\""}},
-		// Over a collection's anchor or tag line it stays the collection's:
-		// the comment after it goes on to the first entry alone.
+		// Over a collection's anchor or tag line it stays the collection's,
+		// with the comment after it.
 		{"- x\n\n- &an\n  - y\n", []string{" head \"\\x00\""}},
-		{"- x: 1\n\n\n# c\n- !t\n  y: 2\n", []string{" head \"\\x00\\n\\x00\"", "y head \"# c\""}},
+		{"- x: 1\n\n\n# c\n- !t\n  y: 2\n", []string{" head \"\\x00\\n\\x00\\n# c\""}},
 		// Lines of a scalar.
 		{"a: |+\n  x\n\n\nb: 2\n", nil},
 		{"a: |\n  x\n\n  y\nb: 2\n", nil},

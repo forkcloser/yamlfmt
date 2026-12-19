@@ -106,7 +106,7 @@ func TestContractAPropertiesLineCommentStaysOnItsLine(t *testing.T) {
 		"k: !!seq # t\n &x # k\n- a\n":          "k: &x !!seq # t\n  # k\n  - a\n",
 		"k: !!seq # t\n &x\n- a\n":              "k: &x !!seq # t\n  - a\n",
 		"k: !!seq\n &x # k\n- a\n":              "k: &x !!seq # k\n  - a\n",
-		"k:\n # h\n !!seq # t\n &x # k\n- a\n":  "k: &x !!seq # t\n  # h\n  # k\n  - a\n",
+		"k:\n # h\n !!seq # t\n &x # k\n- a\n":  "k:\n  # h\n  &x !!seq # t\n  # k\n  - a\n",
 		"k: !!seq # t\n &x # k\n# i\n- a # l\n": "k: &x !!seq # t\n  # k\n  # i\n  - a # l\n",
 	} {
 		out := written(t, in, asRead)
