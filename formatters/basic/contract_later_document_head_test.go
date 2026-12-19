@@ -28,7 +28,7 @@ func TestContractALaterDocumentsHeadCommentAroundAnEmptyDocument(t *testing.T) {
 			"---\n---\n...\n# c\n---\nb: 1\n...\n# d\n---\nc: 1\n",
 			"# z\n---\n...\n# c\n---\nb: 1\n",
 			// A comment of the last key before the end marker.
-			"a: 1\n# f\n\n...\n# c\n---\n",
+			"a: 1\n# f\n...\n# c\n---\n",
 			// What comes before an empty line in a comment that starts
 			// right after the end marker is the foot of the document
 			// before: an empty line after the marker keeps it whole.

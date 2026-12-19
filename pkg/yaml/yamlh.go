@@ -554,6 +554,15 @@ type yaml_parser_t struct {
 
 	comments      []yaml_comment_t // The folded comments for all parsed tokens
 	comments_head int
+	comments_run  int // The first of the comments the scan for the next token read.
+
+	// indicator is the type of the last token scanned that is no property
+	// of a node, no tag and no anchor.
+	indicator yaml_token_type_t
+
+	// indentless_first is whether the next entry of an indentless sequence
+	// is its first.
+	indentless_first bool
 
 	// Scanner stuff
 
@@ -613,6 +622,11 @@ type yaml_comment_t struct {
 	head []byte
 	line []byte
 	foot []byte
+
+	// leveled says level is set: the column of the block collection a foot
+	// closes with, the one whose end takes it.
+	leveled bool
+	level   int
 }
 
 // Emitter Definitions
@@ -750,11 +764,6 @@ type yaml_emitter_t struct {
 	// the node's foot and the document's read back as one another, and are
 	// written alike, adjacent.
 	root_block_mapping bool
-	// foot_ends_document is whether the last thing written of the document
-	// that ended is a comment at no indent that is a key's foot and not the
-	// document's: a marker written on the next line would make it the
-	// document's, which is written after an empty line on the next pass.
-	foot_ends_document bool
 	// marker_written is whether the current document opened with a written
 	// marker and nothing has been written since; the first head comment
 	// after it is set apart by an empty line, since on the line after the
@@ -778,12 +787,9 @@ type yaml_emitter_t struct {
 	// deeper than a root collection's entry would read back as that leaf's
 	// collection's, at its indent.
 	leaf_depth int
-	// block_leaf_indent is the indent of the line of the last scalar, alias
-	// or flow collection written in block context.
-	block_leaf_indent int
 	// ended_foot is the foot comment of a block collection that ended below
-	// the root, until the enclosing collection's next entry or the root
-	// collection's end.
+	// the root, until the next entry or the end of the collection that
+	// holds it, at whose indent it is written.
 	ended_foot []byte
 	// empty_value says the last thing written was an empty plain scalar, a
 	// key's value written as nothing: a comment after it reads back as the

@@ -4,7 +4,6 @@
 package yaml_test
 
 import (
-	"bytes"
 	"errors"
 	"io"
 	"strings"
@@ -38,87 +37,38 @@ func nodes(t *testing.T, in string) []*yaml.Node {
 	}
 }
 
-// TestContractAKeysFootBeforeAMarkerStaysTheKeys: a comment at no indent
-// right after the last entry of a root mapping is that entry's when an
-// empty line stands between it and the next document's marker, and the
-// document's when none does. The empty line is written, where the marker
-// followed the comment and the next pass wrote the comment as the
-// document's, after an empty line.
+// TestContractAKeysFootBeforeAMarkerStaysTheKeys: a comment right under
+// the last entry of a root mapping is that entry's, with or without an
+// empty line between it and the next document's marker, and is written
+// right under the entry, the marker on the next line; one that an empty
+// line sets apart from the entry is the document's, and stays apart.
 func TestContractAKeysFootBeforeAMarkerStaysTheKeys(t *testing.T) {
 	t.Parallel()
 
-	for _, in := range []string{
-		"a: 1\n# c\n\n---\nb:\n",
-		"a: 1\n# c\n\n---\nb: 2\n",
-		"a: [x]\n# c\n\n---\nb:\n",
-		"a:\n    - x\n# c\n\n---\nb:\n",
-		"a:\n    b: 1\n# c\n\n---\nb:\n",
-		"a: 1\n# c\n\n---\nb: 1\n# d\n\n---\nc: 1\n# e\n",
+	for in, want := range map[string]string{
+		"a: 1\n# c\n\n---\nb:\n":                      "a: 1\n# c\n---\nb:\n",
+		"a: 1\n# c\n---\nb: 2\n":                      "a: 1\n# c\n---\nb: 2\n",
+		"a: [x]\n# c\n\n---\nb:\n":                    "a: [x]\n# c\n---\nb:\n",
+		"a:\n    - x\n# c\n---\nb:\n":                 "a:\n    - x\n# c\n---\nb:\n",
+		"a:\n    b: 1\n# c\n\n---\nb:\n":              "a:\n    b: 1\n# c\n---\nb:\n",
+		"a: 1\n# c\n---\nb: 1\n# d\n---\nc: 1\n# e\n": "a: 1\n# c\n---\nb: 1\n# d\n---\nc: 1\n# e\n",
 		// The document's foot, a nested key's, and a root that is no
 		// mapping: as they were written.
-		"a: 1\n\n# c\n---\nb:\n",
-		"a: 1\n# c\n\n# d\n---\nb:\n",
-		"a:\n    b: 1\n    # c\n---\nb:\n",
-		"- a\n# c\n---\n- b\n",
-		// No empty line ends the stream.
-		"a: 1\n# c\n",
-		"a: 1\n---\nb: 1\n# c\n",
+		"a: 1\n\n# c\n---\nb:\n":           "a: 1\n\n# c\n---\nb:\n",
+		"a: 1\n# c\n\n# d\n---\nb:\n":      "a: 1\n# c\n\n# d\n---\nb:\n",
+		"a:\n    b: 1\n    # c\n---\nb:\n": "a:\n    b: 1\n    # c\n---\nb:\n",
+		"- a\n# c\n---\n- b\n":             "- a\n# c\n---\n- b\n",
+		// The stream's end.
+		"a: 1\n# c\n":            "a: 1\n# c\n",
+		"a: 1\n---\nb: 1\n# c\n": "a: 1\n---\nb: 1\n# c\n",
 	} {
-		if got := rewritten(t, in); got != in {
-			t.Errorf("%q was written as %q", in, got)
+		got := rewritten(t, in)
+		if got != want {
+			t.Errorf("%q was written as %q, want %q", in, got, want)
 		}
-	}
-}
 
-// TestContractAMarkerWrittenOutsideTheEncoder: the encoder says whether a
-// marker its caller writes next needs an empty line before it, once, and
-// then writes none before its own.
-func TestContractAMarkerWrittenOutsideTheEncoder(t *testing.T) {
-	t.Parallel()
-
-	var (
-		out     bytes.Buffer
-		encoder = yaml.NewEncoder(&out)
-		read    = nodes(t, "a: 1\n# c\n\n---\nb: 1\n---\nc: 1\n# d\n")
-	)
-
-	if len(read) != 3 {
-		t.Fatalf("%d documents were read", len(read))
-	}
-
-	if encoder.OutsideMarker() {
-		t.Error("an empty line before a marker that opens the stream")
-	}
-
-	if err := encoder.Encode(read[0]); err != nil {
-		t.Fatal(err)
-	}
-
-	if !encoder.OutsideMarker() {
-		t.Error("no empty line between a key's comment and a marker")
-	}
-
-	if encoder.OutsideMarker() {
-		t.Error("an empty line before a second marker")
-	}
-
-	if err := encoder.Encode(read[1]); err != nil {
-		t.Fatal(err)
-	}
-
-	if encoder.OutsideMarker() {
-		t.Error("an empty line between a value and a marker")
-	}
-
-	if err := encoder.Encode(read[2]); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := encoder.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if want := "a: 1\n# c\n---\nb: 1\n---\nc: 1\n# d\n"; out.String() != want {
-		t.Errorf("written as %q, want %q", out.String(), want)
+		if again := rewritten(t, got); again != got {
+			t.Errorf("%q was written as %q, and that as %q", in, got, again)
+		}
 	}
 }

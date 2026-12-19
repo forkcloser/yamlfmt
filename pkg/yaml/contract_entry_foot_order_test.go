@@ -45,30 +45,32 @@ func footsOf(t *testing.T, text string) string {
 // TestContractAnEntrysFootCommentsAreItsKeysInTheirOrder: the comments
 // after a mapping entry are its key's foot: the key's own, the value's,
 // the one read at the next key and the one read at the mapping's end, in
-// the order of the text. None replaces another.
+// the order of the text. None replaces another. In a block mapping the
+// comment between a key and the indicator of a value that follows stands
+// before that value: it heads it, and is no foot.
 func TestContractAnEntrysFootCommentsAreItsKeysInTheirOrder(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
 		// The key's own and the value's.
-		"? a\n# m\n\n: 1\n# n\n":             "[8 a # m\n# n]",
-		"? a\n# m\n\n: 1\n# n\n\nb: 2\n":     "[8 a # m\n# n]",
-		"? a\n# m\n\n: [x]\n# n\n\nb: 2\n":   "[8 a # m\n# n]",
+		"? a\n# m\n\n: 1\n# n\n":             "[8 a # n]",
+		"? a\n# m\n\n: 1\n# n\n\nb: 2\n":     "[8 a # n]",
+		"? a\n# m\n\n: [x]\n# n\n\nb: 2\n":   "[8 a # n]",
 		"{a\n# m\n\n: 1\n# n\n}\n":           "[8 a # m\n# n]",
 		"{a\n# m\n\n:\n# n\n}\n":             "[8 a # m\n# n]",
 		"[? a\n# m\n\n: 1\n# n\n]\n":         "[8 a # m\n# n]",
 		"[{0\n#\n\n:\n#\n} ]":                "[8 0 #\n#]",
-		"? a\n# m\n\n? b\n# n\n\n: 1\n# o\n": "[8 a # m][8 b # n\n# o]",
+		"? a\n# m\n\n? b\n# n\n\n: 1\n# o\n": "[8 a # m][8 b # o]",
 		// The key's own and the one read at the next key.
 		"? a\n# m\n\n:\n# n\n\nb: 2\n":           "[8 a # m\n# n]",
-		"? a\n# m\n\n:\n  - x\n# n\n\nb: 2\n":    "[8 a # m\n# n]",
-		"? a\n# m\n\n:\n  x: 1\n# n\n\nb: 2\n":   "[8 a # m\n# n]",
+		"? a\n# m\n\n:\n  - x\n# n\n\nb: 2\n":    "[8 a # n]",
+		"? a\n# m\n\n:\n  x: 1\n# n\n\nb: 2\n":   "[8 a # n]",
 		"- ? a\n  # m\n\n  :\n  # n\n\n  b: 2\n": "[8 a # m\n# n]",
 		// The key's own and the one read at the mapping's end.
 		"? a\n# m\n\n:\n# n\n":               "[8 a # m\n# n]",
-		"? a\n# m\n\n:\n  - x\n  # v\n# n\n": "[8 a # m\n# n][8 x # v]",
+		"? a\n# m\n\n:\n  - x\n  # v\n# n\n": "[8 a # n][8 x # v]",
 		// One alone.
-		"? a\n# m\n\n: 1\n":      "[8 a # m]",
+		"? a\n# m\n\n: 1\n":      "",
 		"a: 1\n# n\n\nb: 2\n":    "[8 a # n]",
 		"a:\n# n\n\nb: 2\n":      "[8 a # n]",
 		"a: 1\nb: 2\n# n\n":      "[8 b # n]",
@@ -83,28 +85,29 @@ func TestContractAnEntrysFootCommentsAreItsKeysInTheirOrder(t *testing.T) {
 }
 
 // TestContractAnEntrysFootCommentsAreWrittenInTheirOrder: the comment
-// between a key and its value indicator, before an empty line, is written
-// after the entry and before the comment that follows the value, and the
-// text is written the same again.
+// between a key and its value indicator is written between the two in a
+// block mapping, over the value, and in a flow mapping after the entry,
+// before the comment that follows the value; the text is written the same
+// again.
 func TestContractAnEntrysFootCommentsAreWrittenInTheirOrder(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"? a\n# m\n\n: 1\n# n\n":                 "a: 1\n# m\n# n\n",
-		"? a\n# m\n\n: 1\n# n\n\nb: 2\n":         "a: 1\n# m\n# n\n\nb: 2\n",
-		"? a\n# m\n\n: [x]\n# n\n\nb: 2\n":       "a: [x]\n# m\n# n\n\nb: 2\n",
-		"? a\n# m\n\n: 1\n# n\n\n# o\nb: 2\n":    "a: 1\n# m\n# n\n\n# o\nb: 2\n",
+		"? a\n# m\n\n: 1\n# n\n":                 "a:\n  # m\n  1\n# n\n",
+		"? a\n# m\n\n: 1\n# n\n\nb: 2\n":         "a:\n  # m\n  1\n# n\n\nb: 2\n",
+		"? a\n# m\n\n: [x]\n# n\n\nb: 2\n":       "a:\n  # m\n  [x]\n# n\n\nb: 2\n",
+		"? a\n# m\n\n: 1\n# n\n\n# o\nb: 2\n":    "a:\n  # m\n  1\n# n\n\n# o\nb: 2\n",
 		"? a\n# m\n\n:\n# n\n\nb: 2\n":           "a:\n# m\n# n\n\nb: 2\n",
-		"? a\n# m\n\n:\n  - x\n# n\n\nb: 2\n":    "a:\n  - x\n# m\n# n\n\nb: 2\n",
-		"? a\n# m\n\n:\n  x: 1\n# n\n\nb: 2\n":   "a:\n  x: 1\n# m\n# n\n\nb: 2\n",
+		"? a\n# m\n\n:\n  - x\n# n\n\nb: 2\n":    "a:\n  # m\n  - x\n# n\n\nb: 2\n",
+		"? a\n# m\n\n:\n  x: 1\n# n\n\nb: 2\n":   "a:\n  # m\n  x: 1\n# n\n\nb: 2\n",
 		"- ? a\n  # m\n\n  :\n  # n\n\n  b: 2\n": "- a:\n  # m\n  # n\n\n  b: 2\n",
 		"? a\n# m\n\n:\n# n\n":                   "a:\n\n# m\n# n\n",
-		"? a\n# m\n\n:\n  - x\n  # v\n# n\n":     "a:\n  - x\n  # v\n# m\n# n\n",
+		"? a\n# m\n\n:\n  - x\n  # v\n# n\n":     "a:\n  # m\n  - x\n  # v\n# n\n",
 		"{a\n# m\n\n: 1\n# n\n}\n":               "{a: 1,\n  # m\n  # n\n}\n",
 		"{a\n# m\n\n:\n# n\n}\n":                 "{a: null,\n  # m\n  # n\n}\n",
 		"[? a\n# m\n\n: 1\n# n\n]\n":             "[{a: 1,\n    # m\n    # n\n  }]\n",
 		"[{0\n#\n\n:\n#\n} ]":                    "[{0: null,\n    #\n    #\n  }]\n",
-		"? a\n# m\n\n? b\n# n\n\n: 1\n# o\n":     "a:\n# m\n\nb: 1\n# n\n# o\n",
+		"? a\n# m\n\n? b\n# n\n\n: 1\n# o\n":     "a:\n# m\n\nb:\n  # n\n  1\n# o\n",
 	} {
 		out := written(t, in, asRead)
 		if out != want {

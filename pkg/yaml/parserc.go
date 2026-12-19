@@ -739,21 +739,11 @@ func yaml_parser_set_event_comments(parser *yaml_parser_t, event *yaml_event_t) 
 
 // yaml_parser_take_dash_line_head gives a null entry the comment on its own
 // dash's line. A bare dash takes no line comment, so the scanner queues the
-// comment as a head for whatever follows, or, when the content after it is
-// dedented, as a foot stamped with the dash's own mark. Still queued when
-// the entry ends its sequence, the head waited for the token after it, the
-// enclosing key's foot or the document's; the foot, unfolded at the dash,
-// went to the enclosing key. Either heads the entry, as the emitter writes a
-// null entry's line comment, and reads back as its head.
-func yaml_parser_take_dash_line_head(parser *yaml_parser_t, event *yaml_event_t, line, dash int) {
-	if own := yaml_parser_take_foot_stamped_at(parser, dash, line); len(own) > 0 {
-		if len(event.head_comment) > 0 {
-			event.head_comment = append(append([]byte(nil), event.head_comment...), '\n')
-		}
-
-		event.head_comment = append(event.head_comment, own...)
-	}
-
+// comment as a head for whatever follows. Still queued when the entry ends
+// its sequence, it waited for the token after it, the enclosing key's foot
+// or the document's. It heads the entry, as the emitter writes a null
+// entry's line comment, and reads back as its head.
+func yaml_parser_take_dash_line_head(parser *yaml_parser_t, event *yaml_event_t, line int) {
 	for parser.comments_head < len(parser.comments) {
 		comment := &parser.comments[parser.comments_head]
 		if len(comment.head) == 0 || comment.start_mark.line != line {
@@ -769,16 +759,6 @@ func yaml_parser_take_dash_line_head(parser *yaml_parser_t, event *yaml_event_t,
 		*comment = yaml_comment_t{}
 		parser.comments_head++
 	}
-}
-
-// yaml_parser_take_foot_stamped_at removes from the pending foot comments
-// the ones stamped with the token at index and starting on line, the
-// token's own line, and returns them as one. A foot on the line after the
-// token, stamped the same, is the token's and stays.
-func yaml_parser_take_foot_stamped_at(parser *yaml_parser_t, index, line int) []byte {
-	return yaml_parser_take_foot_where(parser, func(m yaml_foot_mark_t) bool {
-		return m.mark.index == index && m.line == line
-	})
 }
 
 // yaml_parser_take_foot_where removes from the pending foot comments the
@@ -1101,6 +1081,7 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 	if indentless_sequence && token.typ == yaml_BLOCK_ENTRY_TOKEN {
 		end_mark = token.end_mark
 		parser.state = yaml_PARSE_INDENTLESS_SEQUENCE_ENTRY_STATE
+		parser.indentless_first = true
 
 		*event = yaml_event_t{
 			typ:        yaml_SEQUENCE_START_EVENT,
@@ -1349,7 +1330,6 @@ func yaml_parser_parse_block_sequence_entry(parser *yaml_parser_t, event *yaml_e
 
 	if token.typ == yaml_BLOCK_ENTRY_TOKEN {
 		mark := token.end_mark
-		dash := token.start_mark.index
 		prior_head_len := len(parser.head_comment)
 		skip_token(parser)
 		yaml_parser_split_stem_comment(parser, prior_head_len, false)
@@ -1373,7 +1353,7 @@ func yaml_parser_parse_block_sequence_entry(parser *yaml_parser_t, event *yaml_e
 			// The peek above may have unfolded the next token's comments
 			// behind them, which stay pending.
 			yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
-			yaml_parser_take_dash_line_head(parser, event, mark.line, dash)
+			yaml_parser_take_dash_line_head(parser, event, mark.line)
 
 			return true
 		}
@@ -1424,9 +1404,26 @@ func yaml_parser_parse_indentless_sequence_entry(parser *yaml_parser_t, event *y
 		return false
 	}
 
+	first := parser.indentless_first
+	parser.indentless_first = false
+
+	// As in a block sequence: a foot pending at a later entry and stamped
+	// before it is the prior entry's.
+	if !first && token.typ == yaml_BLOCK_ENTRY_TOKEN {
+		if prior := yaml_parser_take_prior_foot_comment(parser, token.start_mark.index); len(prior) > 0 {
+			*event = yaml_event_t{
+				typ:          yaml_TAIL_COMMENT_EVENT,
+				start_mark:   token.start_mark,
+				end_mark:     token.end_mark,
+				foot_comment: prior,
+			}
+
+			return true
+		}
+	}
+
 	if token.typ == yaml_BLOCK_ENTRY_TOKEN {
 		mark := token.end_mark
-		dash := token.start_mark.index
 		prior_head_len := len(parser.head_comment)
 		skip_token(parser)
 		yaml_parser_split_stem_comment(parser, prior_head_len, false)
@@ -1454,7 +1451,7 @@ func yaml_parser_parse_indentless_sequence_entry(parser *yaml_parser_t, event *y
 		// where left pending they were lost with the enclosing mapping's
 		// end.
 		yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
-		yaml_parser_take_dash_line_head(parser, event, mark.line, dash)
+		yaml_parser_take_dash_line_head(parser, event, mark.line)
 
 		return true
 	}

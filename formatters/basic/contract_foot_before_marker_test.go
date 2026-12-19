@@ -9,9 +9,9 @@ import (
 
 // TestContractAKeysFootBeforeAnEmptyDocumentsMarker: the marker of an
 // empty document is the formatter's to write, and after a comment that is
-// the last key's it follows an empty line, as the encoder's own does:
-// right after the comment it made it the document's, written after an
-// empty line on the next pass.
+// the last key's it stands on the next line, as the encoder's own does:
+// the comment stays the key's. An empty line between the two is kept when
+// lines are retained, and not otherwise.
 func TestContractAKeysFootBeforeAnEmptyDocumentsMarker(t *testing.T) {
 	t.Parallel()
 
@@ -19,12 +19,12 @@ func TestContractAKeysFootBeforeAnEmptyDocumentsMarker(t *testing.T) {
 		f := formatter(t, config)
 
 		for _, in := range []string{
-			"a: 1\n# c\n\n---\n",
-			"a: 1\n# c\n\n---\n---\nb: 1\n",
-			"a: 1\n# c\n\n---\n---\n",
-			"a: 1\n# c\n\n--- # d\n",
+			"a: 1\n# c\n---\n",
+			"a: 1\n# c\n---\n---\nb: 1\n",
+			"a: 1\n# c\n---\n---\n",
+			"a: 1\n# c\n--- # d\n",
 			"a: 1\n# c\n\n# d\n---\n",
-			"a: 1\n# c\n\n---\nb: 1\n# d\n\n---\n",
+			"a: 1\n# c\n---\nb: 1\n# d\n---\n",
 			// The document's foot, and no comment: as they were written.
 			"a: 1\n\n# c\n---\n",
 			"a: 1\n---\n",
@@ -37,6 +37,21 @@ func TestContractAKeysFootBeforeAnEmptyDocumentsMarker(t *testing.T) {
 			if string(out) != in {
 				t.Errorf("%v: %q was written as %q", config, in, out)
 			}
+		}
+	}
+
+	for config, want := range map[string]string{
+		"":                   "a: 1\n# c\n---\n",
+		"retain_line_breaks": "a: 1\n# c\n\n---\n",
+	} {
+		options := map[string]any{}
+		if config != "" {
+			options[config] = true
+		}
+
+		out, err := formatter(t, options).Format([]byte("a: 1\n# c\n\n---\n"))
+		if err != nil || string(out) != want {
+			t.Errorf("%q: written as %q (%v), want %q", config, out, err, want)
 		}
 	}
 }

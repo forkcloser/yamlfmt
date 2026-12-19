@@ -349,34 +349,10 @@ func (p *parser) sequence() *Node {
 	return n
 }
 
-// footOfItem gives a sequence item the foot comment after it. A block
-// collection has no line of its own to write a foot after, so the comment
-// goes down to its last leaf: through a mapping's last key into a block
-// value, or to the key itself when the value is a leaf, and through a
-// sequence to its last item. Written at that leaf's indent, right after it,
-// the comment reads back as that leaf's; written at the key's indent after
-// a nested block it read back as the block's last leaf's, at another
-// indent. An item that has a foot already keeps it, the new one after it.
+// footOfItem gives a sequence item the foot comment after it, at the
+// sequence's indent. An item that has a foot already keeps it, the new one
+// after it.
 func footOfItem(item *Node, foot string) {
-	for {
-		switch {
-		case item.Kind == MappingNode && item.Style&FlowStyle == 0 && len(item.Content) >= 2:
-			if value := item.Content[len(item.Content)-1]; isBlockCollection(value) {
-				item = value
-
-				continue
-			}
-
-			item = item.Content[len(item.Content)-2]
-		case item.Kind == SequenceNode && item.Style&FlowStyle == 0 && len(item.Content) >= 1:
-			item = item.Content[len(item.Content)-1]
-
-			continue
-		}
-
-		break
-	}
-
 	item.FootComment = footAfter(item.FootComment, foot)
 }
 
@@ -409,11 +385,6 @@ func footAfter(has, foot string) string {
 	}
 
 	return has + "\n" + foot
-}
-
-// isBlockCollection reports a block mapping or sequence with content.
-func isBlockCollection(n *Node) bool {
-	return (n.Kind == MappingNode || n.Kind == SequenceNode) && n.Style&FlowStyle == 0 && len(n.Content) > 0
 }
 
 func (p *parser) mapping() *Node {

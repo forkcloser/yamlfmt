@@ -999,11 +999,11 @@ func TestEmptyDocuments(t *testing.T) {
 		"00\r#\n\n---":   "00\n#\n---\n",
 		"00\n\n#\n---\n": "00\n#\n---\n",
 		"x\n\n# c\n":     "x\n# c\n",
-		// the same after a root sequence; a root mapping's document foot
-		// stays apart, where adjacent it would be the last key's
+		// the same after a root sequence; under a root mapping's last key
+		// the comment is that key's, and stays under it
 		"-\r#\n\n---":    "-\n#\n---\n",
 		"-\n\n#\n---\n":  "-\n#\n---\n",
-		"a: 1\n#\n---\n": "a: 1\n\n#\n---\n",
+		"a: 1\n#\n---\n": "a: 1\n#\n---\n",
 		// a node's head comment after a written marker is set apart by an
 		// empty line, where on the marker's next line it read back as the
 		// prior document's foot
