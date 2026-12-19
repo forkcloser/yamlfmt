@@ -85,8 +85,9 @@ func TestContractRetainedEmptyLinesAreLinesOfComments(t *testing.T) {
 		{"a: |\n  x\n\n\nb: 2\n", []string{`b head "\x00\n\x00"`}},
 		{"a: |-\n  x\n\nb: 2\n", []string{`b head "\x00"`}},
 		{"a: >\n  x\n\nb: 2\n", []string{`b head "\x00"`}},
-		// A comment after the line stands on its own line, not on the dash's.
-		{"a:\n  - # x\n\n# d\nb: 1\n", []string{` head "# x\n\x00"`, `b head "# d"`}},
+		// The line after a bare dash's comment is no line of that comment,
+		// which stays on the dash's line: it is one of the comment after it.
+		{"a:\n  - # x\n\n# d\nb: 1\n", []string{` line "# x"`, `b head "\x00\n# d"`}},
 		// A comment that the line sets apart from the content before it is
 		// that content's only at its indent: before the indent it heads
 		// what follows at its column or past it, and is the foot of the

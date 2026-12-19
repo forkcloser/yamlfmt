@@ -68,7 +68,7 @@ func TestContractCommentsOnAnEmptyNodesTwoPropertiesLinesAreWritten(t *testing.T
 		"a:\n  k: !t #x\n    &0 #y\n  # z\nb:\n": "a:\n    k: &0 !t #x #y\n    # z\nb:\n",
 		"# h\nk: !t #x\n  &0 #y\n# i\nj: 1\n":    "# h\nk: &0 !t #x #y\n# i\nj: 1\n",
 		"a: 1\n---\n!t #x\n&0 #y\n---\nb: 1\n":   "a: 1\n---\n&0 !t #x #y\n---\nb: 1\n",
-		"? !t #x\n  &0 #y\n: v\n":                "&0 !t '': v #x #y\n",
+		"? !t #x\n  &0 #y\n: v\n":                "&0 !t '': #x #y\n    v\n",
 		"[!t #x\n&0 #y\n]\n":                     "[&0 !t '', #x #y\n]\n",
 		"{k: !t #x\n&0 #y\n}\n":                  "{k: &0 !t '', #x #y\n}\n",
 		"k: !t #x\n  &0\nj: 1\n":                 "k: &0 !t #x\nj: 1\n",

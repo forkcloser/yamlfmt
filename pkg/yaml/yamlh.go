@@ -676,6 +676,12 @@ const (
 	yaml_EMIT_END_STATE                        // Expect nothing.
 )
 
+// yaml_key_comment_t is a key's line comment and the column it was read at.
+type yaml_key_comment_t struct {
+	text   []byte
+	column int
+}
+
 // The emitter structure.
 //
 // All members are internal.  Manage the structure using the @c yaml_emitter_
@@ -827,6 +833,11 @@ type yaml_emitter_t struct {
 	tail_comment []byte
 
 	key_line_comment []byte
+
+	// explicit_key_comments holds the line comment of each explicit key
+	// being written, the innermost last: a key that is a collection has
+	// keys of its own before its value indicator, where it is written.
+	explicit_key_comments []yaml_key_comment_t
 
 	// Source columns of the '#' for line_comment / key_line_comment, used by
 	// preserve_comment_indents to restore the original alignment. 0 when unknown.

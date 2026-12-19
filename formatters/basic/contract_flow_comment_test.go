@@ -21,10 +21,10 @@ func TestContractForcedFlowKeepsWhatACommentedKeyHolds(t *testing.T) {
 	f := formatter(t, map[string]any{"force_array_style": "flow"})
 
 	for in, want := range map[string]string{
-		"linters: # two\n  - a\n  - b\n":        "linters: [a, b] # two\n",
-		"- a: # c\n    - x\n":                   "[{a: [x], # c\n  }]\n",
-		"- a: 1\n  b: # c\n    x: 1\n":          "[{a: 1, b: {x: 1}, # c\n  }]\n",
-		"- k: # c\n    - a: # d\n        - x\n": "[{k: [{a: [x], # d\n      }], # c\n  }]\n",
+		"linters: # two\n  - a\n  - b\n":        "linters: # two\n  [a, b]\n",
+		"- a: # c\n    - x\n":                   "[{a: # c\n    [x]}]\n",
+		"- a: 1\n  b: # c\n    x: 1\n":          "[{a: 1, b: # c\n    {x: 1}}]\n",
+		"- k: # c\n    - a: # d\n        - x\n": "[{k: # c\n    [{a: # d\n        [x]}]}]\n",
 	} {
 		out, err := f.Format([]byte(in))
 		if err != nil {
@@ -67,8 +67,8 @@ func TestContractAMovedKeyCommentKeepsItsColumn(t *testing.T) {
 	f := formatter(t, map[string]any{"preserve_comment_indents": true})
 
 	for in, want := range map[string]string{
-		"a:        # c\n  x\n":   "a: x      # c\n",
-		"a:        # c\n  [x]\n": "a: [x]    # c\n",
+		"a:        # c\n  x\n":   "a:        # c\n  x\n",
+		"a:        # c\n  [x]\n": "a:        # c\n  [x]\n",
 	} {
 		out, err := f.Format([]byte(in))
 		if err != nil {

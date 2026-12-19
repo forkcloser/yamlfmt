@@ -737,28 +737,73 @@ func yaml_parser_set_event_comments(parser *yaml_parser_t, event *yaml_event_t) 
 	parser.stem_comment = nil
 }
 
-// yaml_parser_take_dash_line_head gives a null entry the comment on its own
-// dash's line. A bare dash takes no line comment, so the scanner queues the
-// comment as a head for whatever follows. Still queued when the entry ends
-// its sequence, it waited for the token after it, the enclosing key's foot
-// or the document's. It heads the entry, as the emitter writes a null
-// entry's line comment, and reads back as its head.
-func yaml_parser_take_dash_line_head(parser *yaml_parser_t, event *yaml_event_t, line int) {
-	for parser.comments_head < len(parser.comments) {
-		comment := &parser.comments[parser.comments_head]
-		if len(comment.head) == 0 || comment.start_mark.line != line {
-			break
+// yaml_parser_set_flow_end_comments gives the event that ends a flow
+// collection, at line, the pending comments. A line comment pending from a
+// later line is not the collection's: the one of the value indicator of
+// the key the collection ends, scanned with the bracket, stays pending for
+// that key. Inside a flow collection the later line is the one of the
+// comma after the collection, whose comment is the collection's.
+func yaml_parser_set_flow_end_comments(parser *yaml_parser_t, event *yaml_event_t, line int) {
+	lines := parser.line_comment_lines
+
+	first := len(lines)
+	if !yaml_parser_state_in_flow(parser.state) {
+		first = 0
+		for first < len(lines) && lines[first] <= line {
+			first++
 		}
-
-		if len(event.head_comment) > 0 {
-			event.head_comment = append(append([]byte(nil), event.head_comment...), '\n')
-		}
-
-		event.head_comment = append(event.head_comment, bytes.TrimRight(comment.head, "\n")...)
-
-		*comment = yaml_comment_t{}
-		parser.comments_head++
 	}
+
+	if first == len(lines) {
+		yaml_parser_set_event_comments(parser, event)
+
+		return
+	}
+
+	// The comments pending are one a line, as many as their lines.
+	comments := bytes.SplitN(parser.line_comment, []byte{'\n'}, first+1)
+	later := append([]byte(nil), comments[first]...)
+	column := parser.line_comment_column
+
+	parser.line_comment = bytes.Join(comments[:first], []byte{'\n'})
+	if first == 0 {
+		parser.line_comment_column = 0
+	}
+
+	yaml_parser_set_event_comments(parser, event)
+
+	parser.line_comment, parser.line_comment_lines = later, lines[first:]
+	if first == 0 {
+		parser.line_comment_column = column
+	}
+}
+
+// yaml_parser_state_in_flow is whether the state is one inside a flow
+// collection.
+func yaml_parser_state_in_flow(state yaml_parser_state_t) bool {
+	switch state {
+	case yaml_PARSE_FLOW_SEQUENCE_FIRST_ENTRY_STATE,
+		yaml_PARSE_FLOW_SEQUENCE_ENTRY_STATE,
+		yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_KEY_STATE,
+		yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_VALUE_STATE,
+		yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_END_STATE,
+		yaml_PARSE_FLOW_MAPPING_FIRST_KEY_STATE,
+		yaml_PARSE_FLOW_MAPPING_KEY_STATE,
+		yaml_PARSE_FLOW_MAPPING_VALUE_STATE,
+		yaml_PARSE_FLOW_MAPPING_EMPTY_VALUE_STATE:
+		return true
+	default:
+		return false
+	}
+}
+
+// yaml_parser_ends_last is whether the block end token at the head of the
+// queue is the last of the ones its indicator scanned: the token after it,
+// queued with them, is no block end.
+func yaml_parser_ends_last(parser *yaml_parser_t) bool {
+	next := parser.tokens_head + 1
+
+	return next >= len(parser.tokens) || parser.tokens[next].typ != yaml_BLOCK_END_TOKEN
 }
 
 // yaml_parser_take_foot_where removes from the pending foot comments the
@@ -838,8 +883,8 @@ func yaml_parser_first_entry_foot_is_head(parser *yaml_parser_t, first bool, tok
 }
 
 // yaml_parser_key_line_comment_is_head moves the pending line comment on
-// line, an explicit key's `?` line, to the pending heads, for a key whose
-// node starts on a later line; a later line comment unfolded behind it
+// line, a scalar's properties line, to the pending heads, for a scalar
+// that starts on a later line; a later line comment unfolded behind it
 // stays pending for that node. The first prior_head_len bytes of the heads
 // were pending before the line and stay before its comment: the rest was
 // unfolded by the peek past the line, from the lines after it.
@@ -1274,6 +1319,13 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 
 		if !block {
 			yaml_parser_take_empty_flow_node_foot(parser, event)
+
+			// The comment on the line of the comma that ends it is its
+			// own, as it is a scalar's: left pending, it went to the entry
+			// after it, written past that entry.
+			if len(event.line_comment) == 0 && token.typ == yaml_FLOW_ENTRY_TOKEN {
+				yaml_parser_take_properties_line_comment(parser, event, true, token.start_mark.line)
+			}
 		}
 
 		return true
@@ -1353,7 +1405,7 @@ func yaml_parser_parse_block_sequence_entry(parser *yaml_parser_t, event *yaml_e
 			// The peek above may have unfolded the next token's comments
 			// behind them, which stay pending.
 			yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
-			yaml_parser_take_dash_line_head(parser, event, mark.line)
+			yaml_parser_take_properties_line_comment(parser, event, true, mark.line)
 
 			return true
 		}
@@ -1380,6 +1432,14 @@ func yaml_parser_parse_block_sequence_entry(parser *yaml_parser_t, event *yaml_e
 		event.foot_comment = yaml_parser_take_foot_where(parser, func(m yaml_foot_mark_t) bool {
 			return m.column-1 >= dashes
 		})
+
+		// The line comment pending at the end is that of the indicator
+		// that ends the sequence, a key's value indicator: it is the
+		// key's, as a mapping's end takes it, and not the value's.
+		if yaml_parser_ends_last(parser) {
+			event.line_comment, event.line_comment_column = parser.line_comment, parser.line_comment_column
+			parser.line_comment, parser.line_comment_column, parser.line_comment_lines = nil, 0, nil
+		}
 
 		skip_token(parser)
 
@@ -1451,7 +1511,7 @@ func yaml_parser_parse_indentless_sequence_entry(parser *yaml_parser_t, event *y
 		// where left pending they were lost with the enclosing mapping's
 		// end.
 		yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
-		yaml_parser_take_dash_line_head(parser, event, mark.line)
+		yaml_parser_take_properties_line_comment(parser, event, true, mark.line)
 
 		return true
 	}
@@ -1566,10 +1626,7 @@ func yaml_parser_parse_block_mapping_key(parser *yaml_parser_t, event *yaml_even
 		// The comments before an explicit key that is a block collection
 		// head the collection, above its `?`: left pending they went to
 		// its first entry, written after the `?`.
-		key_head_len := prior_head_len
-		if yaml_parser_split_stem_comment(parser, prior_head_len, true) {
-			key_head_len = 0
-		}
+		yaml_parser_split_stem_comment(parser, prior_head_len, true)
 
 		token = peek_token(parser)
 		if token == nil {
@@ -1579,14 +1636,6 @@ func yaml_parser_parse_block_mapping_key(parser *yaml_parser_t, event *yaml_even
 		if token.typ != yaml_KEY_TOKEN &&
 			token.typ != yaml_VALUE_TOKEN &&
 			token.typ != yaml_BLOCK_END_TOKEN {
-			// The comment on the `?` line, when the key's node starts on a
-			// later line, cannot be written on the node's line with the
-			// node's own line comment: joined to it, the two came back as a
-			// line comment and a foot. It heads the key instead.
-			if token.start_mark.line > key_line {
-				yaml_parser_key_line_comment_is_head(parser, key_line, key_head_len)
-			}
-
 			parser.states = append(parser.states, yaml_PARSE_BLOCK_MAPPING_VALUE_STATE)
 
 			return yaml_parser_parse_node(parser, event, true, true)
@@ -1615,7 +1664,20 @@ func yaml_parser_parse_block_mapping_key(parser *yaml_parser_t, event *yaml_even
 			start_mark: token.start_mark,
 			end_mark:   token.end_mark,
 		}
+
+		// As at a sequence's end: the line comment of the indicator that
+		// ends several collections is the outermost one's, the key's.
+		line, column, lines := parser.line_comment, parser.line_comment_column, parser.line_comment_lines
+		if !yaml_parser_ends_last(parser) {
+			parser.line_comment, parser.line_comment_column = nil, 0
+		}
+
 		yaml_parser_set_event_comments(parser, event)
+
+		if !yaml_parser_ends_last(parser) {
+			parser.line_comment, parser.line_comment_column, parser.line_comment_lines = line, column, lines
+		}
+
 		skip_token(parser)
 
 		return true
@@ -1759,7 +1821,7 @@ func yaml_parser_parse_flow_sequence_entry(parser *yaml_parser_t, event *yaml_ev
 		start_mark: token.start_mark,
 		end_mark:   token.end_mark,
 	}
-	yaml_parser_set_event_comments(parser, event)
+	yaml_parser_set_flow_end_comments(parser, event, token.start_mark.line)
 
 	skip_token(parser)
 
@@ -1925,7 +1987,7 @@ func yaml_parser_parse_flow_mapping_key(parser *yaml_parser_t, event *yaml_event
 		start_mark: token.start_mark,
 		end_mark:   token.end_mark,
 	}
-	yaml_parser_set_event_comments(parser, event)
+	yaml_parser_set_flow_end_comments(parser, event, token.start_mark.line)
 	skip_token(parser)
 
 	return true

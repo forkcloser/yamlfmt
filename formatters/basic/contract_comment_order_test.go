@@ -5,9 +5,9 @@ package basic_test
 
 import "testing"
 
-// TestContractCommentsAnEmptyLinePartsKeepTheirOrder: after the comment on
-// the line of a dash that holds nothing, the comment under it is no foot of
-// that item, written before it; and between a key that is a block
+// TestContractCommentsAnEmptyLinePartsKeepTheirOrder: the comment on the
+// line of a dash that holds nothing stays on that line, and the comment
+// under it stays under it; and between a key that is a block
 // collection and its value indicator both comments head the value. A
 // sequence that is a key keeps its indent with indentless arrays, where a
 // comment after its last item, at the key's column, is the value's; and a
@@ -19,8 +19,8 @@ func TestContractCommentsAnEmptyLinePartsKeepTheirOrder(t *testing.T) {
 		config   map[string]any
 		in, want string
 	}{
-		{nil, "- #za\n#zb\n\n- v\n", "-\n#za\n#zb\n- v\n"},
-		{nil, "k:\n- #za\n#zb\n\nj: 1\n", "k:\n  -\n\n#za\n#zb\nj: 1\n"},
+		{nil, "- #za\n#zb\n\n- v\n", "- #za\n#zb\n\n- v\n"},
+		{nil, "k:\n- #za\n#zb\n\nj: 1\n", "k:\n  - #za\n#zb\n\nj: 1\n"},
 		{nil, "? a: b\n#zz\n\n  #zy\n: c\nd: e\n", "? a: b\n:\n  #zz\n\n  #zy\n  c\nd: e\n"},
 		{nil, "? - c\n#zz\n\n#zy\n: d\n", "? - c\n:\n  #zz\n\n  #zy\n  d\n"},
 		{map[string]any{"indentless_arrays": true}, "? - c\n  #zz\n: d\n", "? - c\n  #zz\n: d\n"},

@@ -709,6 +709,8 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 			return false
 		}
 
+		yaml_emitter_hold_simple_key_line_comment(emitter)
+
 		if !yaml_emitter_trail_nested_flow(emitter) {
 			return false
 		}
@@ -844,6 +846,8 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 			return false
 		}
 
+		yaml_emitter_hold_simple_key_line_comment(emitter)
+
 		if !yaml_emitter_trail_nested_flow(emitter) {
 			return false
 		}
@@ -884,6 +888,15 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		}
 	}
 
+	// The key's line comment stands before the value: left pending, the
+	// value's own replaced it, or it was written after the value.
+	if len(emitter.line_comment) > 0 {
+		emitter.key_line_comment = emitter.line_comment
+		emitter.key_line_comment_column = emitter.line_comment_column
+		emitter.line_comment = nil
+		emitter.line_comment_column = 0
+	}
+
 	if !emitter.canonical && yaml_emitter_check_simple_key(emitter) {
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_MAPPING_SIMPLE_VALUE_STATE)
 		return yaml_emitter_emit_node(emitter, event, false, false, true, true)
@@ -916,6 +929,30 @@ func yaml_emitter_emit_flow_mapping_value(emitter *yaml_emitter_t, event *yaml_e
 		}
 	}
 
+	// The key's line comment is written on the key's line, and the value
+	// takes the next one. A value written as nothing has no text to stand
+	// there: the comment is its own, before its own if it has one.
+	apart := false
+
+	if len(emitter.key_line_comment) > 0 {
+		if apart = yaml_emitter_shares_key_line(event); apart {
+			if !yaml_emitter_process_key_line_comment(emitter) {
+				return false
+			}
+		} else {
+			if len(emitter.line_comment) > 0 {
+				emitter.key_line_comment = append(append(emitter.key_line_comment, ' '), emitter.line_comment...)
+			} else {
+				emitter.line_comment_column = emitter.key_line_comment_column
+			}
+
+			emitter.line_comment = emitter.key_line_comment
+		}
+
+		emitter.key_line_comment = nil
+		emitter.key_line_comment_column = 0
+	}
+
 	if len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.tail_comment) > 0 {
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_MAPPING_TRAIL_KEY_STATE)
 	} else {
@@ -925,7 +962,7 @@ func yaml_emitter_emit_flow_mapping_value(emitter *yaml_emitter_t, event *yaml_e
 	// Inside a flow mapping every value is written on its key's line, with
 	// no line for the comment over it, which stayed pending and came out
 	// after the value. The value takes a line of its own under its comment.
-	if len(emitter.head_comment) > 0 {
+	if len(emitter.head_comment) > 0 || apart {
 		if !yaml_emitter_process_head_comment(emitter) {
 			return false
 		}
@@ -983,17 +1020,6 @@ func yaml_emitter_emit_block_sequence_item(emitter *yaml_emitter_t, event *yaml_
 		emitter.states = emitter.states[:len(emitter.states)-1]
 
 		return true
-	}
-
-	// A null item written as nothing, no value, anchor or tag after its
-	// dash, has no text to carry a line comment: `- #` reads back as a
-	// comment line, the document's foot, not the item's. The comment heads
-	// the item instead, and reads back as its head.
-	if event.typ == yaml_SCALAR_EVENT && len(event.value) == 0 && len(event.anchor) == 0 &&
-		(len(event.tag) == 0 || event.implicit) && len(emitter.line_comment) > 0 {
-		emitter.head_comment = yaml_emitter_join_comments(emitter.head_comment, emitter.line_comment)
-		emitter.line_comment = nil
-		emitter.line_comment_column = 0
 	}
 
 	if !yaml_emitter_process_ended_foot(emitter) {
@@ -1165,6 +1191,23 @@ func yaml_emitter_trail_nested_flow(emitter *yaml_emitter_t) bool {
 	return yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false)
 }
 
+// yaml_emitter_hold_simple_key_line_comment sets aside the line comment of
+// a flow collection that ends as a simple key: its value indicator comes
+// on its line, and the comment after that.
+func yaml_emitter_hold_simple_key_line_comment(emitter *yaml_emitter_t) {
+	if len(emitter.line_comment) == 0 {
+		return
+	}
+
+	switch emitter.states[len(emitter.states)-1] {
+	case yaml_EMIT_BLOCK_MAPPING_SIMPLE_VALUE_STATE, yaml_EMIT_FLOW_MAPPING_SIMPLE_VALUE_STATE:
+		emitter.key_line_comment = emitter.line_comment
+		emitter.key_line_comment_column = emitter.line_comment_column
+		emitter.line_comment = nil
+		emitter.line_comment_column = 0
+	}
+}
+
 // yaml_emitter_join_comments is a and b as one comment, on their own lines.
 func yaml_emitter_join_comments(a, b []byte) []byte {
 	if len(a) == 0 {
@@ -1272,7 +1315,14 @@ func yaml_emitter_emit_block_mapping_key(emitter *yaml_emitter_t, event *yaml_ev
 		return false
 	}
 
-	if len(emitter.line_comment) > 0 {
+	// A block collection that opens with properties writes its line comment
+	// on their line: saved, it was written inside the key, on the line of
+	// its first entry.
+	properties := (event.typ == yaml_MAPPING_START_EVENT || event.typ == yaml_SEQUENCE_START_EVENT) &&
+		event.sequence_style() != yaml_FLOW_SEQUENCE_STYLE &&
+		(len(event.anchor) > 0 || len(event.tag) > 0 && !event.implicit)
+
+	if len(emitter.line_comment) > 0 && !properties {
 		// [Go] A line comment was provided for the key. That's unusual as the
 		//      scanner associates line comments with the value. Either way,
 		//      save the line comment and render it appropriately later.
@@ -1291,9 +1341,21 @@ func yaml_emitter_emit_block_mapping_key(emitter *yaml_emitter_t, event *yaml_ev
 		return false
 	}
 
+	emitter.explicit_key_comments = append(emitter.explicit_key_comments,
+		yaml_key_comment_t{emitter.key_line_comment, emitter.key_line_comment_column})
+	emitter.key_line_comment, emitter.key_line_comment_column = nil, 0
+
 	emitter.states = append(emitter.states, yaml_EMIT_BLOCK_MAPPING_VALUE_STATE)
 
-	return yaml_emitter_emit_node(emitter, event, false, false, true, false)
+	if !yaml_emitter_emit_node(emitter, event, false, false, true, false) {
+		return false
+	}
+
+	if properties {
+		return yaml_emitter_process_line_comment(emitter)
+	}
+
+	return true
 }
 
 // Expect a block value node.
@@ -1303,6 +1365,11 @@ func yaml_emitter_emit_block_mapping_value(emitter *yaml_emitter_t, event *yaml_
 			return false
 		}
 	} else {
+		last := len(emitter.explicit_key_comments) - 1
+		held := emitter.explicit_key_comments[last]
+		emitter.explicit_key_comments = emitter.explicit_key_comments[:last]
+		emitter.key_line_comment, emitter.key_line_comment_column = held.text, held.column
+
 		if !yaml_emitter_write_indent(emitter) {
 			return false
 		}
@@ -1318,7 +1385,10 @@ func yaml_emitter_emit_block_mapping_value(emitter *yaml_emitter_t, event *yaml_
 	// it, which stayed pending and headed the next key, or closed the
 	// mapping as a foot: another node's comment on the next pass. Such a
 	// value takes a line of its own under its comment, as it was read.
-	apart := len(emitter.head_comment) > 0 && yaml_emitter_shares_key_line(event)
+	//
+	// So does the value of a key that has a line comment: the comment
+	// stands between the key and the value, and stays there.
+	apart := len(emitter.head_comment)+len(emitter.key_line_comment) > 0 && yaml_emitter_shares_key_line(event)
 
 	if len(emitter.key_line_comment) > 0 {
 		// [Go] Line comments are generally associated with the value, but when there's

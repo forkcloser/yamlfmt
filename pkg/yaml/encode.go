@@ -507,20 +507,6 @@ func (e *encoder) inFlow(node *Node) bool {
 	return node.Style&FlowStyle != 0 || e.flowDepth > 0 || len(node.Content) == 0
 }
 
-// besideKey reports whether value, a mapping's, is written on its key's
-// line and not as a block under it: a scalar, an alias, a collection in
-// flow style.
-func (e *encoder) besideKey(value *Node) bool {
-	switch value.Kind {
-	case ScalarNode, AliasNode:
-		return true
-	case SequenceNode, MappingNode:
-		return e.inFlow(value)
-	default:
-		return false
-	}
-}
-
 func (e *encoder) nodev(in reflect.Value) {
 	e.node(in.Interface().(*Node), "")
 }
@@ -604,16 +590,13 @@ func (e *encoder) node(node *Node, tail string) {
 
 		// A block collection with properties has a line of its own, the
 		// anchor's or tag's, and its line comment was read there: it goes
-		// with the start event, which writes that line. Without one, or in
-		// flow style, the comment follows the collection, with the end event.
+		// with the start event, which writes that line. So does that of a
+		// block collection that is a key, written after the key's value
+		// indicator. Any other goes with the end event.
 		propertiesLine := style == yaml_BLOCK_SEQUENCE_STYLE && (node.Anchor != "" || tag != "")
-		if propertiesLine {
+		if propertiesLine || isKey && style != yaml_FLOW_SEQUENCE_STYLE {
 			e.event.line_comment = []byte(node.LineComment)
 			e.event.line_comment_column = node.LineCommentColumn
-		} else if style == yaml_BLOCK_SEQUENCE_STYLE && node.LineComment != "" {
-			// A block collection with no properties to write has no line
-			// for a line comment; it heads the collection instead.
-			e.event.head_comment = joinComments(node.HeadComment, node.LineComment)
 		}
 
 		e.emit()
@@ -632,12 +615,20 @@ func (e *encoder) node(node *Node, tail string) {
 
 		e.must(yaml_sequence_end_event_initialize(&e.event))
 
-		if !propertiesLine && style == yaml_FLOW_SEQUENCE_STYLE {
+		e.event.foot_comment = []byte(node.FootComment)
+
+		switch {
+		case propertiesLine || isKey && style != yaml_FLOW_SEQUENCE_STYLE:
+		case style == yaml_FLOW_SEQUENCE_STYLE:
 			e.event.line_comment = []byte(node.LineComment)
 			e.event.line_comment_column = node.LineCommentColumn
+		default:
+			// A block collection with no properties to write has no line
+			// for a line comment, which was read after its last entry, on
+			// its closing line: it follows the collection.
+			e.event.foot_comment = joinComments(node.LineComment, node.FootComment)
 		}
 
-		e.event.foot_comment = []byte(node.FootComment)
 		e.emit()
 
 	case MappingNode:
@@ -650,15 +641,12 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
 
-		// As for a sequence: the properties line carries the line comment.
+		// As for a sequence: the properties line carries the line comment,
+		// and a key's is written after its value indicator.
 		propertiesLine := style == yaml_BLOCK_MAPPING_STYLE && (node.Anchor != "" || tag != "")
-		if propertiesLine {
+		if propertiesLine || isKey && style != yaml_FLOW_MAPPING_STYLE {
 			e.event.line_comment = []byte(node.LineComment)
 			e.event.line_comment_column = node.LineCommentColumn
-		} else if style == yaml_BLOCK_MAPPING_STYLE && node.LineComment != "" {
-			// As for a sequence: without a properties line the comment
-			// heads the mapping.
-			e.event.head_comment = joinComments(node.HeadComment, node.LineComment)
 		}
 
 		e.emit()
@@ -685,32 +673,6 @@ func (e *encoder) node(node *Node, tail string) {
 
 			v := node.Content[i+1]
 
-			// A key's line comment goes to a value written on the key's
-			// line, where the emitter has no place for the key's: in a
-			// block mapping it writes none before an alias, a flow
-			// collection or a scalar with a comment, and in a flow mapping
-			// it writes it, and the comma that ends the entry, between the
-			// key and a collection, which reads back as the next key. One
-			// line with the value's own: two do not read back as written.
-			// A value with a comment over it in a block mapping is the
-			// emitter's to place, which knows whether it leaves the key's
-			// line to stand under that comment.
-			if k.LineComment != "" && e.besideKey(v) && (style == yaml_FLOW_MAPPING_STYLE || v.HeadComment == "") {
-				kopy, vopy := *k, *v
-
-				vopy.LineComment = k.LineComment
-				if v.LineComment != "" {
-					vopy.LineComment += " " + v.LineComment
-				}
-
-				if vopy.LineCommentColumn == 0 {
-					vopy.LineCommentColumn = k.LineCommentColumn
-				}
-
-				kopy.LineComment = ""
-				k, v = &kopy, &vopy
-			}
-
 			e.keyNext = true
 			e.node(k, tail)
 			tail = foot
@@ -725,12 +687,18 @@ func (e *encoder) node(node *Node, tail string) {
 		yaml_mapping_end_event_initialize(&e.event)
 		e.event.tail_comment = []byte(tail)
 
-		if !propertiesLine && style == yaml_FLOW_MAPPING_STYLE {
+		e.event.foot_comment = []byte(node.FootComment)
+
+		switch {
+		case propertiesLine || isKey && style != yaml_FLOW_MAPPING_STYLE:
+		case style == yaml_FLOW_MAPPING_STYLE:
 			e.event.line_comment = []byte(node.LineComment)
 			e.event.line_comment_column = node.LineCommentColumn
+		default:
+			// As for a sequence: the comment follows the mapping.
+			e.event.foot_comment = joinComments(node.LineComment, node.FootComment)
 		}
 
-		e.event.foot_comment = []byte(node.FootComment)
 		e.emit()
 
 	case AliasNode:

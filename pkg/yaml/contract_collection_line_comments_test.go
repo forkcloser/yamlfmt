@@ -68,16 +68,16 @@ func TestContractACollectionsTwoLineCommentsAreWritten(t *testing.T) {
 		"{k: [ # l\n  a] # t\n}\n":               "{k: [\n    # l\n    a], # t\n}\n",
 		"[ # l\n  a # e\n] # t\n":                "[\n  # l\n  a, # e\n] # t\n",
 		"[ # l\n# c\n] # t\n":                    "[] # l # t\n# c\n",
-		"? [ # l\n  a] # t\n: v\n":               "? [\n  # l\n  a]\n: v # t\n",
+		"? [ # l\n  a] # t\n: v\n":               "? [\n  # l\n  a] # t\n: v\n",
 		"k: !t [ # l\n  a] # t\n":                "k: !t [\n  # l\n  a] # t\n",
 		"[ # l\n  a] # t\n# f\n":                 "[\n  # l\n  a] # t\n# f\n",
-		"? !t # k\n  x: 1\n: # v\n  c\n":         "? !t\n  x: 1\n: c # k # v\n",
-		"- ? !t # k\n    x: 1\n  : # v\n    c\n": "- ? !t\n    x: 1\n  : c # k # v\n",
-		"? !t # k\n  x: 1\n: # v\n  - c\n":       "? !t\n  x: 1 # k # v\n: - c\n",
+		"? !t # k\n  x: 1\n: # v\n  c\n":         "? !t # k # v\n  x: 1\n: c\n",
+		"- ? !t # k\n    x: 1\n  : # v\n    c\n": "- ? !t # k # v\n    x: 1\n  : c\n",
+		"? !t # k\n  x: 1\n: # v\n  - c\n":       "? !t # k # v\n  x: 1\n: - c\n",
 		// One alone.
 		"[ # l\n  a]\n":           "[\n  # l\n  a]\n",
 		"[a] # t\n":               "[a] # t\n",
-		"? !t # k\n  x: 1\n: c\n": "? !t\n  x: 1\n: c # k\n",
+		"? !t # k\n  x: 1\n: c\n": "? !t # k\n  x: 1\n: c\n",
 	} {
 		out := written(t, in, asRead)
 		if out != want {
