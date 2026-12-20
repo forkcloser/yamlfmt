@@ -20,9 +20,11 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// knownPlacesFile lists the places that fail, one a line: the
-// configuration, what fails, the document. A place that fails and is not
-// listed fails the test, and so does a listed place that fails no more.
+// knownPlacesFile lists the places that fail, one a line: what fails, the
+// document, and the configurations it fails under, or for more than half
+// of them "*" and those it does not fail under. A
+// place that fails and is not listed fails the test, and so does a listed
+// place that fails no more.
 const knownPlacesFile = "comment_places_known.txt"
 
 // updatePlaces, when set in the environment, has the test write
@@ -67,6 +69,21 @@ func placeBases() []string {
 		"- !t\n  - a\n- b\n",
 		"&x\n- a\n- b\n",
 		"---\n- a\n- b\n",
+		"-\n  a\n- b\n",
+		"-\n  a: b\n- c\n",
+		"?\n  a\n:\n  b\n",
+		"a:\n  b\nc: d\n",
+		"a:\n  -\n    b\n",
+		"- !t\n  a\n- b\n",
+		"a: &x\n  b\nc: d\n",
+		"? |\n  a\n: b\n",
+		"{\n  a:\n  ,\n  b\n}\n",
+		"a:\n  [\n  ]\nb: c\n",
+		"%YAML 1.2\n---\na: b\n...\n%YAML 1.2\n---\nc: d\n",
+		"-\n  -\n    a\n- b\n",
+		"?\n  ?\n    a\n  :\n    b\n:\n  c\n",
+		"---\n-\n  a\n- b\n",
+		"- [[\n    a]]\n- [{\n    b: c}]\n",
 	}
 }
 
@@ -139,6 +156,111 @@ func withTwoComments(base string) []string {
 	return documents
 }
 
+// withACommentAtALineEnd is base with "#zz" at the end of a line and "#zy"
+// on a line of its own before a line or after the last, at each column, or
+// at the end of a later line.
+func withACommentAtALineEnd(base string) []string {
+	lines := strings.Split(strings.TrimSuffix(base, "\n"), "\n")
+
+	var documents []string
+
+	for first := range lines {
+		ended := slices.Concat(lines[:first], []string{lines[first] + " #zz"}, lines[first+1:])
+
+		for second := range len(lines) + 1 {
+			for _, column := range commentColumns() {
+				documents = append(documents, joined(ended[:second], ownLine(column, "#zy", false), ended[second:]))
+			}
+		}
+
+		for second := first + 1; second < len(lines); second++ {
+			documents = append(documents, joined(ended[:second], []string{ended[second] + " #zy"}, ended[second+1:]))
+		}
+	}
+
+	return documents
+}
+
+// lexeme is a token of a text as the judge reads it, with no parser: a
+// comment, a marker, a tag, anchor or alias, the header of a block scalar,
+// a word, or an indicator. Quotes are none.
+var lexeme = regexp.MustCompile(
+	`#z[zy]|---|\.\.\.|[!&*][A-Za-z0-9!]*|[|>][-+0-9]*|[A-Za-z0-9%][A-Za-z0-9.]*|[-?:,\[\]{}]`,
+)
+
+// standing is how the comment stands in the text: on a line of its own or
+// at the end of a line, and after which token. A word is told by its text
+// and its number among the words of that text; any other token by the word
+// before it, its own text, and its number among the tokens of that text
+// since that word: the formatter drops a question mark or a marker, and
+// never a word. A comma or a value indicator is the token's it follows,
+// since "a ," is written "a," and "? a" is written "a:"; a null is none,
+// written as a word or as nothing. The start marker that opens the text
+// and the end marker that ends it, which the formatter writes or not, are
+// tokens to the comment at the end of their line and none to one on a line
+// of its own. At the end of a line after another comment, the token is
+// that comment.
+func standing(text, comment string) (bool, string) {
+	at := strings.Index(text, comment)
+	if at < 0 {
+		return false, ""
+	}
+
+	var (
+		last, word string
+		since      []string
+		words      = map[string]int{}
+	)
+
+	for _, found := range lexeme.FindAllString(text[:at], -1) {
+		last = found
+
+		switch {
+		case strings.HasPrefix(found, "#z"), found == "null", found == ",", found == ":":
+		case found == "---", found == "...", strings.ContainsAny(found[:1], "-?[]{}!&*"):
+			since = append(since, found)
+		case strings.ContainsAny(found[:1], "|>"):
+			since = append(since, found[:1])
+		default:
+			words[found]++
+			word, since = found+"/"+strconv.Itoa(words[found]), nil
+		}
+	}
+
+	own := strings.TrimSpace(text[strings.LastIndex(text[:at], "\n")+1:at]) == ""
+
+	if own {
+		// The marker that opens the text, and the one that ends it.
+		if word == "" && len(since) > 0 && since[0] == "---" {
+			since = since[1:]
+		}
+
+		after := lexeme.FindAllString(text[at+len(comment):], -1)
+		if last := len(since) - 1; last >= 0 && since[last] == "..." &&
+			!slices.ContainsFunc(after, func(found string) bool { return !strings.HasPrefix(found, "#z") }) {
+			since = since[:last]
+		}
+	}
+
+	switch {
+	case !own && strings.HasPrefix(last, "#z"):
+		return false, "#"
+	case len(since) == 0:
+		return own, word
+	}
+
+	token := since[len(since)-1]
+	number := 0
+
+	for _, other := range since {
+		if other == token {
+			number++
+		}
+	}
+
+	return own, word + " " + token + "/" + strconv.Itoa(number)
+}
+
 // ownLines is the comment at each column, after an empty line and not.
 func ownLines(comment string) [][]string {
 	var all [][]string
@@ -206,7 +328,11 @@ func atALevel(document string) bool {
 				high = levelOf(lines[before])
 				// A dash or a question mark whose node starts on a later
 				// line awaits it as a key does its value.
-				bare := strings.TrimRight(properties.ReplaceAllString(lines[before], ""), " ")
+				// less its tag, anchor and the comment it ends with
+				bare := strings.TrimRight(
+					properties.ReplaceAllString(ended.ReplaceAllString(lines[before], ""), ""),
+					" ",
+				)
 				underKey = strings.HasSuffix(bare, ":") || strings.HasSuffix(bare, "-") || strings.HasSuffix(bare, "?")
 
 				break
@@ -243,7 +369,10 @@ func atALevel(document string) bool {
 	return true
 }
 
-var padding = regexp.MustCompile(`(\S) +#z`)
+var (
+	padding = regexp.MustCompile(`(\S) +#z`)
+	ended   = regexp.MustCompile(` +#z[zy]$`)
+)
 
 // withoutEmptyLines is the text's lines that are not empty, a comment at
 // the end of a line one space after the content: how far it is written is
@@ -273,7 +402,8 @@ func words(text string) []string {
 	})
 }
 
-// oracleNodes is the oracle's reading of every document in the bytes as nodes,
+// oracleNodes is the oracle's reading of every document in the bytes, less
+// their %YAML directives, as nodes,
 // each one's kind, tag, value and anchor, without its comments, its style
 // or its place: a key that is a collection is a node, and no Go value.
 func oracleNodes(data []byte) (string, error) {
@@ -301,7 +431,8 @@ func oracleNodes(data []byte) (string, error) {
 		text.WriteString(")")
 	}
 
-	dec := yaml.NewDecoder(bytes.NewReader(data))
+	// The oracle refuses a document that says it is YAML 1.2.
+	dec := yaml.NewDecoder(bytes.NewReader(versionDirective.ReplaceAll(data, nil)))
 
 	for {
 		var document yaml.Node
@@ -321,10 +452,13 @@ func oracleNodes(data []byte) (string, error) {
 
 // placeFailures is what fails of the document, base with comments in it,
 // when f formats it; nothing for a document where the comments are no
-// comments, which reads as other values than base.
+// comments, which reads as other values than base. Styled is whether the
+// configuration writes base in another style than it stands in, without
+// the indicators it had: a comment is then held to no token, and one at
+// the end of a line to no line.
 func placeFailures(f interface {
 	Format(input []byte) ([]byte, error)
-}, base, document string, fixed bool,
+}, base, document string, fixed, styled bool,
 ) []string {
 	want, err := oracleNodes([]byte(base))
 	if err != nil {
@@ -361,12 +495,56 @@ func placeFailures(f interface {
 		failures = append(failures, "unstable")
 	}
 
+	if !slices.Contains(failures, "lost") {
+		for _, comment := range []string{"#zz", "#zy"} {
+			ownBefore, tokenBefore := standing(document, comment)
+			own, token := standing(text, comment)
+
+			// In another style a comment on a line of its own still has one.
+			if own != ownBefore && (!styled || ownBefore) || !styled && token != tokenBefore {
+				failures = append(failures, "line")
+
+				break
+			}
+		}
+	}
+
 	if len(failures) == 0 && fixed && atALevel(document) &&
 		!slices.Equal(withoutEmptyLines(text), withoutEmptyLines(document)) {
 		failures = append(failures, "moved")
 	}
 
 	return failures
+}
+
+// listed is the lines of knownPlacesFile for what was found to fail, each
+// a configuration, what fails and the document.
+func listed(found map[string]struct{}, configurations []string) []string {
+	under := map[string][]string{}
+
+	for failure := range found {
+		name, place, _ := strings.Cut(failure, "\t")
+		under[place] = append(under[place], name)
+	}
+
+	lines := make([]string, 0, len(under))
+
+	for place, names := range under {
+		slices.Sort(names)
+
+		if len(names) > len(configurations)/2 {
+			others := slices.DeleteFunc(slices.Clone(configurations), func(name string) bool {
+				return slices.Contains(names, name)
+			})
+			names = append([]string{"*"}, others...)
+		}
+
+		lines = append(lines, place+"\t"+strings.Join(names, ","))
+	}
+
+	slices.Sort(lines)
+
+	return lines
 }
 
 // knownPlaces is the lines of knownPlacesFile.
@@ -392,8 +570,12 @@ func knownPlaces(t *testing.T) map[string]struct{} {
 // TestContractACommentStaysWhereItStands: with one comment at every place
 // of a document, and with two, under every configuration, the formatter
 // writes the document: the values are those it read, each comment is
-// written once, comments and content keep their order, and what is written
-// is written the same again. Where the formatter writes the document
+// written once, comments and content keep their order, a comment at the
+// end of a line stays at the end of a line and one on a line of its own on
+// a line of its own, each after the token it followed, and what is written
+// is written the same again. Where force_array_style writes the document
+// without comments in another style than no style does, a comment is held
+// to no token, and only one on a line of its own to its line. Where the formatter writes the document
 // without comments as it stands, and each comment is at the column of a
 // collection open at its place, it writes the document with them as it
 // stands too, but for empty lines.
@@ -413,22 +595,39 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 
-				f := formatter(t, config)
+				f, plain := formatter(t, config), formatter(t, nil)
+				_, forced := config["force_array_style"]
 
 				for _, base := range placeBases() {
+					if _, err := oracleNodes([]byte(base)); err != nil {
+						t.Errorf("%q: the oracle: %v", base, err)
+					}
+
 					same, err := f.Format([]byte(base))
 					fixed := err == nil && string(same) == base
 
+					styled := false
+
+					if forced {
+						unstyled, _ := plain.Format([]byte(base))
+						styled = !bytes.Equal(unstyled, same)
+					}
+
 					seen := map[string]struct{}{}
 
-					for _, document := range slices.Concat(withOneComment(base), withTwoComments(base)) {
+					documents := slices.Concat(
+						withOneComment(base),
+						withTwoComments(base),
+						withACommentAtALineEnd(base),
+					)
+					for _, document := range documents {
 						if _, again := seen[document]; again {
 							continue
 						}
 
 						seen[document] = struct{}{}
 
-						for _, failure := range placeFailures(f, base, document, fixed) {
+						for _, failure := range placeFailures(f, base, document, fixed, styled) {
 							lock.Lock()
 							found[name+"\t"+failure+"\t"+strconv.Quote(document)] = struct{}{}
 							lock.Unlock()
@@ -439,7 +638,7 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 		}
 	})
 
-	failing := slices.Sorted(maps.Keys(found))
+	failing := listed(found, slices.Sorted(maps.Keys(configurations())))
 
 	if os.Getenv(updatePlaces) != "" {
 		err := os.WriteFile(filepath.Join("testdata", knownPlacesFile), []byte(strings.Join(failing, "\n")+"\n"), 0o600)
@@ -461,7 +660,7 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 	}
 
 	for line := range known {
-		if _, ok := found[line]; !ok {
+		if _, ok := slices.BinarySearch(failing, line); !ok {
 			mended = append(mended, line)
 		}
 	}
