@@ -165,13 +165,14 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"empty sequence key with a line comment", "[]: #x", false, "[]: #x\n"},
 		{"explicit empty sequence key with a line comment", "? []  #", false, "[]: #\n"},
 		{"comment inside an empty sequence that is a flow key", "{[#\n]}", false, "{[]: #\n    null}\n"},
-		// The `?` line's comment heads a key whose node starts on the next
-		// line; joined to the node's own line comment it came back as a foot.
-		{"explicit key line comment then the key with its own", "? #a\n 0 #b\n", false, "#a\n0: #b\n"},
-		{"explicit key line comment then the key", "? #a\n 0\n", false, "#a\n0:\n"},
+		// The `?` line's comment stays on it, over a key whose node starts
+		// on the next line; joined to the node's own line comment it came
+		// back as a foot.
+		{"explicit key line comment then the key with its own", "? #a\n 0 #b\n", false, "? #a\n    0 #b\n:\n"},
+		{"explicit key line comment then the key", "? #a\n 0\n", false, "? #a\n    0\n:\n"},
 		// A non-specific tag is written back as any tag is, and its line
 		// keeps the comment.
-		{"tag line, explicit key line and key line comments", "! #a\n? #b\n 0 #c\n", false, "! #a\n#b\n0: #c\n"},
+		{"tag line, explicit key line and key line comments", "! #a\n? #b\n 0 #c\n", false, "! #a\n? #b\n    0 #c\n:\n"},
 		// A tag line and an anchor line with a comment each: the first is
 		// the mapping's, the second heads its first key. As one comment of
 		// two lines its second line was written as a foot, with an empty
@@ -228,10 +229,10 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		// key's empty value, unfolded with it, is that key's.
 		{"tag line comment and a value line comment", "!0 #\n0: #\n", false, "!0 #\n0: #\n"},
 		{"tag alone on its line, value line comment", "!0\n0: #\n", false, "!0\n0: #\n"},
-		// A comment on a scalar's properties line heads the scalar; joined
-		// to the scalar's own line comment it came back as a foot.
-		{"tag line comment then a scalar with its own", "! #a\n0 #b\n", false, "#a\n! 0 #b\n"},
-		{"tag line comment then a scalar", "!t #a\n0\n", false, "#a\n!t 0\n"},
+		// A comment on a scalar's properties line stays on it; joined to
+		// the scalar's own line comment it came back as a foot.
+		{"tag line comment then a scalar with its own", "! #a\n0 #b\n", false, "! #a\n0 #b\n"},
+		{"tag line comment then a scalar", "!t #a\n0\n", false, "!t #a\n0\n"},
 		// A comment on the line after a block collection's tag line heads
 		// the first entry: the collection has no prior entry for a foot.
 		{"tagged mapping, comment, first key", "!0\n#\nnull:\n", false, "!0\n#\nnull:\n"},

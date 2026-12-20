@@ -27,7 +27,8 @@ func TestContractACommentOnADashsLineIsPadded(t *testing.T) {
 			"list:\n  -  # first\n    a: 1\n  - b: 2  # second\n",
 		},
 		{map[string]any{"pad_line_comments": 3}, "- # c\n  - a\n", "-   # c\n  - a\n"},
-		{map[string]any{"pad_line_comments": 3}, "-\n  # c\n  a: 1\n", "-   # c\n  a: 1\n"},
+		{map[string]any{"pad_line_comments": 3}, "- # c\n  a: 1\n", "-   # c\n  a: 1\n"},
+		{map[string]any{"pad_line_comments": 3}, "- # c\n  a\n", "-   # c\n  a\n"},
 		{map[string]any{"pad_line_comments": 3}, "- # c\n  - # d\n    a: 1\n", "-   # c\n  -   # d\n    a: 1\n"},
 		{map[string]any{"pad_line_comments": 3, "indent": 4}, "a:\n  - # c\n    b: 1\n", "a:\n    -   # c\n      b: 1\n"},
 		// The lines of the comment after the first are on no dash's line.
@@ -37,6 +38,7 @@ func TestContractACommentOnADashsLineIsPadded(t *testing.T) {
 		{map[string]any{}, "- # c\n  a: 1\n", "- # c\n  a: 1\n"},
 		// A comment on a line of its own is at its indent, with no padding.
 		{map[string]any{"pad_line_comments": 3}, "# c\na: 1\n", "# c\na: 1\n"},
+		{map[string]any{"pad_line_comments": 3}, "-\n  # c\n  a: 1\n", "-\n  # c\n  a: 1\n"},
 		{map[string]any{"pad_line_comments": 3}, "a:\n  # c\n  b: 1\n", "a:\n  # c\n  b: 1\n"},
 		{map[string]any{"pad_line_comments": 3}, "- a: 1\n  # c\n  b: 2\n", "- a: 1\n  # c\n  b: 2\n"},
 		{map[string]any{"pad_line_comments": 3}, "a:\n  - b\n  # c\n  - d\n", "a:\n  - b\n  # c\n  - d\n"},

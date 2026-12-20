@@ -13,8 +13,8 @@ import (
 // lines before a `?` whose key is a block sequence, indented or not, or a
 // block mapping is
 // written above the `?`, as it is above any other key, and the text is
-// written the same again. The comments after the `?`, on its line or under
-// it, are the first entry's and stay after it.
+// written the same again. The comment on the line of the `?` stays on it,
+// and the ones under it, the first entry's, on lines of their own.
 func TestContractACommentAboveAnExplicitKeyStaysAboveIt(t *testing.T) {
 	t.Parallel()
 
@@ -40,13 +40,13 @@ func TestContractACommentAboveAnExplicitKeyStaysAboveIt(t *testing.T) {
 		"# c\n? - a\n":                         "# c\n? - a\n:\n",
 		"# c\n?\n  - a\n: c\n":                 "# c\n? - a\n: c\n",
 		"# c\n? # k\n  - a\n: c\n":             "# c\n? # k\n  - a\n: c\n",
-		"# c\n?\n  # h\n  - a\n: c\n":          "# c\n? # h\n  - a\n: c\n",
+		"# c\n?\n  # h\n  - a\n: c\n":          "# c\n?\n  # h\n  - a\n: c\n",
 		"# c\n? # k\n  a: 1\n: c\n":            "# c\n? # k\n  a: 1\n: c\n",
 		"x: 1\n# c\n? # k\n  - a\n: c\n":       "x: 1\n# c\n? # k\n  - a\n: c\n",
 		"# c\n? # k\n  - a\n: c\n# d\n? - b\n": "# c\n? # k\n  - a\n: c\n# d\n? - b\n:\n",
 		"# c\n?\n- a\n: c\n":                   "# c\n? - a\n: c\n",
 		"x: 1\n# c\n?\n- a\n- b\n: c\n":        "x: 1\n# c\n? - a\n  - b\n: c\n",
-		"# c\n?\n# h\n- a\n: c\n":              "# c\n? # h\n  - a\n: c\n",
+		"# c\n?\n# h\n- a\n: c\n":              "# c\n?\n  # h\n  - a\n: c\n",
 		"# c\n? # k\n- a\n: c\n":               "# c\n? # k\n  - a\n: c\n",
 		"k:\n  # c\n  ?\n  - a\n  : c\n":       "k:\n  # c\n  ? - a\n  : c\n",
 		"? # k\n  - a\n: c\n":                  "? # k\n  - a\n: c\n",
@@ -72,26 +72,29 @@ func TestContractACommentAboveAnExplicitKeyStaysAboveIt(t *testing.T) {
 }
 
 // TestContractACommentAboveAnExplicitKeyHeadsItsCollection: the comment
-// above the `?` is the head comment of the key, the collection, and the
-// one after the `?` is the head comment of the collection's first entry.
+// above the `?` is the head comment of the key, the collection; the one
+// on the line of the `?` and those under it are the key's too, between
+// that indicator and the collection, and no head comment of its first
+// entry.
 func TestContractACommentAboveAnExplicitKeyHeadsItsCollection(t *testing.T) {
 	t.Parallel()
 
 	for _, row := range []struct {
-		in, key, entry string
+		in, key, indicator, entry string
 	}{
-		{"# c\n? - a\n: c\n", "# c", ""},
-		{"# c\n? a: 1\n: c\n", "# c", ""},
-		{"# c\n# d\n? - a\n: c\n", "# c\n# d", ""},
-		{"x: 1\n# c\n? - a\n: c\n", "# c", ""},
-		{"# c\n? # k\n  - a\n: c\n", "# c", "# k"},
-		{"# c\n?\n  # h\n  a: 1\n: c\n", "# c", "# h"},
-		{"# c\n?\n- a\n: c\n", "# c", ""},
-		{"# c\n?\n# h\n- a\n: c\n", "# c", "# h"},
-		{"# c\n? # k\n- a\n: c\n", "# c", "# k"},
-		{"? # k\n  - a\n: c\n", "", "# k"},
-		{"?\n# h\n- a\n: c\n", "", "# h"},
-		{"?\n  # h\n  - a\n: c\n", "", "# h"},
+		{"# c\n? - a\n: c\n", "# c", "", ""},
+		{"# c\n? a: 1\n: c\n", "# c", "", ""},
+		{"# c\n# d\n? - a\n: c\n", "# c\n# d", "", ""},
+		{"x: 1\n# c\n? - a\n: c\n", "# c", "", ""},
+		{"# c\n? # k\n  - a\n: c\n", "# c", "# k", ""},
+		{"# c\n? # k\n  # h\n  - a\n: c\n", "# c", "# k\n# h", ""},
+		{"# c\n?\n  # h\n  a: 1\n: c\n", "# c", "\n# h", ""},
+		{"# c\n?\n- a\n: c\n", "# c", "", ""},
+		{"# c\n?\n# h\n- a\n: c\n", "# c", "\n# h", ""},
+		{"# c\n? # k\n- a\n: c\n", "# c", "# k", ""},
+		{"? # k\n  - a\n: c\n", "", "# k", ""},
+		{"?\n# h\n- a\n: c\n", "", "\n# h", ""},
+		{"?\n  # h\n  - a\n: c\n", "", "\n# h", ""},
 	} {
 		var document yaml.Node
 
@@ -102,10 +105,17 @@ func TestContractACommentAboveAnExplicitKeyHeadsItsCollection(t *testing.T) {
 		mapping := document.Content[0]
 		key := mapping.Content[len(mapping.Content)-2]
 
-		if key.HeadComment != row.key || key.Content[0].HeadComment != row.entry {
+		if key.HeadComment != row.key || key.IndicatorComment != row.indicator ||
+			key.Content[0].HeadComment != row.entry {
 			t.Errorf(
-				"%q: the key is headed by %q and its first entry by %q, want %q and %q",
-				row.in, key.HeadComment, key.Content[0].HeadComment, row.key, row.entry,
+				"%q: the key is headed by %q, has %q after its ? and its first entry is headed by %q, want %q, %q and %q",
+				row.in,
+				key.HeadComment,
+				key.IndicatorComment,
+				key.Content[0].HeadComment,
+				row.key,
+				row.indicator,
+				row.entry,
 			)
 		}
 

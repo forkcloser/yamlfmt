@@ -29,9 +29,9 @@ func TestContractACommentBetweenAnEmptyNodesPropertiesIsRead(t *testing.T) {
 		"? !t\n  # m\n  &0\n: v\n":                 {"/?": "# m"},
 		"!t\n# m\n&0\n":                            {"": "# m"},
 		"k: !t\n  # m\n  &0\nj: !t\n  # n\n  &1\n": {"/k": "# m", "/j": "# n"},
-		// A collection has content: the comment heads its first entry, in
-		// the order of the source with the one on the second property's line.
-		"!t #x\n# m\n&0 #y\na: 1\n": {"/a?": "# m\n#y"},
+		// A collection has content: the comment is a line of its properties
+		// comment, and no head.
+		"!t #x\n# m\n&0 #y\na: 1\n": {},
 		// Not between the two: after the node, the next entry's.
 		"k: !t\n  &0\n# m\nj: 1\n": {"/j?": "# m"},
 		"k: !t\n  &0\nj: 1\n":      {},

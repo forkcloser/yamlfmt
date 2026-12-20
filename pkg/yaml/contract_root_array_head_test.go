@@ -5,6 +5,7 @@ package yaml_test
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
@@ -13,6 +14,36 @@ import (
 // indentedAtRoot is in as the encoder writes it with a root sequence
 // indented.
 func indentedAtRoot(t *testing.T, in string) string {
+	t.Helper()
+
+	return indentedAtRootAs(t, in, func(*yaml.Node) {})
+}
+
+// headedAtRoot is in as the encoder writes it with a root sequence
+// indented, the comments read on lines of their own between a dash and its
+// node made that node's head comment: what a caller may build, and no
+// reading gives.
+func headedAtRoot(t *testing.T, in string) string {
+	t.Helper()
+
+	var head func(node *yaml.Node)
+
+	head = func(node *yaml.Node) {
+		if under, found := strings.CutPrefix(node.IndicatorComment, "\n"); found {
+			node.HeadComment, node.IndicatorComment = under, ""
+		}
+
+		for _, child := range node.Content {
+			head(child)
+		}
+	}
+
+	return indentedAtRootAs(t, in, head)
+}
+
+// indentedAtRootAs is in as the encoder writes it with a root sequence
+// indented, each document changed by change before it is written.
+func indentedAtRootAs(t *testing.T, in string, change func(document *yaml.Node)) string {
 	t.Helper()
 
 	var out bytes.Buffer
@@ -28,6 +59,8 @@ func indentedAtRoot(t *testing.T, in string) string {
 		if err := decoder.Decode(&document); err != nil {
 			break
 		}
+
+		change(&document)
 
 		if err := encoder.Encode(&document); err != nil {
 			t.Fatalf("%q: %v", in, err)
@@ -47,7 +80,8 @@ func indentedAtRoot(t *testing.T, in string) string {
 // start of a document has them read as the document's head; the last block
 // is written at the item's. The text is written the same again. After a
 // marker, an anchor or a tag, and before a later item, every block is
-// written at the item's indent.
+// written at the item's indent. Such a head comment is a caller's: read
+// under a dash, the comments before a node are no head comment.
 func TestContractAnIndentedRootSequencesFirstHeadIsWrittenOnce(t *testing.T) {
 	t.Parallel()
 
@@ -63,7 +97,7 @@ func TestContractAnIndentedRootSequencesFirstHeadIsWrittenOnce(t *testing.T) {
 		// One block, a first item that is a block collection, a later item.
 		"-\n  # a\n  v\n":                 "  # a\n  - v\n",
 		"-\n\n  # a\n\n  v\n":             "  # a\n  - v\n",
-		"-\n\n  # a\n\n  # b\n  x: 1\n":   "  - # a\n\n    # b\n    x: 1\n",
+		"-\n\n  # a\n\n  # b\n  x: 1\n":   "# a\n\n  # b\n  - x: 1\n",
 		"- x\n-\n\n  # a\n\n  # b\n  v\n": "  - x\n  # a\n\n  # b\n  - v\n",
 		// A marker, a tag or an anchor before the first item.
 		"k: 1\n---\n-\n\n  # a\n\n  # b\n  v\n": "k: 1\n---\n  # a\n\n  # b\n  - v\n",
@@ -71,7 +105,7 @@ func TestContractAnIndentedRootSequencesFirstHeadIsWrittenOnce(t *testing.T) {
 		"&x\n-\n\n  # a\n\n  # b\n  v\n":        "  &x\n  # a\n\n  # b\n  - v\n",
 		"!t # c\n-\n\n  # a\n\n  # b\n  v\n":    "  !t # c\n  # a\n\n  # b\n  - v\n",
 	} {
-		out := indentedAtRoot(t, in)
+		out := headedAtRoot(t, in)
 		if out != want {
 			t.Errorf("%q was written as %q, want %q", in, out, want)
 

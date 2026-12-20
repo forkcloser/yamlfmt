@@ -25,6 +25,7 @@ package yaml
 import (
 	"bytes"
 	"fmt"
+	"slices"
 )
 
 // Introduction
@@ -775,6 +776,14 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 		// its own: `:0 # c`.
 		comment_mark = parser.tokens[len(parser.tokens)-1].start_mark
 	}
+
+	// The value indicator that starts its line, an explicit key's: its
+	// comment is the line's, for the value the indicator introduces. The
+	// token queue does not tell what stands before it: it drops the
+	// tokens the parser took.
+	alone := parser.flow_level == 0 && buf[pos] == ':' && is_blankz(buf, pos+1) && parser.newlines > 0
+	parser.value_alone = alone
+
 	defer func() {
 		if !ok {
 			return
@@ -801,6 +810,14 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 		if !yaml_parser_scan_line_comment(parser, comment_mark) {
 			ok = false
 			return
+		}
+
+		// It waits for the token after the indicator: the key is read
+		// before it.
+		if alone && len(parser.comments) == queued+1 {
+			comment := &parser.comments[queued]
+			comment.indicator, comment.line, comment.indicated = comment.line, nil, true
+			comment.token_mark = parser.tokens[len(parser.tokens)-1].end_mark
 		}
 
 		// After the foot of the entry a comma ends, the comment on the
@@ -3579,6 +3596,33 @@ func yaml_parser_add_comment(
 	return true
 }
 
+// yaml_parser_mark_properties_apart records the line of the anchor or the
+// tag before lines, the run of comments read after it, when the line under
+// it is empty and comments follow that one.
+func yaml_parser_mark_properties_apart(parser *yaml_parser_t, lines []yaml_comment_line_t) {
+	if parser.retain_lines || len(parser.tokens) == 0 {
+		return
+	}
+
+	token := &parser.tokens[len(parser.tokens)-1]
+	if token.typ != yaml_TAG_TOKEN && token.typ != yaml_ANCHOR_TOKEN {
+		return
+	}
+
+	for i, line := range lines {
+		if line.text != nil || line.mark.line != token.end_mark.line+1 {
+			continue
+		}
+
+		if slices.ContainsFunc(lines[i+1:], func(under yaml_comment_line_t) bool { return under.text != nil }) {
+			parser.properties_apart = append(parser.properties_apart, token.end_mark.line)
+			parser.properties_apart = parser.properties_apart[max(len(parser.properties_apart)-4, 0):]
+		}
+
+		return
+	}
+}
+
 // yaml_parser_scan_block_comments reads the comments and the empty lines
 // between two tokens of the block context, up to the line of the next
 // token, and gives each comment its place by its column alone.
@@ -3608,6 +3652,8 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 	}
 
 	lines, ended, eaten := run.lines, run.ended, run.eaten
+
+	yaml_parser_mark_properties_apart(parser, lines)
 
 	if !ended {
 		// A tab indents nothing.
@@ -3644,6 +3690,54 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 	// headed is whether the comment on the line of the token before heads
 	// the content after the run: none under it is a foot, written before it.
 	headed := false
+
+	// indicated is whether the token before is a dash, a question mark or
+	// a value indicator that starts its line, and the content after the
+	// run its node: the comments of the run stand between the two.
+	indicated := false
+
+	if len(parser.tokens) > 0 && next >= 0 {
+		last := parser.tokens[len(parser.tokens)-1].typ
+
+		switch {
+		case last != yaml_BLOCK_ENTRY_TOKEN && last != yaml_KEY_TOKEN && (last != yaml_VALUE_TOKEN || !parser.value_alone):
+		case next > parser.indent:
+			indicated = true
+		case next == parser.indent && last != yaml_BLOCK_ENTRY_TOKEN:
+			// A sequence may start at the column of the key it is, or is
+			// under.
+			if parser.unread < 2 && !yaml_parser_update_buffer(parser, 2) {
+				return false
+			}
+
+			indicated = parser.buffer[parser.buffer_pos] == '-' && is_blankz(parser.buffer, parser.buffer_pos+1)
+		}
+	}
+
+	first := slices.IndexFunc(lines, func(line yaml_comment_line_t) bool { return line.text != nil })
+
+	// The comment on the line of a value indicator was scanned with it,
+	// and the run starts on the next line: the empty lines that set it
+	// apart from the comments under it are one break after it, as after
+	// a dash's. The last comment queued is another indicator's when this
+	// one's line has none.
+	if queued := len(parser.comments); indicated && !beside && !retain && first > 0 && queued > 0 {
+		last, comment := &parser.tokens[len(parser.tokens)-1], &parser.comments[queued-1]
+		if last.typ == yaml_VALUE_TOKEN && len(comment.indicator) > 0 &&
+			comment.token_mark.index == last.end_mark.index {
+			comment.indicator = append(comment.indicator, '\n')
+		}
+	}
+
+	// With no comment on the indicator's line, the first one under it
+	// marks the place.
+	if indicated && first >= 0 && (first > 0 || !beside) {
+		parser.comments = append(parser.comments, yaml_comment_t{
+			token_mark: lines[first].mark,
+			start_mark: lines[first].mark,
+			indicated:  true,
+		})
+	}
 
 	// The empty lines after it are its own: they set it apart from the
 	// comments under it.
@@ -3694,6 +3788,29 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 			if retain {
 				end = 1
 			}
+		} else if len(parser.tokens) > 0 && (parser.tokens[len(parser.tokens)-1].typ == yaml_BLOCK_ENTRY_TOKEN ||
+			parser.tokens[len(parser.tokens)-1].typ == yaml_KEY_TOKEN) {
+			// A dash or a question mark whose node starts on a later line:
+			// the comment is the indicator's line's, for that node. The
+			// empty lines that set it apart from the comments under it are
+			// one break after it, as after a head.
+			text := lines[0].text
+			if !retain && end > 1 && end < len(lines) {
+				text = append(append([]byte{}, text...), '\n')
+			}
+
+			parser.comments = append(parser.comments, yaml_comment_t{
+				token_mark: lines[0].mark,
+				start_mark: lines[0].mark,
+				indicated:  true,
+				indicator:  text,
+			})
+
+			if retain {
+				end = 1
+			}
+
+			headed = true
 		} else {
 			add(lines[:end], false, 0)
 
@@ -3880,6 +3997,8 @@ func yaml_parser_scan_flow_comments(parser *yaml_parser_t, scan_mark yaml_mark_t
 	parser.newlines = 1
 
 	lines := run.lines
+
+	yaml_parser_mark_properties_apart(parser, lines)
 
 	token := parser.tokens[len(parser.tokens)-1]
 	opens := token.typ == yaml_FLOW_SEQUENCE_START_TOKEN || token.typ == yaml_FLOW_MAPPING_START_TOKEN

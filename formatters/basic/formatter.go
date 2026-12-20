@@ -167,7 +167,9 @@ func (f *BasicFormatter) trimComments(documents []yaml.Node) {
 // trimNodeComments removes the spaces that end the lines of every comment
 // of node, of its directives and of the nodes under it.
 func trimNodeComments(node *yaml.Node) {
-	comments := []*string{&node.HeadComment, &node.LineComment, &node.FootComment}
+	comments := []*string{
+		&node.HeadComment, &node.LineComment, &node.IndicatorComment, &node.PropertiesComment, &node.FootComment,
+	}
 	for i := range node.Directives {
 		comments = append(comments, &node.Directives[i].HeadComment, &node.Directives[i].LineComment)
 	}

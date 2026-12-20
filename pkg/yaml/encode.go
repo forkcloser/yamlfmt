@@ -43,6 +43,12 @@ type encoder struct {
 	// emitter quotes an empty scalar, so a null there is written as "null".
 	keyNext   bool
 	flowDepth int
+	// indicator is the IndicatorComment of the scalar node being written,
+	// properties its PropertiesComment and propertiesColumn the column of
+	// that one.
+	indicator        []byte
+	properties       []byte
+	propertiesColumn int
 }
 
 func newEncoder() *encoder {
@@ -496,6 +502,9 @@ func (e *encoder) emitScalar(
 	e.event.line_comment_column = lineColumn
 	e.event.foot_comment = foot
 	e.event.tail_comment = tail
+	e.event.indicator_comment, e.indicator = e.indicator, nil
+	e.event.properties_comment, e.properties = e.properties, nil
+	e.event.properties_comment_column, e.propertiesColumn = e.propertiesColumn, 0
 	e.emit()
 }
 
@@ -589,14 +598,15 @@ func (e *encoder) node(node *Node, tail string) {
 		)
 		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
+		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.properties_comment = []byte(node.PropertiesComment)
+		e.event.properties_comment_column = node.PropertiesCommentColumn
 
-		// A block collection with properties has a line of its own, the
-		// anchor's or tag's, and its line comment was read there: it goes
-		// with the start event, which writes that line. So does that of a
-		// block collection that is a key, written after the key's value
-		// indicator. Any other goes with the end event.
-		propertiesLine := style == yaml_BLOCK_SEQUENCE_STYLE && (node.Anchor != "" || tag != "")
-		if propertiesLine || isKey && style != yaml_FLOW_SEQUENCE_STYLE {
+		// The line comment of a block collection that is a key is written
+		// after the key's value indicator: it goes with the start event.
+		// Any other goes with the end event.
+		keyLine := isKey && style != yaml_FLOW_SEQUENCE_STYLE
+		if keyLine {
 			e.event.line_comment = []byte(node.LineComment)
 			e.event.line_comment_column = node.LineCommentColumn
 		}
@@ -620,14 +630,14 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.foot_comment = []byte(node.FootComment)
 
 		switch {
-		case propertiesLine || isKey && style != yaml_FLOW_SEQUENCE_STYLE:
+		case keyLine:
 		case style == yaml_FLOW_SEQUENCE_STYLE:
 			e.event.line_comment = []byte(node.LineComment)
 			e.event.line_comment_column = node.LineCommentColumn
 		default:
-			// A block collection with no properties to write has no line
-			// for a line comment, which was read after its last entry, on
-			// its closing line: it follows the collection.
+			// A block collection has no line for a line comment, which
+			// was read after its last entry, on its closing line: it
+			// follows the collection.
 			e.event.foot_comment = joinComments(node.LineComment, node.FootComment)
 		}
 
@@ -642,11 +652,14 @@ func (e *encoder) node(node *Node, tail string) {
 		yaml_mapping_start_event_initialize(&e.event, []byte(node.Anchor), []byte(longTag(tag)), tag == "", style)
 		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
+		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.properties_comment = []byte(node.PropertiesComment)
+		e.event.properties_comment_column = node.PropertiesCommentColumn
 
-		// As for a sequence: the properties line carries the line comment,
-		// and a key's is written after its value indicator.
-		propertiesLine := style == yaml_BLOCK_MAPPING_STYLE && (node.Anchor != "" || tag != "")
-		if propertiesLine || isKey && style != yaml_FLOW_MAPPING_STYLE {
+		// As for a sequence: a key's line comment is written after its
+		// value indicator.
+		keyLine := isKey && style != yaml_FLOW_MAPPING_STYLE
+		if keyLine {
 			e.event.line_comment = []byte(node.LineComment)
 			e.event.line_comment_column = node.LineCommentColumn
 		}
@@ -692,7 +705,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.foot_comment = []byte(node.FootComment)
 
 		switch {
-		case propertiesLine || isKey && style != yaml_FLOW_MAPPING_STYLE:
+		case keyLine:
 		case style == yaml_FLOW_MAPPING_STYLE:
 			e.event.line_comment = []byte(node.LineComment)
 			e.event.line_comment_column = node.LineCommentColumn
@@ -710,6 +723,8 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.line_comment = []byte(node.LineComment)
 		e.event.line_comment_column = node.LineCommentColumn
 		e.event.foot_comment = []byte(node.FootComment)
+		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.emit()
 
 	case ScalarNode:
@@ -752,6 +767,10 @@ func (e *encoder) node(node *Node, tail string) {
 		case forceQuoting:
 			style = yaml_DOUBLE_QUOTED_SCALAR_STYLE
 		}
+
+		e.indicator = []byte(node.IndicatorComment)
+		e.properties = []byte(node.PropertiesComment)
+		e.propertiesColumn = node.PropertiesCommentColumn
 
 		e.emitScalar(
 			value,
