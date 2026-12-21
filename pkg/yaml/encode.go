@@ -49,6 +49,8 @@ type encoder struct {
 	indicator        []byte
 	properties       []byte
 	propertiesColumn int
+	// open is the OpenComment of the scalar node being written.
+	open []byte
 }
 
 func newEncoder() *encoder {
@@ -505,6 +507,7 @@ func (e *encoder) emitScalar(
 	e.event.indicator_comment, e.indicator = e.indicator, nil
 	e.event.properties_comment, e.properties = e.properties, nil
 	e.event.properties_comment_column, e.propertiesColumn = e.propertiesColumn, 0
+	e.event.open_comment, e.open = e.open, nil
 	e.emit()
 }
 
@@ -574,7 +577,10 @@ func (e *encoder) node(node *Node, tail string) {
 	switch node.Kind {
 	case DocumentNode:
 		yaml_document_start_event_initialize(&e.event, eventDirectives(node.Directives), true)
-		e.event.head_comment = []byte(node.HeadComment)
+
+		// A document has no bracket: the lines are written before it,
+		// after those before it.
+		e.event.head_comment = joinComments(node.HeadComment, strings.Trim(node.OpenComment, "\n"))
 		e.event.line_comment = []byte(node.LineComment)
 		e.event.line_comment_column = node.LineCommentColumn
 		e.emit()
@@ -601,6 +607,8 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.indicator_comment = []byte(node.IndicatorComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.properties_comment_column = node.PropertiesCommentColumn
+		e.event.open_comment = []byte(node.OpenComment)
+		e.event.open_comment_column = node.OpenCommentColumn
 
 		// The line comment of a block collection that is a key is written
 		// after the key's value indicator: it goes with the start event.
@@ -655,6 +663,8 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.indicator_comment = []byte(node.IndicatorComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.properties_comment_column = node.PropertiesCommentColumn
+		e.event.open_comment = []byte(node.OpenComment)
+		e.event.open_comment_column = node.OpenCommentColumn
 
 		// As for a sequence: a key's line comment is written after its
 		// value indicator.
@@ -725,6 +735,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.foot_comment = []byte(node.FootComment)
 		e.event.indicator_comment = []byte(node.IndicatorComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
+		e.event.open_comment = []byte(node.OpenComment)
 		e.emit()
 
 	case ScalarNode:
@@ -771,6 +782,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.indicator = []byte(node.IndicatorComment)
 		e.properties = []byte(node.PropertiesComment)
 		e.propertiesColumn = node.PropertiesCommentColumn
+		e.open = []byte(node.OpenComment)
 
 		e.emitScalar(
 			value,

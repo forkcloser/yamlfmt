@@ -790,9 +790,10 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 		}
 
 		if len(parser.tokens) > 0 {
-			// A sequence indicator alone has no line comment, nor has the
-			// bracket that opens a flow collection: the comment heads
-			// whatever follows, the first entry.
+			// A sequence indicator alone has no line comment: the comment
+			// heads whatever follows. Nor has the bracket that opens a
+			// flow collection: its comment is read with the ones under it,
+			// by the scan for the next token.
 			switch parser.tokens[len(parser.tokens)-1].typ { //nolint:exhaustive // the four that take none
 			case yaml_BLOCK_ENTRY_TOKEN, yaml_FLOW_SEQUENCE_START_TOKEN, yaml_FLOW_MAPPING_START_TOKEN:
 				return
@@ -3969,6 +3970,58 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 	return true
 }
 
+// yaml_parser_set_open_comment gives token, the bracket that opens a flow
+// collection, the run of comments read after it, when there is a comment in
+// it, and reports whether there is: lines with none are no comment of the
+// bracket's. beside is whether the run starts on the bracket's line. Without
+// retained lines the empty lines that end the run are none of its text, nor
+// those under a bracket's line that has no comment, and those between two
+// comments are one.
+func yaml_parser_set_open_comment(
+	parser *yaml_parser_t, token *yaml_token_t, lines []yaml_comment_line_t, beside bool,
+) bool {
+	if !slices.ContainsFunc(lines, func(line yaml_comment_line_t) bool { return line.text != nil }) {
+		return false
+	}
+
+	var (
+		retain = parser.retain_lines
+		text   = []byte{}
+	)
+
+	if beside && lines[0].text != nil {
+		text = append(text, lines[0].text...)
+		token.open_comment_column = lines[0].mark.column
+		lines = lines[1:]
+	}
+
+	for !retain && len(lines) > 0 && lines[len(lines)-1].text == nil {
+		lines = lines[:len(lines)-1]
+	}
+
+	for !retain && len(text) == 0 && len(lines) > 0 && lines[0].text == nil {
+		lines = lines[1:]
+	}
+
+	for i, line := range lines {
+		if !retain && line.text == nil && i > 0 && lines[i-1].text == nil {
+			continue
+		}
+
+		text = append(text, '\n')
+
+		if line.text == nil && retain {
+			text = append(text, yaml_EMPTY_LINE)
+		}
+
+		text = append(text, line.text...)
+	}
+
+	token.open_comment = text
+
+	return true
+}
+
 // yaml_parser_scan_comments reads the comments and the empty lines between
 // two tokens, and gives each comment its place.
 func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
@@ -3981,9 +4034,11 @@ func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) boo
 
 // yaml_parser_scan_flow_comments reads the comments and the empty lines
 // between two tokens of a flow collection, and gives each comment its place
-// by the tokens around it: before the bracket that closes the collection
-// they are the foot of its last entry, all of them; anywhere else they head
-// the content after them. No empty line decides, nor how far the content is.
+// by the tokens around it: after the bracket that opens a collection they
+// are that bracket's, all of them, whatever follows; before the bracket
+// that closes the collection they are the foot of its last entry, all of
+// them; anywhere else they head the content after them. No empty line
+// decides, nor how far the content is.
 func yaml_parser_scan_flow_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
 	var (
 		run    yaml_comment_run_t
@@ -4003,6 +4058,10 @@ func yaml_parser_scan_flow_comments(parser *yaml_parser_t, scan_mark yaml_mark_t
 	token := parser.tokens[len(parser.tokens)-1]
 	opens := token.typ == yaml_FLOW_SEQUENCE_START_TOKEN || token.typ == yaml_FLOW_MAPPING_START_TOKEN
 
+	if opens && yaml_parser_set_open_comment(parser, &parser.tokens[len(parser.tokens)-1], lines, beside) {
+		return true
+	}
+
 	var next byte
 	if !run.ended {
 		next = parser.buffer[parser.buffer_pos]
@@ -4017,18 +4076,6 @@ func yaml_parser_scan_flow_comments(parser *yaml_parser_t, scan_mark yaml_mark_t
 		yaml_parser_add_comment(parser, scan_mark, lines, false, 0)
 
 		return true
-	}
-
-	// On the line of the bracket that opens a collection with no entry, it
-	// is the collection's line comment.
-	if opens && beside && len(lines) > 0 && lines[0].text != nil {
-		parser.comments = append(parser.comments, yaml_comment_t{
-			token_mark: token.start_mark,
-			start_mark: lines[0].mark,
-			line:       lines[0].text,
-		})
-
-		lines = lines[1:]
 	}
 
 	// After a comma the entry is the one before it.

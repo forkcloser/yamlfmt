@@ -117,9 +117,9 @@ func TestContractACommentAfterANodesPropertiesIsItsPropertiesComment(t *testing.
 		"- &x a: 1 #l\n":                    `"1" L="#l"`,
 		"- !t {a: b} #l\n":                  `map L="#l"`,
 		"- !t\n  {a: b} #l\n":               `map L="#l"`,
-		"- &x [ #l\n  a]\n":                 `"a" H="#l"`,
-		"- &x [\n  #c\n  a]\n":              `"a" H="#c"`,
-		"- !t &x\n  [ #l\n    a] #t\n- b\n": `seq L="#t"; "a" H="#l"`,
+		"- &x [ #l\n  a]\n":                 `seq O="#l"`,
+		"- &x [\n  #c\n  a]\n":              `seq O="\n#c"`,
+		"- !t &x\n  [ #l\n    a] #t\n- b\n": `seq L="#t" O="#l"`,
 		// With the comment of the indicator before the properties.
 		"- #g\n  !t #k\n  a\n":                       `"a" I="#g" P="#k"`,
 		"- #g\n  !t #k\n  #h\n  a\n":                 `"a" I="#g" P="#k\n#h"`,
@@ -231,7 +231,10 @@ func TestContractAPropertiesCommentIsReadWithItsColumn(t *testing.T) {
 // its own lines: the lines after the first are written before its first
 // entry, and before that entry's head comment, which is read back as one
 // more of them. A node written
-// as nothing has no later line: the comment ends its line. A node written
+// as nothing has no later line: the comment ends its line. A key that
+// reads as nothing and has more than one line is not written as nothing:
+// its content, a null as the word and any other value in quotes, follows
+// the lines. A node written
 // with no anchor and no tag has the lines of the comment on lines of
 // their own before it, after its head comment. An empty line is written
 // where one is read back, under the comment of the properties' line, and
@@ -491,6 +494,21 @@ func TestContractANodeWithAPropertiesCommentIsWrittenUnderItsProperties(t *testi
 		// Written as nothing, and with no property.
 		{"null key", mapping(tagged(scalar(""), "#c"), scalar("v")), "!t '': #c\n  v\n"},
 		{
+			"null key, two lines, before an empty sequence",
+			mapping(tagged(scalar(""), "#c\n#d"), sequence()),
+			"? !t #c\n  #d\n  ''\n: []\n",
+		},
+		{
+			"null key, two lines, before a scalar",
+			mapping(tagged(scalar(""), "#c\n\n#d"), scalar("v")),
+			"? !t #c\n\n  #d\n  ''\n: v\n",
+		},
+		{
+			"anchored null key, two lines, before a block sequence",
+			mapping(anchored(scalar(""), "#c\n#d"), sequence(scalar("a"))),
+			"? &x #c\n  #d\n  null\n: - a\n",
+		},
+		{
 			"null entry, lines and a line comment",
 			sequence(with(tagged(scalar(""), "#c\n\n#d"), "", "#l", ""), scalar("b")),
 			"- !t #c #l\n#d\n\n- b\n",
@@ -724,6 +742,21 @@ func TestContractAPropertiesCommentIsWrittenWhereItStands(t *testing.T) {
 func TestContractAPropertiesCommentKeepsItsColumn(t *testing.T) {
 	t.Parallel()
 
+	keepsItsColumn(t, map[string]string{
+		"k: &x     # c\n  v\nj: 1 # d\n":      "k: &x # c\n  v\nj: 1 # d\n",
+		"k: &x     # c\n  - v\nj: 1 # d\n":    "k: &x # c\n  - v\nj: 1 # d\n",
+		"k: !t     # c\n  [v]\nj: 1 # d\n":    "k: !t # c\n  [v]\nj: 1 # d\n",
+		"- !t      # c\n  a: v\n- b    # d\n": "- !t # c\n  a: v\n- b # d\n",
+		"k: &x     # c\n  # e\n  v\n":         "k: &x # c\n  # e\n  v\n",
+	})
+}
+
+// keepsItsColumn holds that an encoder that preserves comment indents
+// writes each document of rows as it is, and that one that does not writes
+// it as the row has it.
+func keepsItsColumn(t *testing.T, rows map[string]string) {
+	t.Helper()
+
 	encoded := func(in string, preserve bool) string {
 		var (
 			document yaml.Node
@@ -750,13 +783,7 @@ func TestContractAPropertiesCommentKeepsItsColumn(t *testing.T) {
 		return out.String()
 	}
 
-	for in, padded := range map[string]string{
-		"k: &x     # c\n  v\nj: 1 # d\n":      "k: &x # c\n  v\nj: 1 # d\n",
-		"k: &x     # c\n  - v\nj: 1 # d\n":    "k: &x # c\n  - v\nj: 1 # d\n",
-		"k: !t     # c\n  [v]\nj: 1 # d\n":    "k: !t # c\n  [v]\nj: 1 # d\n",
-		"- !t      # c\n  a: v\n- b    # d\n": "- !t # c\n  a: v\n- b # d\n",
-		"k: &x     # c\n  # e\n  v\n":         "k: &x # c\n  # e\n  v\n",
-	} {
+	for in, padded := range rows {
 		if got := encoded(in, true); got != in {
 			t.Errorf("%q was written as %q with its comment indents preserved", in, got)
 		}

@@ -1387,6 +1387,8 @@ func yaml_parser_parse_node_content(parser *yaml_parser_t, event *yaml_event_t, 
 
 		yaml_parser_set_event_comments(parser, event)
 
+		event.open_comment, event.open_comment_column = token.open_comment, token.open_comment_column
+
 		return true
 	}
 
@@ -1410,6 +1412,8 @@ func yaml_parser_parse_node_content(parser *yaml_parser_t, event *yaml_event_t, 
 		}
 
 		yaml_parser_set_event_comments(parser, event)
+
+		event.open_comment, event.open_comment_column = token.open_comment, token.open_comment_column
 
 		return true
 	}
@@ -2007,6 +2011,11 @@ func yaml_parser_parse_flow_sequence_entry(parser *yaml_parser_t, event *yaml_ev
 				implicit:   true,
 				style:      yaml_style_t(yaml_FLOW_MAPPING_STYLE),
 			}
+
+			// The comments before the pair are the pair's: left to its
+			// key, they are written inside the braces the pair is written
+			// in, after the brace.
+			event.head_comment, parser.head_comment = parser.head_comment, nil
 
 			if token.typ == yaml_KEY_TOKEN {
 				skip_token(parser)

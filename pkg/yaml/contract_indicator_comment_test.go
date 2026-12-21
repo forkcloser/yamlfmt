@@ -16,8 +16,8 @@ import (
 
 // placesOf is the comments of a document's nodes, in the order of the
 // nodes: each node that has one as its value, or its kind for a
-// collection, with its head (H), line (L), indicator (I), properties (P)
-// and foot (F) comments.
+// collection, with its head (H), line (L), indicator (I), properties (P),
+// open (O) and foot (F) comments.
 func placesOf(t *testing.T, in string) string {
 	t.Helper()
 
@@ -53,6 +53,7 @@ func placesOf(t *testing.T, in string) string {
 			{"L", node.LineComment},
 			{"I", node.IndicatorComment},
 			{"P", node.PropertiesComment},
+			{"O", node.OpenComment},
 			{"F", node.FootComment},
 		} {
 			if comment.text != "" {

@@ -56,24 +56,24 @@ func TestContractACollectionsTwoLineCommentsAreKept(t *testing.T) {
 	}
 }
 
-// TestContractACollectionsTwoLineCommentsKeepTheFirstsColumn: with
-// preserve_comment_indents, the two line comments of a collection that
-// holds nothing are written at the column the first was read at, and one
-// alone at its own. The comment on the opening line of a collection that
-// has entries is written over the first of them, at its indent.
-func TestContractACollectionsTwoLineCommentsKeepTheFirstsColumn(t *testing.T) {
+// TestContractACollectionsTwoLineCommentsKeepTheirColumns: with
+// preserve_comment_indents, the comment on the opening line of a flow
+// collection and the one on its closing line are each written at the
+// column it was read at, where what is written before it leaves that
+// column free, in a collection that holds nothing as in one with entries.
+func TestContractACollectionsTwoLineCommentsKeepTheirColumns(t *testing.T) {
 	t.Parallel()
 
 	f := formatter(t, map[string]any{"preserve_comment_indents": true})
 
 	for in, want := range map[string]string{
-		"[        # l\n] # t\n":         "[]       # l # t\n",
-		"[ # l\n]        # t\n":         "[] # l # t\n",
-		"k: [        # l\n]   # t\n":    "k: []       # l # t\n",
-		"{         # l\n}     # t\n":    "{}        # l # t\n",
-		"[        # l\n]\n":             "[]       # l\n",
-		"[        # l\n  a] # t\n":      "[\n  # l\n  a] # t\n",
-		"k: [        # l\n  a]   # t\n": "k: [\n  # l\n  a]   # t\n",
+		"[        # l\n] # t\n":         "[        # l\n] # t\n",
+		"[ # l\n]        # t\n":         "[ # l\n]        # t\n",
+		"k: [        # l\n]   # t\n":    "k: [        # l\n  ] # t\n",
+		"{         # l\n}     # t\n":    "{         # l\n}     # t\n",
+		"[        # l\n]\n":             "[        # l\n]\n",
+		"[        # l\n  a] # t\n":      "[        # l\n  a] # t\n",
+		"k: [        # l\n  a]   # t\n": "k: [        # l\n  a]   # t\n",
 		"[\n  a]        # t\n":          "[a]         # t\n",
 	} {
 		out, err := f.Format([]byte(in))

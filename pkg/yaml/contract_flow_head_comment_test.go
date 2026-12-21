@@ -86,7 +86,9 @@ func TestContractACommentOverAFlowValueIsWrittenInOrder(t *testing.T) {
 }
 
 // TestContractACommentOverAFlowValueKeepsItsNode: the comment is read back
-// as the head comment of the node it was over, and of no other node.
+// as the head comment of the node it was over, and of no other node. The
+// one over a first item or a first key stands after the opening bracket:
+// it is the collection's OpenComment, and no node's head.
 func TestContractACommentOverAFlowValueKeepsItsNode(t *testing.T) {
 	t.Parallel()
 
@@ -95,10 +97,10 @@ func TestContractACommentOverAFlowValueKeepsItsNode(t *testing.T) {
 		"{a:\n  # h\n  x, b: 2}\n":           {"/a": "# h"},
 		"{a:\n  # h\n  [x]}\n":               {"/a": "# h"},
 		"{a:\n  # h\n  x, b:\n  # i\n  y}\n": {"/a": "# h", "/b": "# i"},
-		"[\n  # h\n  x]\n":                   {"/-": "# h"},
-		"[\n  # h\n  [x]]\n":                 {"/-": "# h"},
-		"k: [\n  # h\n  [x]]\nz: 1\n":        {"/k/-": "# h"},
-		"{\n  # h\n  a: 1}\n":                {"/a?": "# h"},
+		"[\n  # h\n  x]\n":                   {},
+		"[\n  # h\n  [x]]\n":                 {},
+		"k: [\n  # h\n  [x]]\nz: 1\n":        {},
+		"{\n  # h\n  a: 1}\n":                {},
 	} {
 		before := heads(t, in)
 		after := heads(t, written(t, in, asRead))
