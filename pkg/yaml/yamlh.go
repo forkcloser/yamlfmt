@@ -369,6 +369,15 @@ type yaml_event_t struct {
 	open_comment        []byte
 	open_comment_column int
 
+	// end_comment is the comments of the end marker of the document the
+	// event ends: its first line the one at the end of the marker's line,
+	// empty when there is none, the others those on lines of their own
+	// after it at the end of the stream. end_comment_column is the source
+	// column of the '#' of that first line, as line_comment_column is of
+	// line_comment.
+	end_comment        []byte
+	end_comment_column int
+
 	// line_comment_column is the source column of the '#' of line_comment,
 	// carried so the emitter can restore manual comment alignment (see
 	// preserve_comment_indents on the emitter). Zero when unknown.
@@ -589,9 +598,13 @@ type yaml_parser_t struct {
 	// its own.
 	line_comment_columns []int
 
-	// line_comment_apart is whether an empty line follows the pending line
-	// comment of a start marker, where empty lines are not retained.
-	line_comment_apart bool
+	// line_comment_apart are the lines of the pending line comments of a
+	// start or an end marker that an empty line follows, where empty lines
+	// are not retained: the two may be pending at once.
+	// under_marker are the lines of the end markers a comment starts
+	// under, on the next line, where empty lines are not retained.
+	under_marker       []int
+	line_comment_apart []int
 
 	// properties_apart are the lines of the last anchors and tags scanned
 	// that an empty line follows, with comments under it before the content,
@@ -846,11 +859,21 @@ type yaml_emitter_t struct {
 	// bare_start is whether the current document opened with no marker and
 	// no anchor or tag of a root collection is written on a line of its own.
 	bare_start bool
-	// start_comment is the line comment of a start marker that was not
-	// written, which heads the document's content; start_apart is whether
-	// an empty line follows the marker's line comment, written or not.
-	start_comment []byte
-	start_apart   bool
+	// start_apart is whether an empty line follows the comment on the
+	// line of the start marker; end_apart whether one follows the end
+	// comment written last, before the next head: whatever writes that
+	// head, a document's start or lines outside a document, takes it.
+	start_apart bool
+	end_apart   bool
+	// outside is whether the comment being written stands outside any
+	// document's content, where a line that is an end marker is written as
+	// one: it ends nothing, and was read with the comments around it.
+	outside bool
+	// directed is whether a directive is written of a document whose start
+	// is not: no end marker can stand between the two. marker_end is the
+	// line after the end marker a comment held that was written last.
+	directed   bool
+	marker_end int
 	// explicit_value_open is whether the last thing written is the value
 	// indicator of an explicit key, `? key` then `:` on its own line, which
 	// counts as indentation so a value follows on its line; a head comment

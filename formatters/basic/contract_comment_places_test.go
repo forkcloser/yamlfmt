@@ -105,6 +105,16 @@ func placeBases() []string {
 		"- k:\n    - a\n- [\n    b\n  ]\n",
 		"[\n  a,\n  b: c\n]\n",
 		"a: {\n  b: [\n  ],\n  c: {\n  }\n}\n",
+		"--- |\n  a\n...\n",
+		"---\n[a, b]\n",
+		"---\n!t\na: b\n",
+		"--- &x\n- a\n- b\n",
+		"---\n...\n",
+		"a\n...\n---\nb\n...\n",
+		"%TAG !e! tag:e.com,2000:\n---\n!e!a b\n...\n",
+		"a\n...\n...\n---\nb\n",
+		"...\n---\na: b\n",
+		"...\n- a\n...\n...\n",
 	}
 }
 

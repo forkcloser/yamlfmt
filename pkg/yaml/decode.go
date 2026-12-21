@@ -234,6 +234,8 @@ func (p *parser) document() *Node {
 
 	if p.peek() == yaml_DOCUMENT_END_EVENT {
 		n.FootComment = string(p.event.foot_comment)
+		n.EndComment = string(p.event.end_comment)
+		n.EndCommentColumn = p.event.end_comment_column
 		p.unended = p.event.implicit
 	}
 

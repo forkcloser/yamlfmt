@@ -1,119 +1,574 @@
-line	"    #zy\n%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"    #zy\n--- #zz\n- a\n- b\n"	*,force_array_style flow,include_document_start
-line	"    #zy\n--- #zz\n-\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"    #zy\n--- #zz\na: b\n---\nc: d\n"	*,include_document_start
-line	"    #zy\n--- #zz\na: b\n...\n"	*,include_document_start
-line	"    #zy\n---\na: b\n... #zz\n"	*
 line	"    #zy\n{\n  a:\n  , #zz\n  b\n}\n"	*
-line	"  #zy\n%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"  #zy\n--- #zz\n- a\n- b\n"	*,force_array_style flow,include_document_start
-line	"  #zy\n--- #zz\n-\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"  #zy\n--- #zz\na: b\n---\nc: d\n"	*,include_document_start
-line	"  #zy\n--- #zz\na: b\n...\n"	*,include_document_start
-line	"  #zy\n---\na: b\n... #zz\n"	*
+line	"    #zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"    #zz\n...\n    #zy\n---\na: b\n"	*
+line	"    #zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"    #zz\n...\n  #zy\n---\na: b\n"	*
+line	"    #zz\n...\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"    #zz\n...\n#zy\n---\na: b\n"	*
+line	"    #zz\n...\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"    #zz\n...\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"    #zz\n...\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"    #zz\n...\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"    #zz\n...\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"    #zz\n...\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"    #zz\n...\n---\n    #zy\na: b\n"	*
+line	"    #zz\n...\n---\n  #zy\na: b\n"	*
+line	"    #zz\n...\n---\n#zy\na: b\n"	*
+line	"    #zz\n...\n---\n\n    #zy\na: b\n"	*
+line	"    #zz\n...\n---\n\n  #zy\na: b\n"	*
+line	"    #zz\n...\n---\n\n#zy\na: b\n"	*
+line	"    #zz\n...\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"    #zz\n...\n\n    #zy\n---\na: b\n"	*
+line	"    #zz\n...\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"    #zz\n...\n\n  #zy\n---\na: b\n"	*
+line	"    #zz\n...\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"    #zz\n...\n\n#zy\n---\na: b\n"	*
+line	"    #zz\na\n...\n...\n    #zy\n---\nb\n"	*
+line	"    #zz\na\n...\n...\n  #zy\n---\nb\n"	*
+line	"    #zz\na\n...\n...\n#zy\n---\nb\n"	*
+line	"    #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"    #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"    #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
 line	"  #zy\n{\n  a:\n  , #zz\n  b\n}\n"	*
-line	"#zy\n%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"#zy\n--- #zz\n- a\n- b\n"	*,force_array_style flow,include_document_start
-line	"#zy\n--- #zz\n-\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"#zy\n--- #zz\na: b\n---\nc: d\n"	*,include_document_start
-line	"#zy\n--- #zz\na: b\n...\n"	*,include_document_start
-line	"#zy\n---\na: b\n... #zz\n"	*
+line	"  #zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"  #zz\n...\n    #zy\n---\na: b\n"	*
+line	"  #zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"  #zz\n...\n  #zy\n---\na: b\n"	*
+line	"  #zz\n...\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"  #zz\n...\n#zy\n---\na: b\n"	*
+line	"  #zz\n...\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"  #zz\n...\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"  #zz\n...\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"  #zz\n...\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"  #zz\n...\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"  #zz\n...\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"  #zz\n...\n---\n    #zy\na: b\n"	*
+line	"  #zz\n...\n---\n  #zy\na: b\n"	*
+line	"  #zz\n...\n---\n#zy\na: b\n"	*
+line	"  #zz\n...\n---\n\n    #zy\na: b\n"	*
+line	"  #zz\n...\n---\n\n  #zy\na: b\n"	*
+line	"  #zz\n...\n---\n\n#zy\na: b\n"	*
+line	"  #zz\n...\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"  #zz\n...\n\n    #zy\n---\na: b\n"	*
+line	"  #zz\n...\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"  #zz\n...\n\n  #zy\n---\na: b\n"	*
+line	"  #zz\n...\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"  #zz\n...\n\n#zy\n---\na: b\n"	*
+line	"  #zz\na\n...\n...\n    #zy\n---\nb\n"	*
+line	"  #zz\na\n...\n...\n  #zy\n---\nb\n"	*
+line	"  #zz\na\n...\n...\n#zy\n---\nb\n"	*
+line	"  #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"  #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"  #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
 line	"#zy\n{\n  a:\n  , #zz\n  b\n}\n"	*
-line	"%YAML 1.2 #zz\n---\na: b\n... #zy\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n    #zy\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n  #zy\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n#zy\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n--- #zz\na: b\n... #zy\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\n    #zy\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\n  #zy\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\n#zy\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b #zz\n... #zy\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n    #zy\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n  #zy\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n#zy\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n    #zy\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n  #zy\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n#zy\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2 #zy\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n    #zy\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n  #zy\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n#zy\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n--- #zy\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\n    #zy\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\n  #zy\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\n#zy\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d #zy\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n    #zy\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n  #zy\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n"	*
-line	"%YAML 1.2\n---\na: b\n... #zz\n%YAML 1.2\n---\nc: d\n#zy\n"	*
-line	"--- #zz\n    #zy\n- a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n    #zy\n-\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n    #zy\na: b\n---\nc: d\n"	*,include_document_start
-line	"--- #zz\n    #zy\na: b\n...\n"	*,include_document_start
-line	"--- #zz\n  #zy\n- a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n  #zy\n-\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n  #zy\na: b\n---\nc: d\n"	*,include_document_start
-line	"--- #zz\n  #zy\na: b\n...\n"	*,include_document_start
-line	"--- #zz\n#zy\n- a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n#zy\n-\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n#zy\na: b\n---\nc: d\n"	*,include_document_start
-line	"--- #zz\n#zy\na: b\n...\n"	*,include_document_start
-line	"--- #zz\n- #zy\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a #zy\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a\n    #zy\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a\n  #zy\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a\n#zy\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a\n- b #zy\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a\n- b\n    #zy\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a\n- b\n  #zy\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n- a\n- b\n#zy\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n    #zy\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  #zy\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a #zy\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a\n    #zy\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a\n  #zy\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a\n#zy\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a\n- b #zy\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a\n- b\n    #zy\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a\n- b\n  #zy\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n  a\n- b\n#zy\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\n-\n#zy\n  a\n- b\n"	*,force_array_style flow,include_document_start
-line	"--- #zz\na: b #zy\n---\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b #zy\n...\n"	*,include_document_start
-line	"--- #zz\na: b\n    #zy\n---\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b\n    #zy\n...\n"	*,include_document_start
-line	"--- #zz\na: b\n  #zy\n---\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b\n  #zy\n...\n"	*,include_document_start
-line	"--- #zz\na: b\n#zy\n---\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b\n#zy\n...\n"	*,include_document_start
-line	"--- #zz\na: b\n--- #zy\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b\n---\n    #zy\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b\n---\n  #zy\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b\n---\n#zy\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b\n---\nc: d #zy\n"	*,include_document_start
-line	"--- #zz\na: b\n---\nc: d\n    #zy\n"	*,include_document_start
-line	"--- #zz\na: b\n---\nc: d\n  #zy\n"	*,include_document_start
-line	"--- #zz\na: b\n---\nc: d\n"	*,include_document_start
-line	"--- #zz\na: b\n---\nc: d\n#zy\n"	*,include_document_start
-line	"--- #zz\na: b\n... #zy\n"	*
-line	"--- #zz\na: b\n...\n    #zy\n"	*,include_document_start
-line	"--- #zz\na: b\n...\n  #zy\n"	*,include_document_start
-line	"--- #zz\na: b\n...\n"	*,include_document_start
-line	"--- #zz\na: b\n...\n#zy\n"	*,include_document_start
-line	"---\n    #zy\na: b\n... #zz\n"	*
-line	"---\n  #zy\na: b\n... #zz\n"	*
-line	"---\n#zy\na: b\n... #zz\n"	*
-line	"---\na: b #zz\n... #zy\n"	*
-line	"---\na: b\n    #zy\n... #zz\n"	*
-line	"---\na: b\n  #zy\n... #zz\n"	*
-line	"---\na: b\n#zy\n... #zz\n"	*
-line	"---\na: b\n... #zz\n    #zy\n"	*
-line	"---\na: b\n... #zz\n  #zy\n"	*
-line	"---\na: b\n... #zz\n"	*
-line	"---\na: b\n... #zz\n#zy\n"	*
+line	"#zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"#zz\n...\n    #zy\n---\na: b\n"	*
+line	"#zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"#zz\n...\n  #zy\n---\na: b\n"	*
+line	"#zz\n...\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"#zz\n...\n#zy\n---\na: b\n"	*
+line	"#zz\n...\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"#zz\n...\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"#zz\n...\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"#zz\n...\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"#zz\n...\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"#zz\n...\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"#zz\n...\n---\n    #zy\na: b\n"	*
+line	"#zz\n...\n---\n  #zy\na: b\n"	*
+line	"#zz\n...\n---\n#zy\na: b\n"	*
+line	"#zz\n...\n---\n\n    #zy\na: b\n"	*
+line	"#zz\n...\n---\n\n  #zy\na: b\n"	*
+line	"#zz\n...\n---\n\n#zy\na: b\n"	*
+line	"#zz\n...\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"#zz\n...\n\n    #zy\n---\na: b\n"	*
+line	"#zz\n...\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"#zz\n...\n\n  #zy\n---\na: b\n"	*
+line	"#zz\n...\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"#zz\n...\n\n#zy\n---\na: b\n"	*
+line	"#zz\na\n...\n...\n    #zy\n---\nb\n"	*
+line	"#zz\na\n...\n...\n  #zy\n---\nb\n"	*
+line	"#zz\na\n...\n...\n#zy\n---\nb\n"	*
+line	"#zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"#zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"#zz\na\n...\n...\n\n#zy\n---\nb\n"	*
+line	"... #zz\n    #zy\n- a\n...\n...\n"	include_document_start
+line	"... #zz\n  #zy\n- a\n...\n...\n"	include_document_start
+line	"... #zz\n#zy\n- a\n...\n...\n"	include_document_start
+line	"... #zz\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"... #zz\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"... #zz\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"... #zz\n---\n    #zy\na: b\n"	*,include_document_start
+line	"... #zz\n---\n  #zy\na: b\n"	*,include_document_start
+line	"... #zz\n---\n#zy\na: b\n"	*,include_document_start
+line	"...\n    #zy\n- a #zz\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zy\n- a\n... #zz\n...\n"	*,force_array_style flow
+line	"...\n    #zy\n- a\n...\n... #zz\n"	*,force_array_style flow
+line	"...\n    #zy\n--- #zz\na: b\n"	*
+line	"...\n    #zy\n---\na: b #zz\n"	*
+line	"...\n    #zz\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n    #zy\n---\na: b\n"	*
+line	"...\n    #zz\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n  #zy\n---\na: b\n"	*
+line	"...\n    #zz\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n#zy\n---\na: b\n"	*
+line	"...\n    #zz\n- a\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n#zy\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n...\n\n#zy\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n- a\n\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n---\n    #zy\na: b\n"	*
+line	"...\n    #zz\n---\n  #zy\na: b\n"	*
+line	"...\n    #zz\n---\n#zy\na: b\n"	*
+line	"...\n    #zz\n---\n\n    #zy\na: b\n"	*
+line	"...\n    #zz\n---\n\n  #zy\na: b\n"	*
+line	"...\n    #zz\n---\n\n#zy\na: b\n"	*
+line	"...\n    #zz\n---\na: b\n    #zy\n"	*
+line	"...\n    #zz\n---\na: b\n  #zy\n"	*
+line	"...\n    #zz\n---\na: b\n"	*
+line	"...\n    #zz\n---\na: b\n#zy\n"	*
+line	"...\n    #zz\n---\na: b\n\n    #zy\n"	*
+line	"...\n    #zz\n---\na: b\n\n  #zy\n"	*
+line	"...\n    #zz\n---\na: b\n\n#zy\n"	*
+line	"...\n    #zz\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n\n    #zy\n---\na: b\n"	*
+line	"...\n    #zz\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n\n  #zy\n---\na: b\n"	*
+line	"...\n    #zz\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n\n#zy\n---\na: b\n"	*
+line	"...\n    #zz\n\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n    #zz\n\n---\na: b\n"	*
+line	"...\n  #zy\n- a #zz\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zy\n- a\n... #zz\n...\n"	*,force_array_style flow
+line	"...\n  #zy\n- a\n...\n... #zz\n"	*,force_array_style flow
+line	"...\n  #zy\n--- #zz\na: b\n"	*
+line	"...\n  #zy\n---\na: b #zz\n"	*
+line	"...\n  #zz\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n    #zy\n---\na: b\n"	*
+line	"...\n  #zz\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n  #zy\n---\na: b\n"	*
+line	"...\n  #zz\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n#zy\n---\na: b\n"	*
+line	"...\n  #zz\n- a\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n#zy\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n...\n\n#zy\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n- a\n\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n---\n    #zy\na: b\n"	*
+line	"...\n  #zz\n---\n  #zy\na: b\n"	*
+line	"...\n  #zz\n---\n#zy\na: b\n"	*
+line	"...\n  #zz\n---\n\n    #zy\na: b\n"	*
+line	"...\n  #zz\n---\n\n  #zy\na: b\n"	*
+line	"...\n  #zz\n---\n\n#zy\na: b\n"	*
+line	"...\n  #zz\n---\na: b\n    #zy\n"	*
+line	"...\n  #zz\n---\na: b\n  #zy\n"	*
+line	"...\n  #zz\n---\na: b\n"	*
+line	"...\n  #zz\n---\na: b\n#zy\n"	*
+line	"...\n  #zz\n---\na: b\n\n    #zy\n"	*
+line	"...\n  #zz\n---\na: b\n\n  #zy\n"	*
+line	"...\n  #zz\n---\na: b\n\n#zy\n"	*
+line	"...\n  #zz\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n\n    #zy\n---\na: b\n"	*
+line	"...\n  #zz\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n\n  #zy\n---\na: b\n"	*
+line	"...\n  #zz\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n\n#zy\n---\na: b\n"	*
+line	"...\n  #zz\n\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n  #zz\n\n---\na: b\n"	*
+line	"...\n#zy\n- a #zz\n...\n...\n"	*,force_array_style flow
+line	"...\n#zy\n- a\n... #zz\n...\n"	*,force_array_style flow
+line	"...\n#zy\n- a\n...\n... #zz\n"	*,force_array_style flow
+line	"...\n#zy\n--- #zz\na: b\n"	*
+line	"...\n#zy\n---\na: b #zz\n"	*
+line	"...\n#zz\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n    #zy\n---\na: b\n"	*
+line	"...\n#zz\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n  #zy\n---\na: b\n"	*
+line	"...\n#zz\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n#zy\n---\na: b\n"	*
+line	"...\n#zz\n- a\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n#zy\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n...\n\n#zy\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n- a\n\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n---\n    #zy\na: b\n"	*
+line	"...\n#zz\n---\n  #zy\na: b\n"	*
+line	"...\n#zz\n---\n#zy\na: b\n"	*
+line	"...\n#zz\n---\n\n    #zy\na: b\n"	*
+line	"...\n#zz\n---\n\n  #zy\na: b\n"	*
+line	"...\n#zz\n---\n\n#zy\na: b\n"	*
+line	"...\n#zz\n---\na: b\n    #zy\n"	*
+line	"...\n#zz\n---\na: b\n  #zy\n"	*
+line	"...\n#zz\n---\na: b\n"	*
+line	"...\n#zz\n---\na: b\n#zy\n"	*
+line	"...\n#zz\n---\na: b\n\n    #zy\n"	*
+line	"...\n#zz\n---\na: b\n\n  #zy\n"	*
+line	"...\n#zz\n---\na: b\n\n#zy\n"	*
+line	"...\n#zz\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n\n    #zy\n---\na: b\n"	*
+line	"...\n#zz\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n\n  #zy\n---\na: b\n"	*
+line	"...\n#zz\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n\n#zy\n---\na: b\n"	*
+line	"...\n#zz\n\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n#zz\n\n---\na: b\n"	*
+line	"...\n- a #zz\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n- a #zz\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n- a #zz\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n    #zz\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n    #zz\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n    #zz\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n    #zz\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n    #zz\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n    #zz\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n  #zz\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n  #zz\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n  #zz\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n  #zz\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n  #zz\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n  #zz\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n#zz\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n#zz\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n#zz\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n#zz\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n#zz\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n#zz\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n    #zz\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n    #zz\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n    #zz\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n    #zz\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n    #zz\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n    #zz\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n    #zz\n\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n    #zz\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n  #zz\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n  #zz\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n  #zz\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n  #zz\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n  #zz\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n  #zz\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n  #zz\n\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n  #zz\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz\n\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n#zz\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n    #zz\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n    #zz\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n    #zz\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n    #zz\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n    #zz\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n    #zz\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n    #zz\n\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n    #zz\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n  #zz\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n  #zz\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n  #zz\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n  #zz\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n  #zz\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n  #zz\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n  #zz\n\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n  #zz\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n#zz\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n#zz\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n#zz\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n#zz\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n#zz\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n#zz\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n#zz\n\n"	*,force_array_style flow
+line	"...\n- a\n...\n...\n\n#zz\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n\n    #zz\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n    #zz\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n    #zz\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n\n    #zz\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n    #zz\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n    #zz\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n\n  #zz\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n  #zz\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n  #zz\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n\n  #zz\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n  #zz\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n  #zz\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n\n#zz\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n#zz\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n#zz\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n- a\n\n#zz\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n#zz\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n- a\n\n#zz\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n--- #zz\n    #zy\na: b\n"	*
+line	"...\n--- #zz\n  #zy\na: b\n"	*
+line	"...\n--- #zz\n#zy\na: b\n"	*
+line	"...\n---\n    #zy\na: b #zz\n"	*
+line	"...\n---\n    #zz\n    #zy\na: b\n"	*
+line	"...\n---\n    #zz\n  #zy\na: b\n"	*
+line	"...\n---\n    #zz\n#zy\na: b\n"	*
+line	"...\n---\n    #zz\n\n    #zy\na: b\n"	*
+line	"...\n---\n    #zz\n\n  #zy\na: b\n"	*
+line	"...\n---\n    #zz\n\n#zy\na: b\n"	*
+line	"...\n---\n    #zz\n\na: b\n"	*
+line	"...\n---\n    #zz\na: b\n    #zy\n"	*
+line	"...\n---\n    #zz\na: b\n  #zy\n"	*
+line	"...\n---\n    #zz\na: b\n"	*
+line	"...\n---\n    #zz\na: b\n#zy\n"	*
+line	"...\n---\n    #zz\na: b\n\n    #zy\n"	*
+line	"...\n---\n    #zz\na: b\n\n  #zy\n"	*
+line	"...\n---\n    #zz\na: b\n\n#zy\n"	*
+line	"...\n---\n  #zy\na: b #zz\n"	*
+line	"...\n---\n  #zz\n    #zy\na: b\n"	*
+line	"...\n---\n  #zz\n  #zy\na: b\n"	*
+line	"...\n---\n  #zz\n#zy\na: b\n"	*
+line	"...\n---\n  #zz\n\n    #zy\na: b\n"	*
+line	"...\n---\n  #zz\n\n  #zy\na: b\n"	*
+line	"...\n---\n  #zz\n\n#zy\na: b\n"	*
+line	"...\n---\n  #zz\n\na: b\n"	*
+line	"...\n---\n  #zz\na: b\n    #zy\n"	*
+line	"...\n---\n  #zz\na: b\n  #zy\n"	*
+line	"...\n---\n  #zz\na: b\n"	*
+line	"...\n---\n  #zz\na: b\n#zy\n"	*
+line	"...\n---\n  #zz\na: b\n\n    #zy\n"	*
+line	"...\n---\n  #zz\na: b\n\n  #zy\n"	*
+line	"...\n---\n  #zz\na: b\n\n#zy\n"	*
+line	"...\n---\n#zy\na: b #zz\n"	*
+line	"...\n---\n#zz\n    #zy\na: b\n"	*
+line	"...\n---\n#zz\n  #zy\na: b\n"	*
+line	"...\n---\n#zz\n#zy\na: b\n"	*
+line	"...\n---\n#zz\n\n    #zy\na: b\n"	*
+line	"...\n---\n#zz\n\n  #zy\na: b\n"	*
+line	"...\n---\n#zz\n\n#zy\na: b\n"	*
+line	"...\n---\n#zz\n\na: b\n"	*
+line	"...\n---\n#zz\na: b\n    #zy\n"	*
+line	"...\n---\n#zz\na: b\n  #zy\n"	*
+line	"...\n---\n#zz\na: b\n"	*
+line	"...\n---\n#zz\na: b\n#zy\n"	*
+line	"...\n---\n#zz\na: b\n\n    #zy\n"	*
+line	"...\n---\n#zz\na: b\n\n  #zy\n"	*
+line	"...\n---\n#zz\na: b\n\n#zy\n"	*
+line	"...\n---\n\n    #zz\n    #zy\na: b\n"	*
+line	"...\n---\n\n    #zz\n  #zy\na: b\n"	*
+line	"...\n---\n\n    #zz\n#zy\na: b\n"	*
+line	"...\n---\n\n    #zz\n\n    #zy\na: b\n"	*
+line	"...\n---\n\n    #zz\n\n  #zy\na: b\n"	*
+line	"...\n---\n\n    #zz\n\n#zy\na: b\n"	*
+line	"...\n---\n\n    #zz\n\na: b\n"	*
+line	"...\n---\n\n    #zz\na: b\n    #zy\n"	*
+line	"...\n---\n\n    #zz\na: b\n  #zy\n"	*
+line	"...\n---\n\n    #zz\na: b\n"	*
+line	"...\n---\n\n    #zz\na: b\n#zy\n"	*
+line	"...\n---\n\n    #zz\na: b\n\n    #zy\n"	*
+line	"...\n---\n\n    #zz\na: b\n\n  #zy\n"	*
+line	"...\n---\n\n    #zz\na: b\n\n#zy\n"	*
+line	"...\n---\n\n  #zz\n    #zy\na: b\n"	*
+line	"...\n---\n\n  #zz\n  #zy\na: b\n"	*
+line	"...\n---\n\n  #zz\n#zy\na: b\n"	*
+line	"...\n---\n\n  #zz\n\n    #zy\na: b\n"	*
+line	"...\n---\n\n  #zz\n\n  #zy\na: b\n"	*
+line	"...\n---\n\n  #zz\n\n#zy\na: b\n"	*
+line	"...\n---\n\n  #zz\n\na: b\n"	*
+line	"...\n---\n\n  #zz\na: b\n    #zy\n"	*
+line	"...\n---\n\n  #zz\na: b\n  #zy\n"	*
+line	"...\n---\n\n  #zz\na: b\n"	*
+line	"...\n---\n\n  #zz\na: b\n#zy\n"	*
+line	"...\n---\n\n  #zz\na: b\n\n    #zy\n"	*
+line	"...\n---\n\n  #zz\na: b\n\n  #zy\n"	*
+line	"...\n---\n\n  #zz\na: b\n\n#zy\n"	*
+line	"...\n---\n\n#zz\n    #zy\na: b\n"	*
+line	"...\n---\n\n#zz\n  #zy\na: b\n"	*
+line	"...\n---\n\n#zz\n#zy\na: b\n"	*
+line	"...\n---\n\n#zz\n\n    #zy\na: b\n"	*
+line	"...\n---\n\n#zz\n\n  #zy\na: b\n"	*
+line	"...\n---\n\n#zz\n\n#zy\na: b\n"	*
+line	"...\n---\n\n#zz\n\na: b\n"	*
+line	"...\n---\n\n#zz\na: b\n    #zy\n"	*
+line	"...\n---\n\n#zz\na: b\n  #zy\n"	*
+line	"...\n---\n\n#zz\na: b\n"	*
+line	"...\n---\n\n#zz\na: b\n#zy\n"	*
+line	"...\n---\n\n#zz\na: b\n\n    #zy\n"	*
+line	"...\n---\n\n#zz\na: b\n\n  #zy\n"	*
+line	"...\n---\n\n#zz\na: b\n\n#zy\n"	*
+line	"...\n\n    #zz\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n    #zy\n---\na: b\n"	*
+line	"...\n\n    #zz\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n  #zy\n---\na: b\n"	*
+line	"...\n\n    #zz\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n#zy\n---\na: b\n"	*
+line	"...\n\n    #zz\n- a\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n#zy\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n...\n\n#zy\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n- a\n\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n---\n    #zy\na: b\n"	*
+line	"...\n\n    #zz\n---\n  #zy\na: b\n"	*
+line	"...\n\n    #zz\n---\n#zy\na: b\n"	*
+line	"...\n\n    #zz\n---\n\n    #zy\na: b\n"	*
+line	"...\n\n    #zz\n---\n\n  #zy\na: b\n"	*
+line	"...\n\n    #zz\n---\n\n#zy\na: b\n"	*
+line	"...\n\n    #zz\n---\na: b\n    #zy\n"	*
+line	"...\n\n    #zz\n---\na: b\n  #zy\n"	*
+line	"...\n\n    #zz\n---\na: b\n"	*
+line	"...\n\n    #zz\n---\na: b\n#zy\n"	*
+line	"...\n\n    #zz\n---\na: b\n\n    #zy\n"	*
+line	"...\n\n    #zz\n---\na: b\n\n  #zy\n"	*
+line	"...\n\n    #zz\n---\na: b\n\n#zy\n"	*
+line	"...\n\n    #zz\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n\n    #zy\n---\na: b\n"	*
+line	"...\n\n    #zz\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n\n  #zy\n---\na: b\n"	*
+line	"...\n\n    #zz\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n\n#zy\n---\na: b\n"	*
+line	"...\n\n    #zz\n\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n    #zz\n\n---\na: b\n"	*
+line	"...\n\n  #zz\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n    #zy\n---\na: b\n"	*
+line	"...\n\n  #zz\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n  #zy\n---\na: b\n"	*
+line	"...\n\n  #zz\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n#zy\n---\na: b\n"	*
+line	"...\n\n  #zz\n- a\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n#zy\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n...\n\n#zy\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n- a\n\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n---\n    #zy\na: b\n"	*
+line	"...\n\n  #zz\n---\n  #zy\na: b\n"	*
+line	"...\n\n  #zz\n---\n#zy\na: b\n"	*
+line	"...\n\n  #zz\n---\n\n    #zy\na: b\n"	*
+line	"...\n\n  #zz\n---\n\n  #zy\na: b\n"	*
+line	"...\n\n  #zz\n---\n\n#zy\na: b\n"	*
+line	"...\n\n  #zz\n---\na: b\n    #zy\n"	*
+line	"...\n\n  #zz\n---\na: b\n  #zy\n"	*
+line	"...\n\n  #zz\n---\na: b\n"	*
+line	"...\n\n  #zz\n---\na: b\n#zy\n"	*
+line	"...\n\n  #zz\n---\na: b\n\n    #zy\n"	*
+line	"...\n\n  #zz\n---\na: b\n\n  #zy\n"	*
+line	"...\n\n  #zz\n---\na: b\n\n#zy\n"	*
+line	"...\n\n  #zz\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n\n    #zy\n---\na: b\n"	*
+line	"...\n\n  #zz\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n\n  #zy\n---\na: b\n"	*
+line	"...\n\n  #zz\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n\n#zy\n---\na: b\n"	*
+line	"...\n\n  #zz\n\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n  #zz\n\n---\na: b\n"	*
+line	"...\n\n#zz\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n    #zy\n---\na: b\n"	*
+line	"...\n\n#zz\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n  #zy\n---\na: b\n"	*
+line	"...\n\n#zz\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n#zy\n---\na: b\n"	*
+line	"...\n\n#zz\n- a\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n#zy\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n\n    #zy\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n\n  #zy\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n...\n\n#zy\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n\n    #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n\n  #zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n- a\n\n#zy\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n---\n    #zy\na: b\n"	*
+line	"...\n\n#zz\n---\n  #zy\na: b\n"	*
+line	"...\n\n#zz\n---\n#zy\na: b\n"	*
+line	"...\n\n#zz\n---\n\n    #zy\na: b\n"	*
+line	"...\n\n#zz\n---\n\n  #zy\na: b\n"	*
+line	"...\n\n#zz\n---\n\n#zy\na: b\n"	*
+line	"...\n\n#zz\n---\na: b\n    #zy\n"	*
+line	"...\n\n#zz\n---\na: b\n  #zy\n"	*
+line	"...\n\n#zz\n---\na: b\n"	*
+line	"...\n\n#zz\n---\na: b\n#zy\n"	*
+line	"...\n\n#zz\n---\na: b\n\n    #zy\n"	*
+line	"...\n\n#zz\n---\na: b\n\n  #zy\n"	*
+line	"...\n\n#zz\n---\na: b\n\n#zy\n"	*
+line	"...\n\n#zz\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n\n    #zy\n---\na: b\n"	*
+line	"...\n\n#zz\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n\n  #zy\n---\na: b\n"	*
+line	"...\n\n#zz\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n\n#zy\n---\na: b\n"	*
+line	"...\n\n#zz\n\n- a\n...\n...\n"	*,force_array_style flow
+line	"...\n\n#zz\n\n---\na: b\n"	*
 line	"[\n  !t #zz\n  , #zy\n  &x\n  b\n  ,\n  ? c\n  : d\n]\n"	*,force_array_style block
 line	"[\n  !t\n    #zy\n  , #zz\n  &x\n  b\n  ,\n  ? c\n  : d\n]\n"	*,force_array_style block
 line	"[\n  !t\n  #zy\n  , #zz\n  &x\n  b\n  ,\n  ? c\n  : d\n]\n"	*,force_array_style block
@@ -130,10 +585,265 @@ line	"[\n  a\n  #zy\n  , #zz\n  b\n]\n"	*,force_array_style block
 line	"[\n  a\n  #zy\n  , #zz\n]\n"	*,force_array_style block
 line	"[\n  a\n#zy\n  , #zz\n  b\n]\n"	*,force_array_style block
 line	"[\n  a\n#zy\n  , #zz\n]\n"	*,force_array_style block
+line	"\n    #zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n    #zz\n...\n    #zy\n---\na: b\n"	*
+line	"\n    #zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n    #zz\n...\n  #zy\n---\na: b\n"	*
+line	"\n    #zz\n...\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n    #zz\n...\n#zy\n---\na: b\n"	*
+line	"\n    #zz\n...\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"\n    #zz\n...\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"\n    #zz\n...\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"\n    #zz\n...\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"\n    #zz\n...\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"\n    #zz\n...\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"\n    #zz\n...\n---\n    #zy\na: b\n"	*
+line	"\n    #zz\n...\n---\n  #zy\na: b\n"	*
+line	"\n    #zz\n...\n---\n#zy\na: b\n"	*
+line	"\n    #zz\n...\n---\n\n    #zy\na: b\n"	*
+line	"\n    #zz\n...\n---\n\n  #zy\na: b\n"	*
+line	"\n    #zz\n...\n---\n\n#zy\na: b\n"	*
+line	"\n    #zz\n...\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n    #zz\n...\n\n    #zy\n---\na: b\n"	*
+line	"\n    #zz\n...\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n    #zz\n...\n\n  #zy\n---\na: b\n"	*
+line	"\n    #zz\n...\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n    #zz\n...\n\n#zy\n---\na: b\n"	*
+line	"\n    #zz\na\n...\n...\n    #zy\n---\nb\n"	*
+line	"\n    #zz\na\n...\n...\n  #zy\n---\nb\n"	*
+line	"\n    #zz\na\n...\n...\n#zy\n---\nb\n"	*
+line	"\n    #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"\n    #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"\n    #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
+line	"\n  #zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n  #zz\n...\n    #zy\n---\na: b\n"	*
+line	"\n  #zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n  #zz\n...\n  #zy\n---\na: b\n"	*
+line	"\n  #zz\n...\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n  #zz\n...\n#zy\n---\na: b\n"	*
+line	"\n  #zz\n...\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"\n  #zz\n...\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"\n  #zz\n...\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"\n  #zz\n...\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"\n  #zz\n...\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"\n  #zz\n...\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"\n  #zz\n...\n---\n    #zy\na: b\n"	*
+line	"\n  #zz\n...\n---\n  #zy\na: b\n"	*
+line	"\n  #zz\n...\n---\n#zy\na: b\n"	*
+line	"\n  #zz\n...\n---\n\n    #zy\na: b\n"	*
+line	"\n  #zz\n...\n---\n\n  #zy\na: b\n"	*
+line	"\n  #zz\n...\n---\n\n#zy\na: b\n"	*
+line	"\n  #zz\n...\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n  #zz\n...\n\n    #zy\n---\na: b\n"	*
+line	"\n  #zz\n...\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n  #zz\n...\n\n  #zy\n---\na: b\n"	*
+line	"\n  #zz\n...\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n  #zz\n...\n\n#zy\n---\na: b\n"	*
+line	"\n  #zz\na\n...\n...\n    #zy\n---\nb\n"	*
+line	"\n  #zz\na\n...\n...\n  #zy\n---\nb\n"	*
+line	"\n  #zz\na\n...\n...\n#zy\n---\nb\n"	*
+line	"\n  #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"\n  #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"\n  #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
+line	"\n#zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n#zz\n...\n    #zy\n---\na: b\n"	*
+line	"\n#zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n#zz\n...\n  #zy\n---\na: b\n"	*
+line	"\n#zz\n...\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n#zz\n...\n#zy\n---\na: b\n"	*
+line	"\n#zz\n...\n- a\n...\n...\n    #zy\n"	*,force_array_style flow
+line	"\n#zz\n...\n- a\n...\n...\n  #zy\n"	*,force_array_style flow
+line	"\n#zz\n...\n- a\n...\n...\n#zy\n"	*,force_array_style flow
+line	"\n#zz\n...\n- a\n...\n...\n\n    #zy\n"	*,force_array_style flow
+line	"\n#zz\n...\n- a\n...\n...\n\n  #zy\n"	*,force_array_style flow
+line	"\n#zz\n...\n- a\n...\n...\n\n#zy\n"	*,force_array_style flow
+line	"\n#zz\n...\n---\n    #zy\na: b\n"	*
+line	"\n#zz\n...\n---\n  #zy\na: b\n"	*
+line	"\n#zz\n...\n---\n#zy\na: b\n"	*
+line	"\n#zz\n...\n---\n\n    #zy\na: b\n"	*
+line	"\n#zz\n...\n---\n\n  #zy\na: b\n"	*
+line	"\n#zz\n...\n---\n\n#zy\na: b\n"	*
+line	"\n#zz\n...\n\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n#zz\n...\n\n    #zy\n---\na: b\n"	*
+line	"\n#zz\n...\n\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n#zz\n...\n\n  #zy\n---\na: b\n"	*
+line	"\n#zz\n...\n\n#zy\n- a\n...\n...\n"	*,force_array_style flow
+line	"\n#zz\n...\n\n#zy\n---\na: b\n"	*
+line	"\n#zz\na\n...\n...\n    #zy\n---\nb\n"	*
+line	"\n#zz\na\n...\n...\n  #zy\n---\nb\n"	*
+line	"\n#zz\na\n...\n...\n#zy\n---\nb\n"	*
+line	"\n#zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"\n#zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"\n#zz\na\n...\n...\n\n#zy\n---\nb\n"	*
+line	"a #zz\n...\n...\n    #zy\n---\nb\n"	*
+line	"a #zz\n...\n...\n  #zy\n---\nb\n"	*
+line	"a #zz\n...\n...\n#zy\n---\nb\n"	*
 line	"a: {\n  b: c #zz\n  , #zy\n}\nd: e\n"	*
 line	"a: {\n  b: c\n    #zy\n  , #zz\n}\nd: e\n"	*
 line	"a: {\n  b: c\n  #zy\n  , #zz\n}\nd: e\n"	*
 line	"a: {\n  b: c\n#zy\n  , #zz\n}\nd: e\n"	*
+line	"a\n    #zz\n...\n...\n    #zy\n---\nb\n"	*
+line	"a\n    #zz\n...\n...\n  #zy\n---\nb\n"	*
+line	"a\n    #zz\n...\n...\n#zy\n---\nb\n"	*
+line	"a\n    #zz\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"a\n    #zz\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"a\n    #zz\n...\n...\n\n#zy\n---\nb\n"	*
+line	"a\n  #zz\n...\n...\n    #zy\n---\nb\n"	*
+line	"a\n  #zz\n...\n...\n  #zy\n---\nb\n"	*
+line	"a\n  #zz\n...\n...\n#zy\n---\nb\n"	*
+line	"a\n  #zz\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"a\n  #zz\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"a\n  #zz\n...\n...\n\n#zy\n---\nb\n"	*
+line	"a\n#zz\n...\n...\n    #zy\n---\nb\n"	*
+line	"a\n#zz\n...\n...\n  #zy\n---\nb\n"	*
+line	"a\n#zz\n...\n...\n#zy\n---\nb\n"	*
+line	"a\n#zz\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"a\n#zz\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"a\n#zz\n...\n...\n\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n    #zy\n--- #zz\nb\n"	*
+line	"a\n...\n...\n    #zy\n---\nb #zz\n"	*
+line	"a\n...\n...\n    #zz\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n    #zz\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n    #zz\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n    #zz\n---\n    #zy\nb\n"	*
+line	"a\n...\n...\n    #zz\n---\n  #zy\nb\n"	*
+line	"a\n...\n...\n    #zz\n---\n#zy\nb\n"	*
+line	"a\n...\n...\n    #zz\n---\n\n    #zy\nb\n"	*
+line	"a\n...\n...\n    #zz\n---\n\n  #zy\nb\n"	*
+line	"a\n...\n...\n    #zz\n---\n\n#zy\nb\n"	*
+line	"a\n...\n...\n    #zz\n---\nb\n    #zy\n"	*
+line	"a\n...\n...\n    #zz\n---\nb\n  #zy\n"	*
+line	"a\n...\n...\n    #zz\n---\nb\n"	*
+line	"a\n...\n...\n    #zz\n---\nb\n#zy\n"	*
+line	"a\n...\n...\n    #zz\n---\nb\n\n    #zy\n"	*
+line	"a\n...\n...\n    #zz\n---\nb\n\n  #zy\n"	*
+line	"a\n...\n...\n    #zz\n---\nb\n\n#zy\n"	*
+line	"a\n...\n...\n    #zz\n\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n    #zz\n\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n    #zz\n\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n    #zz\n\n---\nb\n"	*
+line	"a\n...\n...\n  #zy\n--- #zz\nb\n"	*
+line	"a\n...\n...\n  #zy\n---\nb #zz\n"	*
+line	"a\n...\n...\n  #zz\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n  #zz\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n  #zz\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n  #zz\n---\n    #zy\nb\n"	*
+line	"a\n...\n...\n  #zz\n---\n  #zy\nb\n"	*
+line	"a\n...\n...\n  #zz\n---\n#zy\nb\n"	*
+line	"a\n...\n...\n  #zz\n---\n\n    #zy\nb\n"	*
+line	"a\n...\n...\n  #zz\n---\n\n  #zy\nb\n"	*
+line	"a\n...\n...\n  #zz\n---\n\n#zy\nb\n"	*
+line	"a\n...\n...\n  #zz\n---\nb\n    #zy\n"	*
+line	"a\n...\n...\n  #zz\n---\nb\n  #zy\n"	*
+line	"a\n...\n...\n  #zz\n---\nb\n"	*
+line	"a\n...\n...\n  #zz\n---\nb\n#zy\n"	*
+line	"a\n...\n...\n  #zz\n---\nb\n\n    #zy\n"	*
+line	"a\n...\n...\n  #zz\n---\nb\n\n  #zy\n"	*
+line	"a\n...\n...\n  #zz\n---\nb\n\n#zy\n"	*
+line	"a\n...\n...\n  #zz\n\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n  #zz\n\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n  #zz\n\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n  #zz\n\n---\nb\n"	*
+line	"a\n...\n...\n#zy\n--- #zz\nb\n"	*
+line	"a\n...\n...\n#zy\n---\nb #zz\n"	*
+line	"a\n...\n...\n#zz\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n#zz\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n#zz\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n#zz\n---\n    #zy\nb\n"	*
+line	"a\n...\n...\n#zz\n---\n  #zy\nb\n"	*
+line	"a\n...\n...\n#zz\n---\n#zy\nb\n"	*
+line	"a\n...\n...\n#zz\n---\n\n    #zy\nb\n"	*
+line	"a\n...\n...\n#zz\n---\n\n  #zy\nb\n"	*
+line	"a\n...\n...\n#zz\n---\n\n#zy\nb\n"	*
+line	"a\n...\n...\n#zz\n---\nb\n    #zy\n"	*
+line	"a\n...\n...\n#zz\n---\nb\n  #zy\n"	*
+line	"a\n...\n...\n#zz\n---\nb\n"	*
+line	"a\n...\n...\n#zz\n---\nb\n#zy\n"	*
+line	"a\n...\n...\n#zz\n---\nb\n\n    #zy\n"	*
+line	"a\n...\n...\n#zz\n---\nb\n\n  #zy\n"	*
+line	"a\n...\n...\n#zz\n---\nb\n\n#zy\n"	*
+line	"a\n...\n...\n#zz\n\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n#zz\n\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n#zz\n\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n#zz\n\n---\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n---\n    #zy\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n---\n  #zy\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n---\n#zy\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n---\n\n    #zy\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n---\n\n  #zy\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n---\n\n#zy\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n---\nb\n    #zy\n"	*
+line	"a\n...\n...\n\n    #zz\n---\nb\n  #zy\n"	*
+line	"a\n...\n...\n\n    #zz\n---\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n---\nb\n#zy\n"	*
+line	"a\n...\n...\n\n    #zz\n---\nb\n\n    #zy\n"	*
+line	"a\n...\n...\n\n    #zz\n---\nb\n\n  #zy\n"	*
+line	"a\n...\n...\n\n    #zz\n---\nb\n\n#zy\n"	*
+line	"a\n...\n...\n\n    #zz\n\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n\n    #zz\n\n---\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n---\n    #zy\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n---\n  #zy\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n---\n#zy\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n---\n\n    #zy\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n---\n\n  #zy\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n---\n\n#zy\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n---\nb\n    #zy\n"	*
+line	"a\n...\n...\n\n  #zz\n---\nb\n  #zy\n"	*
+line	"a\n...\n...\n\n  #zz\n---\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n---\nb\n#zy\n"	*
+line	"a\n...\n...\n\n  #zz\n---\nb\n\n    #zy\n"	*
+line	"a\n...\n...\n\n  #zz\n---\nb\n\n  #zy\n"	*
+line	"a\n...\n...\n\n  #zz\n---\nb\n\n#zy\n"	*
+line	"a\n...\n...\n\n  #zz\n\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n\n  #zz\n\n---\nb\n"	*
+line	"a\n...\n...\n\n#zz\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n#zz\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n#zz\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n\n#zz\n---\n    #zy\nb\n"	*
+line	"a\n...\n...\n\n#zz\n---\n  #zy\nb\n"	*
+line	"a\n...\n...\n\n#zz\n---\n#zy\nb\n"	*
+line	"a\n...\n...\n\n#zz\n---\n\n    #zy\nb\n"	*
+line	"a\n...\n...\n\n#zz\n---\n\n  #zy\nb\n"	*
+line	"a\n...\n...\n\n#zz\n---\n\n#zy\nb\n"	*
+line	"a\n...\n...\n\n#zz\n---\nb\n    #zy\n"	*
+line	"a\n...\n...\n\n#zz\n---\nb\n  #zy\n"	*
+line	"a\n...\n...\n\n#zz\n---\nb\n"	*
+line	"a\n...\n...\n\n#zz\n---\nb\n#zy\n"	*
+line	"a\n...\n...\n\n#zz\n---\nb\n\n    #zy\n"	*
+line	"a\n...\n...\n\n#zz\n---\nb\n\n  #zy\n"	*
+line	"a\n...\n...\n\n#zz\n---\nb\n\n#zy\n"	*
+line	"a\n...\n...\n\n#zz\n\n    #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n#zz\n\n  #zy\n---\nb\n"	*
+line	"a\n...\n...\n\n#zz\n\n#zy\n---\nb\n"	*
+line	"a\n...\n...\n\n#zz\n\n---\nb\n"	*
+line	"a\n\n    #zz\n...\n...\n    #zy\n---\nb\n"	*
+line	"a\n\n    #zz\n...\n...\n  #zy\n---\nb\n"	*
+line	"a\n\n    #zz\n...\n...\n#zy\n---\nb\n"	*
+line	"a\n\n    #zz\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"a\n\n    #zz\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"a\n\n    #zz\n...\n...\n\n#zy\n---\nb\n"	*
+line	"a\n\n  #zz\n...\n...\n    #zy\n---\nb\n"	*
+line	"a\n\n  #zz\n...\n...\n  #zy\n---\nb\n"	*
+line	"a\n\n  #zz\n...\n...\n#zy\n---\nb\n"	*
+line	"a\n\n  #zz\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"a\n\n  #zz\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"a\n\n  #zz\n...\n...\n\n#zy\n---\nb\n"	*
+line	"a\n\n#zz\n...\n...\n    #zy\n---\nb\n"	*
+line	"a\n\n#zz\n...\n...\n  #zy\n---\nb\n"	*
+line	"a\n\n#zz\n...\n...\n#zy\n---\nb\n"	*
+line	"a\n\n#zz\n...\n...\n\n    #zy\n---\nb\n"	*
+line	"a\n\n#zz\n...\n...\n\n  #zy\n---\nb\n"	*
+line	"a\n\n#zz\n...\n...\n\n#zy\n---\nb\n"	*
 line	"{ #zz\n  a:\n  , #zy\n  b\n}\n"	*
 line	"{\n    #zy\n  a:\n  , #zz\n  b\n}\n"	*
 line	"{\n  #zy\n  a:\n  , #zz\n  b\n}\n"	*

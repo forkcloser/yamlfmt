@@ -15,7 +15,8 @@ import (
 // TestContractABareDocumentIsReadAfterAnEndMarker: each document of a
 // stream is read, with or without a start marker after an end marker, and
 // a marker that ends nothing makes no document; the comments over a marker
-// at the start of the stream head the first document.
+// at the start of the stream head the first document, and so does the
+// marker, as read, when a comment stands on its line.
 func TestContractABareDocumentIsReadAfterAnEndMarker(t *testing.T) {
 	t.Parallel()
 
@@ -28,7 +29,10 @@ func TestContractABareDocumentIsReadAfterAnEndMarker(t *testing.T) {
 		{"a\n...\n...\nb\n...\nc\n", []string{"a", "b", "c"}, ""},
 		{"a\n...\nb\n---\nc\n...\nd\n", []string{"a", "b", "c", "d"}, ""},
 		{"...\na\n", []string{"a"}, ""},
-		{"# c\n\n... # x\n# d\n\n# e\na\n", []string{"a"}, "# c\n\n# x\n# d"},
+		{"# c\n\n... # x\n# d\n\n# e\na\n", []string{"a"}, "# c\n\n\x00... # x\n# d"},
+		{"... # x\na\n", []string{"a"}, "\x00... # x"},
+		{"...   # x\na\n", []string{"a"}, "\x00...   # x"},
+		{"# c\n\n... # x\n# d\na\n", []string{"a"}, "# c\n\n\x00... # x"},
 		{"...\n", nil, ""},
 		{"...\n# c\n...\n", nil, ""},
 	}
