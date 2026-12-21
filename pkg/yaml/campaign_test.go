@@ -207,9 +207,9 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"line comment on a nested tagged mapping's tag line", "a: !t # c\n  b: 1\n", false, "a: !t # c\n    b: 1\n"},
 		{"line comment on an anchored sequence's anchor line", "&x # c\n- 1\n", false, "&x # c\n- 1\n"},
 		{"line comment after a tagged flow mapping", "!!map {a: 1} # c\n", false, "!!map {a: 1} # c\n"},
-		// Two line comments unfolded together, inside a flow mapping and
-		// after it, are one line comment.
-		{"comment inside a flow mapping and one after", "{? #\n}#\n", false, "{null: null} # #\n"},
+		// A comment inside a flow mapping, an empty key's, stays inside
+		// it, the one after it after it.
+		{"comment inside a flow mapping and one after", "{? #\n}#\n", false, "{null: #\n    null} #\n"},
 		// A flow collection's own head comment has no line inside its
 		// brackets, where it was written and then read back as nothing; it
 		// stays over the collection, which takes a line of its own.

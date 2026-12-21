@@ -130,6 +130,15 @@ func yaml_parser_unfold_comments(parser *yaml_parser_t, token *yaml_token_t) {
 			}
 		}
 
+		if len(comment.comma) > 0 {
+			if len(parser.comma_comment) == 0 && comment.comma[0] != '\n' {
+				parser.comma_comment_column = comment.start_mark.column
+			}
+
+			parser.comma_comment = append(parser.comma_comment, comment.comma...)
+			parser.comma_level = comment.comma_level
+		}
+
 		// The first mark of an indicator's place stands: the comments
 		// under its line are queued after it.
 		if comment.indicated && !parser.indicated {
@@ -164,7 +173,107 @@ func yaml_parser_parse(parser *yaml_parser_t, event *yaml_event_t) bool {
 	}
 
 	// Generate the next event.
-	return yaml_parser_state_machine(parser, event)
+	if !yaml_parser_state_machine(parser, event) {
+		return false
+	}
+
+	yaml_parser_count_brackets(parser, event)
+	yaml_parser_take_comma_comment(parser, event)
+
+	switch parser.state {
+	case yaml_PARSE_FLOW_MAPPING_EMPTY_VALUE_STATE, yaml_PARSE_FLOW_MAPPING_VALUE_STATE,
+		yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_VALUE_STATE:
+		parser.key_foot = len(event.foot_comment) > 0
+	default:
+		parser.key_foot = false
+	}
+
+	return true
+}
+
+// yaml_parser_count_brackets keeps the number of brackets event stands in,
+// after it: a pair in a flow sequence has a mapping and no braces.
+func yaml_parser_count_brackets(parser *yaml_parser_t, event *yaml_event_t) {
+	switch event.typ {
+	case yaml_SEQUENCE_START_EVENT, yaml_MAPPING_START_EVENT:
+		bracketed := event.style == yaml_style_t(yaml_FLOW_SEQUENCE_STYLE) && event.typ == yaml_SEQUENCE_START_EVENT ||
+			event.style == yaml_style_t(yaml_FLOW_MAPPING_STYLE) && event.typ == yaml_MAPPING_START_EVENT &&
+				parser.state != yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_KEY_STATE
+		parser.bracketed = append(parser.bracketed, bracketed)
+
+		if bracketed {
+			parser.brackets++
+		}
+	case yaml_SEQUENCE_END_EVENT, yaml_MAPPING_END_EVENT:
+		if last := len(parser.bracketed) - 1; last >= 0 {
+			if parser.bracketed[last] {
+				parser.brackets--
+			}
+
+			parser.bracketed = parser.bracketed[:last]
+		}
+	default:
+	}
+}
+
+// yaml_parser_take_comma_comment gives event, when it ends an entry of a
+// flow collection, the comments of the comma after the entry, read with the
+// entry's last token. The comment on the comma's line is the entry's line
+// comment, as it is when the comma is written after the entry, when the
+// node the event ends has no comment of its own between itself and the
+// comma, a line comment or a foot, its own or, for the empty value of a
+// key with no value indicator, the key's; the lines after it, before a closing
+// bracket, are then its foot. Otherwise they are the comma's, for its line.
+// A key is ended by its value, which the comma ends: its event leaves them
+// pending for the value's. The entry is the one of the collection the comma
+// stands in: a node that ends deeper, the last of a collection in the entry
+// or the value of a pair without braces in it, leaves them pending for the
+// end of that collection, or of the pair's mapping.
+func yaml_parser_take_comma_comment(parser *yaml_parser_t, event *yaml_event_t) {
+	if len(parser.comma_comment) == 0 {
+		return
+	}
+
+	switch parser.state {
+	case yaml_PARSE_FLOW_SEQUENCE_ENTRY_STATE, yaml_PARSE_FLOW_MAPPING_KEY_STATE,
+		yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_END_STATE:
+	default:
+		return
+	}
+
+	switch event.typ {
+	case yaml_SCALAR_EVENT, yaml_ALIAS_EVENT, yaml_SEQUENCE_END_EVENT, yaml_MAPPING_END_EVENT:
+	default:
+		return
+	}
+
+	if parser.brackets != parser.comma_level {
+		return
+	}
+
+	comment, column := parser.comma_comment, parser.comma_comment_column
+	parser.comma_comment, parser.comma_comment_column = nil, 0
+
+	empty := event.typ == yaml_SCALAR_EVENT && len(event.value) == 0 && event.implicit &&
+		event.start_mark.index == event.end_mark.index
+
+	if (parser.key_foot && empty || len(event.line_comment)+len(event.foot_comment) > 0) && comment[0] != '\n' {
+		event.comma_comment, event.comma_comment_column = comment, column
+
+		return
+	}
+
+	line, rest, _ := bytes.Cut(comment, []byte{'\n'})
+
+	if len(line) > 0 {
+		event.line_comment, event.line_comment_column = line, column
+	}
+
+	// A foot starts on the line under the one it follows: an empty line
+	// between the two is no line of it, and is not read back.
+	if rest = bytes.TrimLeft(rest, "\n"); len(rest) > 0 {
+		event.foot_comment = yaml_parser_join_comment(event.foot_comment, rest, "\n")
+	}
 }
 
 // Set parser error.
@@ -2214,6 +2323,7 @@ func yaml_parser_parse_flow_sequence_entry(parser *yaml_parser_t, event *yaml_ev
 			event.head_comment, parser.head_comment = parser.head_comment, nil
 
 			if token.typ == yaml_KEY_TOKEN {
+				parser.key_line = token.start_mark.line
 				skip_token(parser)
 			}
 
@@ -2262,7 +2372,31 @@ func yaml_parser_parse_flow_sequence_entry_mapping_key(parser *yaml_parser_t, ev
 	// its indicator and `[? ]` its bracket.
 	parser.state = yaml_PARSE_FLOW_SEQUENCE_ENTRY_MAPPING_VALUE_STATE
 
-	return yaml_parser_process_empty_scalar(parser, event, token.start_mark)
+	// The comments before the pair went to the mapping that holds it.
+	return yaml_parser_process_empty_flow_key(parser, event, token, 0)
+}
+
+// yaml_parser_process_empty_flow_key generates the empty key after a key
+// indicator of a flow collection, token following it. The key is the
+// entry's first node: the head comments pending before the indicator, the
+// first prior_head_len bytes, are its, as in a block mapping, and the
+// comment on the indicator's line is its line comment. Left pending, the
+// head went to the value, written after the indicator or the entry, and
+// the line comment past the collection's closing bracket.
+func yaml_parser_process_empty_flow_key(
+	parser *yaml_parser_t,
+	event *yaml_event_t,
+	token *yaml_token_t,
+	prior_head_len int,
+) bool {
+	if !yaml_parser_process_empty_scalar(parser, event, token.start_mark) {
+		return false
+	}
+
+	yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
+	yaml_parser_take_properties_line_comment(parser, event, true, parser.key_line)
+
+	return true
 }
 
 // Parse the productions:
@@ -2369,6 +2503,9 @@ func yaml_parser_parse_flow_mapping_key(parser *yaml_parser_t, event *yaml_event
 		}
 
 		if token.typ == yaml_KEY_TOKEN {
+			parser.key_line = token.start_mark.line
+			prior_head_len := len(parser.head_comment)
+
 			skip_token(parser)
 
 			token = peek_token(parser)
@@ -2381,10 +2518,11 @@ func yaml_parser_parse_flow_mapping_key(parser *yaml_parser_t, event *yaml_event
 				token.typ != yaml_FLOW_MAPPING_END_TOKEN {
 				parser.states = append(parser.states, yaml_PARSE_FLOW_MAPPING_VALUE_STATE)
 				return yaml_parser_parse_node(parser, event, false, false)
-			} else {
-				parser.state = yaml_PARSE_FLOW_MAPPING_VALUE_STATE
-				return yaml_parser_process_empty_scalar(parser, event, token.start_mark)
 			}
+
+			parser.state = yaml_PARSE_FLOW_MAPPING_VALUE_STATE
+
+			return yaml_parser_process_empty_flow_key(parser, event, token, prior_head_len)
 		} else if token.typ != yaml_FLOW_MAPPING_END_TOKEN {
 			parser.states = append(parser.states, yaml_PARSE_FLOW_MAPPING_EMPTY_VALUE_STATE)
 			return yaml_parser_parse_node(parser, event, false, false)
@@ -2469,7 +2607,27 @@ func yaml_parser_process_empty_flow_value(
 		return false
 	}
 
-	yaml_parser_take_comments_before_indicator(parser, event, index, prior_head_len, false)
+	// The comment of a value indicator that starts its line is the empty
+	// value's line comment. The line comments still pending stand after
+	// it: the closing bracket's, on a later line.
+	yaml_parser_take_indicator_comment_as_line(parser, event)
+
+	// So is the comment on the line of the comma that ends it: left
+	// pending, it went to the next entry, written after that one.
+	if len(event.line_comment) == 0 && token.typ == yaml_FLOW_ENTRY_TOKEN {
+		yaml_parser_take_properties_line_comment(parser, event, true, token.start_mark.line)
+	}
+
+	// With a line comment, whichever of the two, the comments before the
+	// indicator are the value's head, as in a block mapping: its foot is
+	// written after its line, and they stand before it.
+	headed := len(event.line_comment) > 0
+
+	yaml_parser_take_comments_before_indicator(parser, event, index, prior_head_len, headed)
+
+	if headed {
+		event.head_comment, event.foot_comment = event.foot_comment, nil
+	}
 
 	if after := yaml_parser_take_prior_foot_comment(parser, parser.skipped_index+1); len(after) > 0 {
 		if len(event.foot_comment) > 0 {

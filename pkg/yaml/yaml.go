@@ -705,6 +705,37 @@ type Node struct {
 	// Zero when unknown.
 	OpenCommentColumn int
 
+	// CommaComment holds the comments of the comma that ends the node, an
+	// entry of a flow collection, when that comma stands on a line of its
+	// own after a comment of the node: its LineComment, or its FootComment,
+	// the comments on lines of their own between the node and the comma.
+	// In a mapping the comma ends the value, which holds it, as a pair in a
+	// sequence: the node written before the comma.
+	//
+	// Its first line is the comment at the end of the comma's line: "[a #c",
+	// ", #d", "b]" is read as the CommaComment "#d" of "a". After the last entry's comma, the
+	// lines after it are the comments on lines of their own between the
+	// comma and the closing bracket; after any other comma those are the
+	// HeadComment of the next entry. Where the node has no such comment, the
+	// one on the comma's line is the node's LineComment, as it is when the
+	// comma follows the node on its line: "[a", ", #d", "b]" is read as a
+	// LineComment "#d", and the lines after it as its FootComment.
+	//
+	// A node with one is written with its LineComment and its FootComment,
+	// then the comma on a line of its own, then this comment; the lines past
+	// the first of a node before another entry are written as that entry's
+	// HeadComment, before it. A node with none of the two comments has the
+	// first line written as its LineComment, after the comma, and the
+	// others as its FootComment. A node that no comma ends, the root or an
+	// entry of a block collection, has its lines written after it, each on
+	// a line of its own, after its FootComment; a key, after its value.
+	CommaComment string
+
+	// CommaCommentColumn holds the source column (0-based) of the '#' of
+	// the first line of CommaComment, as LineCommentColumn does for
+	// LineComment. Zero when unknown.
+	CommaCommentColumn int
+
 	// FootComment holds any comments following the node and before empty lines.
 	FootComment string
 
@@ -789,6 +820,8 @@ func (n *Node) IsZero() bool {
 		n.PropertiesCommentColumn == 0 &&
 		n.OpenComment == "" &&
 		n.OpenCommentColumn == 0 &&
+		n.CommaComment == "" &&
+		n.CommaCommentColumn == 0 &&
 		n.FootComment == "" &&
 		n.EndComment == "" &&
 		n.EndCommentColumn == 0 &&

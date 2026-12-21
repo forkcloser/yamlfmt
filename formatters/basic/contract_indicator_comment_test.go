@@ -253,9 +253,9 @@ func TestContractACommentOnAnIndicatorsLineStaysOnIt(t *testing.T) {
 		{flow, "- ? k\n  : #c\n    #d\n    v\n", "[{k: #c\n    #d\n    v}]\n"},
 		{flow, "- ? k\n  : #c\n    [v]\n", "[{k: #c\n    [v]}]\n"},
 		{flow, "- ? k\n  :\n    #d\n    v\n", "[{k:\n    #d\n    v}]\n"},
-		{flow, "- ? k\n  #h\n  : #c\n    v\n", "[{k:\n    #h\n    #c\n    v}]\n"},
-		{flow, "- ? k #k\n  : #c\n    v\n", "[{k: #k\n    #c\n    v}]\n"},
-		{flow, "- ? [a]\n  : #c\n    v\n", "[{? [a] :\n    #c\n    v}]\n"},
+		{flow, "- ? k\n  #h\n  : #c\n    v\n", "[{? k\n    #h\n    : #c\n    v}]\n"},
+		{flow, "- ? k #k\n  : #c\n    v\n", "[{? k #k\n    : #c\n    v}]\n"},
+		{flow, "- ? [a]\n  : #c\n    v\n", "[{? [a]\n    : #c\n    v}]\n"},
 
 		{block, "- #c\n  a\n- b\n", "- #c\n  a\n- b\n"},
 		{block, "- #c\n  [a]\n", "- #c\n  - a\n"},

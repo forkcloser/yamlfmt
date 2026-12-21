@@ -378,6 +378,16 @@ type yaml_event_t struct {
 	end_comment        []byte
 	end_comment_column int
 
+	// comma_comment is the comments between the comma that ends the node, an
+	// entry of a flow collection, and what follows it, when the comma stands
+	// on a line of its own after a comment of the node: its first line the
+	// one at the end of the comma's line, the others those on lines of their
+	// own under it, before the closing bracket. comma_comment_column is the
+	// source column of the '#' of that first line. On the event that ends
+	// the node: a scalar's, an alias's, or a collection's end.
+	comma_comment        []byte
+	comma_comment_column int
+
 	// line_comment_column is the source column of the '#' of line_comment,
 	// carried so the emitter can restore manual comment alignment (see
 	// preserve_comment_indents on the emitter). Zero when unknown.
@@ -628,6 +638,32 @@ type yaml_parser_t struct {
 	// starts its line.
 	value_alone bool
 
+	// comma_comment is the comments of the comma that ends the entry being
+	// parsed, read with the entry's last token and taken by the event that
+	// ends the entry; comma_comment_column the column of its first line.
+	// comma_lined is whether the last token is a comma that starts its line
+	// with a comment on it.
+	comma_comment        []byte
+	comma_comment_column int
+	comma_lined          bool
+
+	// key_foot is whether the last event is a key with a foot: that foot
+	// stands between the pair's empty value and the comma that ends it.
+	key_foot bool
+
+	// key_line is the line of the last key indicator of a flow collection,
+	// whose comment is the line comment of an empty key after it.
+	key_line int
+
+	// comma_level is the number of brackets the comma of comma_comment
+	// stands in, and brackets the number the last event stands in, with
+	// bracketed whether each collection open around it has brackets: an
+	// entry ends at its comma's level, and the nodes deeper in it, a pair's
+	// mapping without braces among them, end before the comma.
+	comma_level int
+	brackets    int
+	bracketed   []bool
+
 	comments      []yaml_comment_t // The folded comments for all parsed tokens
 	comments_head int
 	comments_run  int // The first of the comments the scan for the next token read.
@@ -713,6 +749,15 @@ type yaml_comment_t struct {
 
 	// apart says an empty line follows the line comment of a start marker.
 	apart bool
+
+	// comma is a comment of a comma that starts its line: the one at the end
+	// of that line, or, starting with a line break, those on lines of their
+	// own after a trailing comma whose line has one, before the closing
+	// bracket. Whose they are, the comma's or its entry's, is told by the
+	// entry's comments: see yaml_parser_take_comma_comment.
+	comma []byte
+	// comma_level is the number of brackets the comma stands in.
+	comma_level int
 }
 
 // Emitter Definitions
@@ -953,6 +998,23 @@ type yaml_emitter_t struct {
 	// bracket, and open_comment_column the source column of its first line.
 	open_comment        []byte
 	open_comment_column int
+
+	// comma_comment is the comments of the comma that ends the entry being
+	// written, a flow collection's, to be written after it on a line of its
+	// own, and comma_comment_column the source column of its first line.
+	comma_comment        []byte
+	comma_comment_column int
+
+	// comma_held is the comma of an entry with a foot, held with the
+	// entry's line comment and foot, held_line, held_line_column and
+	// held_foot, until the next event tells whether another entry follows:
+	// then the comments are written, and the comma on a line of its own
+	// after them; before the closing bracket the comma follows the entry
+	// on its line, and the comments it.
+	comma_held       bool
+	held_line        []byte
+	held_line_column int
+	held_foot        []byte
 
 	// explicit_key_comments holds the line comment of each explicit key
 	// being written, the innermost last: a key that is a collection has
