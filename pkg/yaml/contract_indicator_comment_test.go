@@ -49,6 +49,7 @@ func placesOf(t *testing.T, in string) string {
 		places := []string{name}
 
 		for _, comment := range []struct{ place, text string }{
+			{"B", node.IndicatorHeadComment},
 			{"H", node.HeadComment},
 			{"L", node.LineComment},
 			{"I", node.IndicatorComment},
@@ -168,12 +169,12 @@ func TestContractACommentOnAnIndicatorsLineIsTheNodesUnderIt(t *testing.T) {
 		"- ? a\n  : #c\n    b\n":       `"b" I="#c"`,
 		"? a\n: #c\n  b #l\n":          `"b" L="#l" I="#c"`,
 		// With the comments before the value indicator: the value's head.
-		"? a\n#h\n: #c\n  b\n":            `"b" H="#h" I="#c"`,
-		"? a\n#h\n: #c\n  b: c\n":         `map H="#h" I="#c"`,
-		"? a\n#h\n: #c\n  - b\n":          `seq H="#h" I="#c"`,
-		"? a\n#h\n\n: #c\n  #d\n  b: c\n": `map H="#h\n" I="#c\n#d"`,
-		"? - a\n#h\n: #c\n  b: c\n":       `map H="#h" I="#c"`,
-		"? a\n#h\n:\n  b: c\n":            `"b" H="#h"`,
+		"? a\n#h\n: #c\n  b\n":            `"b" B="#h" I="#c"`,
+		"? a\n#h\n: #c\n  b: c\n":         `map B="#h" I="#c"`,
+		"? a\n#h\n: #c\n  - b\n":          `seq B="#h" I="#c"`,
+		"? a\n#h\n\n: #c\n  #d\n  b: c\n": `map B="#h\n" I="#c\n#d"`,
+		"? - a\n#h\n: #c\n  b: c\n":       `map B="#h" I="#c"`,
+		"? a\n#h\n:\n  b: c\n":            `map B="#h"`,
 		// With the comments on the lines between the two.
 		"- #c\n  #d\n  a\n":           `"a" I="#c\n#d"`,
 		"- #c\n  #d\n  #e\n  [a]\n":   `seq I="#c\n#d\n#e"`,
@@ -211,12 +212,12 @@ func TestContractACommentOnAnIndicatorsLineIsTheNodesUnderIt(t *testing.T) {
 		"? []\n: #c\n":               `null L="#c"`,
 		"? &x a\n: #c\n? *x\n: #d\n": `null L="#c"; null L="#d"`,
 		// With a comment before its value indicator too, which heads it.
-		"? a\n#h\n: #c\n":       `null H="#h" L="#c"`,
-		"? a\n#h\n: #c\nb: c\n": `null H="#h" L="#c"`,
-		"? - a\n#h\n: #c\n":     `null H="#h" L="#c"`,
-		"? a\n#h\n#i\n: #c\n":   `null H="#h\n#i" L="#c"`,
-		"- ? a\n  #h\n  : #c\n": `null H="#h" L="#c"`,
-		"? a\n#h\n:\n":          `"a" F="#h"`,
+		"? a\n#h\n: #c\n":       `null B="#h" L="#c"`,
+		"? a\n#h\n: #c\nb: c\n": `null B="#h" L="#c"`,
+		"? - a\n#h\n: #c\n":     `null B="#h" L="#c"`,
+		"? a\n#h\n#i\n: #c\n":   `null B="#h\n#i" L="#c"`,
+		"- ? a\n  #h\n  : #c\n": `null B="#h" L="#c"`,
+		"? a\n#h\n:\n":          `null B="#h"`,
 		"? - a\n: #c\nd: e\n":   `null L="#c"`,
 		// A key and its value indicator.
 		"a: #c\n  b\n":   `"a" L="#c"`,
@@ -233,7 +234,7 @@ func TestContractACommentOnAnIndicatorsLineIsTheNodesUnderIt(t *testing.T) {
 		"?\n  #c\n  a\n: b\n":               `"a" I="\n#c"`,
 		"? a\n:\n  #c\n  b\n":               `"b" I="\n#c"`,
 		"? - a\n:\n  #c\n  b\n":             `"b" I="\n#c"`,
-		"? a\n#x\n:\n  #y\n  b\n":           `"b" H="#x" I="\n#y"`,
+		"? a\n#x\n:\n  #y\n  b\n":           `"b" B="#x" I="\n#y"`,
 		"? a #k\n:\n  #c\n  b\n":            `"a" L="#k"; "b" I="\n#c"`,
 		"-\n  #c\n  a: b\n":                 `map I="\n#c"`,
 		"- a\n-\n  #c\n  b: c\n":            `map I="\n#c"`,
@@ -252,11 +253,11 @@ func TestContractACommentOnAnIndicatorsLineIsTheNodesUnderIt(t *testing.T) {
 		"- #c\n  &x\n  #e\n  - b\n":      `seq I="#c" P="\n#e"`,
 		"# s\n?\n  #c\n  - a\n: b\n":     `seq H="# s" I="\n#c"`,
 		"# s\n- #k\n  #c\n  a: b\n":      `map H="# s" I="#k\n#c"`,
-		"? a\n#h\n:\n  #c\n  - b\n":      `seq H="#h" I="\n#c"`,
+		"? a\n#h\n:\n  #c\n  - b\n":      `seq B="#h" I="\n#c"`,
 		"k:\n  #c\n  - a\n":              `"a" H="#c"`,
 		"k:\n  #c\n  &x\n  - a\n":        `seq H="#c"`,
 		"#c\n- a\n":                      `"a" H="#c"`,
-		"? a\n#h\n:\n  - b\n":            `"b" H="#h"`,
+		"? a\n#h\n:\n  - b\n":            `seq B="#h"`,
 		"-\n  #c\n- b\n":                 `"b" H="#c"`,
 		// Two indicators in a row.
 		"-\n  - #c\n    a\n":                          `"a" I="#c"`,
@@ -418,12 +419,12 @@ func TestContractANodeWithAnIndicatorCommentIsWrittenUnderItsIndicator(t *testin
 		{
 			"nothing with a head and a line as a value",
 			mapping(scalar("a"), with(&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null"}, "#h", "#c", "")),
-			"? a\n#h\n: #c\n",
+			"? a\n: #c\n\n#h\n",
 		},
 		{
 			"nothing with a head and an indicator's as a value",
 			mapping(scalar("a"), with(&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!null"}, "#h", "", "#c"), scalar("b"), scalar("c")),
-			"? a\n#h\n: #c\nb: c\n",
+			"? a\n: #c\n#h\nb: c\n",
 		},
 		{
 			"nothing as a value",
@@ -468,17 +469,17 @@ func TestContractANodeWithAnIndicatorCommentIsWrittenUnderItsIndicator(t *testin
 		{
 			"value with a head",
 			mapping(scalar("a"), with(scalar("b"), "#h", "", "#c")),
-			"? a\n#h\n: #c\n  b\n",
+			"? a\n: #c\n  #h\n  b\n",
 		},
 		{
 			"mapping value with a head",
 			mapping(scalar("a"), with(mapping(scalar("b"), scalar("c")), "#h", "", "#c")),
-			"? a\n#h\n: #c\n  b: c\n",
+			"? a\n: #c\n  #h\n  b: c\n",
 		},
 		{
 			"value with a head, sequence key",
 			mapping(sequence(scalar("a")), with(scalar("b"), "#h", "", "#c")),
-			"? - a\n#h\n: #c\n  b\n",
+			"? - a\n: #c\n  #h\n  b\n",
 		},
 		{"two lines", sequence(indicated(scalar("a"), "#c\n#d")), "- #c\n  #d\n  a\n"},
 		{"none on the dash's line", sequence(indicated(scalar("a"), "\n#c")), "-\n  #c\n  a\n"},
@@ -506,7 +507,7 @@ func TestContractANodeWithAnIndicatorCommentIsWrittenUnderItsIndicator(t *testin
 		{
 			"none on the value indicator's line, a head",
 			mapping(scalar("a"), with(scalar("b"), "#h", "", "\n#c")),
-			"? a\n#h\n:\n  #c\n  b\n",
+			"? a\n:\n  #c\n  #h\n  b\n",
 		},
 		{
 			"none on the value indicator's line, sequence key",
@@ -753,7 +754,7 @@ func TestContractACommentOnAnIndicatorsLineIsWrittenOnIt(t *testing.T) {
 		"? - a\n#h\n: #c\n":          "? - a\n#h\n: #c\n",
 		"? a #k\n#h\n: #c\n":         "? a #k\n#h\n: #c\n",
 		"- ? a\n  #h\n  : #c\n- b\n": "- ? a\n  #h\n  : #c\n- b\n",
-		"? a\n#h\n:\n":               "a:\n\n#h\n",
+		"? a\n#h\n:\n":               "? a\n#h\n:\n",
 		// A comment on a line of its own under the indicator.
 		"-\n  #c\n  a\n":                    "-\n  #c\n  a\n",
 		"-\n#c\n  a\n":                      "-\n  #c\n  a\n",
@@ -799,8 +800,8 @@ func TestContractACommentOnAnIndicatorsLineIsWrittenOnIt(t *testing.T) {
 // TestContractTheCommentOfAValueIndicatorsLineStaysWhateverItsKey: the
 // comment on the line of a value indicator that starts its line and has
 // no value is the value's line comment, after the comments before that
-// indicator, its head comment, and is written on that line, the key after
-// its question mark. So it is whatever the key: one that could be written
+// indicator, its IndicatorHeadComment, and is written on that line, the key
+// after its question mark. So it is whatever the key: one that could be written
 // without a question mark or not, at any length, with an anchor, a tag, a
 // tag handle of the document, quotes or a line break. What is written is
 // read and written the same.
@@ -853,12 +854,13 @@ func TestContractTheCommentOfAValueIndicatorsLineStaysWhateverItsKey(t *testing.
 				}
 
 				pairs := document.Content[0].Content
-				if k, v := pairs[2], pairs[3]; k.LineComment != "" || v.HeadComment != head || v.LineComment != "#c" {
+				if k, v := pairs[2], pairs[3]; k.LineComment != "" || v.IndicatorHeadComment != head ||
+					v.LineComment != "#c" {
 					t.Errorf(
 						"%q: the key has %q on its line, the value %q before it and %q on its line, want none, %q and %q",
 						in,
 						k.LineComment,
-						v.HeadComment,
+						v.IndicatorHeadComment,
 						v.LineComment,
 						head,
 						"#c",

@@ -45,9 +45,10 @@ type encoder struct {
 	keyNext   bool
 	flowDepth int
 	// indicator is the IndicatorComment of the scalar node being written,
-	// properties its PropertiesComment and propertiesColumn the column of
-	// that one.
+	// indicatorHead its IndicatorHeadComment, properties its
+	// PropertiesComment and propertiesColumn the column of that one.
 	indicator        []byte
+	indicatorHead    []byte
 	properties       []byte
 	propertiesColumn int
 	// open is the OpenComment of the scalar node being written.
@@ -541,6 +542,7 @@ func (e *encoder) emitScalar(
 	e.event.foot_comment = foot
 	e.event.tail_comment = tail
 	e.event.indicator_comment, e.indicator = e.indicator, nil
+	e.event.indicator_head_comment, e.indicatorHead = e.indicatorHead, nil
 	e.event.properties_comment, e.properties = e.properties, nil
 	e.event.properties_comment_column, e.propertiesColumn = e.propertiesColumn, 0
 	e.event.open_comment, e.open = e.open, nil
@@ -672,14 +674,16 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
 		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.indicator_head_comment = []byte(node.IndicatorHeadComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.properties_comment_column = node.PropertiesCommentColumn
 		e.event.open_comment = []byte(node.OpenComment)
 		e.event.open_comment_column = node.OpenCommentColumn
 
 		// The line comment of a block collection that is a key is written
-		// after the key's value indicator: it goes with the start event.
-		// Any other goes with the end event.
+		// under the key, before its value indicator, which the emitter
+		// learns of after the key: it goes with the start event. Any other
+		// goes with the end event.
 		keyLine := isKey && style != yaml_FLOW_SEQUENCE_STYLE
 		if keyLine {
 			e.event.line_comment = []byte(node.LineComment)
@@ -733,13 +737,14 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
 		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.indicator_head_comment = []byte(node.IndicatorHeadComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.properties_comment_column = node.PropertiesCommentColumn
 		e.event.open_comment = []byte(node.OpenComment)
 		e.event.open_comment_column = node.OpenCommentColumn
 
-		// As for a sequence: a key's line comment is written after its
-		// value indicator.
+		// As for a sequence: a key's line comment is written under the
+		// key, before its value indicator.
 		keyLine := isKey && style != yaml_FLOW_MAPPING_STYLE
 		if keyLine {
 			e.event.line_comment = []byte(node.LineComment)
@@ -832,6 +837,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.line_comment_column = node.LineCommentColumn
 		e.event.foot_comment = []byte(node.FootComment)
 		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.indicator_head_comment = []byte(node.IndicatorHeadComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.open_comment = []byte(node.OpenComment)
 		e.event.comma_comment = []byte(node.CommaComment)
@@ -880,6 +886,7 @@ func (e *encoder) node(node *Node, tail string) {
 		}
 
 		e.indicator = []byte(node.IndicatorComment)
+		e.indicatorHead = []byte(node.IndicatorHeadComment)
 		e.properties = []byte(node.PropertiesComment)
 		e.propertiesColumn = node.PropertiesCommentColumn
 		e.open = []byte(node.OpenComment)

@@ -42,26 +42,27 @@ func TestContractAFootPendingAtACollectionsStartIsKept(t *testing.T) {
 
 // TestContractACommentBeforeAFlowValuesIndicatorIsWritten: the comment
 // between a key and its value indicator, before an empty line, is written
-// over the value, whether the key is empty or a block collection, and the
-// value takes the line after it; the text is written the same again.
+// there after a key written with a question mark, and over the value on
+// the line after the key after one written without; the text is written
+// the same again.
 func TestContractACommentBeforeAFlowValuesIndicatorIsWritten(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"? - w\n# c\n\n: [x]\n":              "? - w\n:\n  # c\n  [x]\n",
-		"? - w\n# c\n\n: []\n":               "? - w\n:\n  # c\n  []\n",
-		"? - w\n# c\n\n: {a: 1}\n":           "? - w\n:\n  # c\n  {a: 1}\n",
-		"? - w\n# c\n\n: {}\n":               "? - w\n:\n  # c\n  {}\n",
-		"? x: 1\n# c\n\n: [x]\n":             "? x: 1\n:\n  # c\n  [x]\n",
-		"?\n# c\n\n: [x]\n":                  "null:\n  # c\n  [x]\n",
-		"?\n# c\n\n: {a: 1}\nb: 2\n":         "null:\n  # c\n  {a: 1}\nb: 2\n",
-		"- ? - w\n  # c\n\n  : [x]\n":        "- ? - w\n  :\n    # c\n    [x]\n",
-		"? - w\n# c\n\n: !!seq [x]\n":        "? - w\n:\n  # c\n  !!seq [x]\n",
-		"? - w\n# c\n\n: &a [x] # l\n":       "? - w\n:\n  # c\n  &a [x] # l\n",
-		"?\n# c\n\n: [x]\n# n\n":             "null:\n  # c\n  [x]\n# n\n",
-		"?\n# c\n\n: {a: 1}\n# n\n":          "null:\n  # c\n  {a: 1}\n# n\n",
-		"? - w\n# c\n\n: [x]\n# n\n\nb: 2\n": "? - w\n:\n  # c\n  [x]\n# n\n\nb: 2\n",
-		"? - w\n# c\n\n: x\n":                "? - w\n:\n  # c\n  x\n",
+		"? - w\n# c\n\n: [x]\n":              "? - w\n# c\n: [x]\n",
+		"? - w\n# c\n\n: []\n":               "? - w\n# c\n: []\n",
+		"? - w\n# c\n\n: {a: 1}\n":           "? - w\n# c\n: {a: 1}\n",
+		"? - w\n# c\n\n: {}\n":               "? - w\n# c\n: {}\n",
+		"? x: 1\n# c\n\n: [x]\n":             "? x: 1\n# c\n: [x]\n",
+		"?\n# c\n\n: [x]\n":                  "? null\n# c\n: [x]\n",
+		"?\n# c\n\n: {a: 1}\nb: 2\n":         "? null\n# c\n: {a: 1}\nb: 2\n",
+		"- ? - w\n  # c\n\n  : [x]\n":        "- ? - w\n  # c\n  : [x]\n",
+		"? - w\n# c\n\n: !!seq [x]\n":        "? - w\n# c\n: !!seq [x]\n",
+		"? - w\n# c\n\n: &a [x] # l\n":       "? - w\n# c\n: &a [x] # l\n",
+		"?\n# c\n\n: [x]\n# n\n":             "? null\n# c\n: [x]\n# n\n",
+		"?\n# c\n\n: {a: 1}\n# n\n":          "? null\n# c\n: {a: 1}\n# n\n",
+		"? - w\n# c\n\n: [x]\n# n\n\nb: 2\n": "? - w\n# c\n: [x]\n# n\n\nb: 2\n",
+		"? - w\n# c\n\n: x\n":                "? - w\n# c\n: x\n",
 	} {
 		out := written(t, in, asRead)
 		if out != want {

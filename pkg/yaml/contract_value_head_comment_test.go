@@ -271,12 +271,13 @@ func TestContractACommentOverNothingInATreeMadeByHand(t *testing.T) {
 		"- a:\n  # h\n")
 
 	// The null's own line comment is the one of its value indicator's
-	// line, and the comment over it stands before that indicator, after
-	// the key and its line comment: the key keeps its question mark.
+	// line, its key after a question mark, and the comment over it heads
+	// the next key all the same: the place before that indicator is the
+	// null's IndicatorHeadComment.
 	key, value := scalar("a"), null("# h")
 	key.LineComment, value.LineComment = "# l", "# m"
 
-	writtenTwice(t, mapping(key, value, scalar("b"), scalar("1")), "? a # l\n# h\n: # m\nb: 1\n")
+	writtenTwice(t, mapping(key, value, scalar("b"), scalar("1")), "? a # l\n: # m\n# h\nb: 1\n")
 
 	key, value = scalar("a"), null("# h")
 	key.LineComment = "# l"

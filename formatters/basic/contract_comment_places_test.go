@@ -123,6 +123,10 @@ func placeBases() []string {
 		"[\n  {a:}\n  ,\n  c\n]\n",
 		"{\n  ? a\n  ,\n  b: c\n}\n",
 		"{\n  a: b,\n  ?\n  : c\n}\n",
+		"? [a]\n:\nc: d\n",
+		"- ? [a]\n  : b\n- c\n",
+		"k:\n  ? [a]\n  : b\nc: d\n",
+		"? |\n  a\n: - b\nc: d\n",
 	}
 }
 

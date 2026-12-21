@@ -8,10 +8,10 @@ import "testing"
 
 // TestContractACommentIsWrittenWhereTheWrittenFormHoldsIt: the comment at
 // the end of the line of a key that is a flow sequence is written, once
-// the sequence is a block one, on the line of the value indicator, with
-// the value's own after it on that line, and the value under them; the
-// comment that was before the value indicator follows, on a line of its
-// own. The comments between a value indicator and a block sequence whose
+// the sequence is a block one, on a line of its own under the key's last
+// line, at the column of its entries, where it is read as the key's: it
+// crosses no value indicator, and the comment that was before that
+// indicator follows it, before the indicator. The comments between a value indicator and a block sequence whose
 // dashes stand at the key's column stand at that column too, with no empty
 // line before them that the text had not. The comment of the line of a
 // block sequence's anchor stays on that line when the sequence is written
@@ -31,18 +31,18 @@ func TestContractACommentIsWrittenWhereTheWrittenFormHoldsIt(t *testing.T) {
 		config   map[string]any
 		in, want string
 	}{
-		{block, "? [a] #c\n: b\n", "? - a\n: #c\n  b\n"},
-		{block, "? [a] #c\n: |\n  b\n", "? - a\n: #c\n  |\n  b\n"},
-		{block, "? [a] #c\n: b\n#d\ne: f\n", "? - a\n: #c\n  b\n#d\ne: f\n"},
-		{block, "? [a, b] #c\n: c\n#d\nd: e\n", "? - a\n  - b\n: #c\n  c\n#d\nd: e\n"},
-		{block, "? [a] #c\n: [b]\n", "? - a\n: #c\n  - b\n"},
-		{block, "? [a] #c\n: {b: c}\n", "? - a\n: #c\n  {b: c}\n"},
-		{block, "? [a] #c\n: &x\n  - b\n", "? - a\n: #c\n  &x\n  - b\n"},
-		{block, "? [a] #c\n: #d\n  #e\n  [b]\n", "? - a\n: #c #d\n  #e\n  - b\n"},
-		{block, "? [a] #c\n:\n", "? - a\n: #c\n"},
-		{block, "? [a] #c\n#h\n: b\n", "? - a\n: #c\n  #h\n  b\n"},
-		{block, "? [a] #c\n#h\n: #d\n", "? - a\n: #c\n\n#h\n#d\n"},
-		{both, "? [a] #c\n: [b]\n", "? - a\n: #c\n- b\n"},
+		{block, "? [a] #c\n: b\n", "? - a\n  #c\n: b\n"},
+		{block, "? [a] #c\n: |\n  b\n", "? - a\n  #c\n: |\n  b\n"},
+		{block, "? [a] #c\n: b\n#d\ne: f\n", "? - a\n  #c\n: b\n#d\ne: f\n"},
+		{block, "? [a, b] #c\n: c\n#d\nd: e\n", "? - a\n  - b\n  #c\n: c\n#d\nd: e\n"},
+		{block, "? [a] #c\n: [b]\n", "? - a\n  #c\n: - b\n"},
+		{block, "? [a] #c\n: {b: c}\n", "? - a\n  #c\n: {b: c}\n"},
+		{block, "? [a] #c\n: &x\n  - b\n", "? - a\n  #c\n: &x\n  - b\n"},
+		{block, "? [a] #c\n: #d\n  #e\n  [b]\n", "? - a\n  #c\n: #d\n  #e\n  - b\n"},
+		{block, "? [a] #c\n:\n", "? - a\n  #c\n:\n"},
+		{block, "? [a] #c\n#h\n: b\n", "? - a\n  #c\n#h\n: b\n"},
+		{block, "? [a] #c\n#h\n: #d\n", "? - a\n  #c\n#h\n: #d\n"},
+		{both, "? [a] #c\n: [b]\n", "? - a\n  #c\n:\n- b\n"},
 
 		{indentless, "? a\n:\n  #c\n  - b\n", "? a\n:\n#c\n- b\n"},
 		{indentless, "? a\n: #c\n  #d\n  - b\n", "? a\n: #c\n#d\n- b\n"},
@@ -62,18 +62,7 @@ func TestContractACommentIsWrittenWhereTheWrittenFormHoldsIt(t *testing.T) {
 		{nil, "? k\n#c\n\n#d\n: #L\ny: z\n", "? k\n#c\n\n#d\n: #L\ny: z\n"},
 		{nil, "? k\n#c\n\n#d\n: #L\n", "? k\n#c\n\n#d\n: #L\n"},
 	} {
-		f := formatter(t, row.config)
-
-		out, err := f.Format([]byte(row.in))
-		if err != nil || string(out) != row.want {
-			t.Errorf("%v: %q was written as %q (%v), want %q", row.config, row.in, out, err, row.want)
-
-			continue
-		}
-
-		if again, err := f.Format(out); err != nil || string(again) != row.want {
-			t.Errorf("%v: %q was written as %q, and that as %q (%v)", row.config, row.in, out, again, err)
-		}
+		writtenTwice(t, row.config, row.in, row.want)
 	}
 }
 

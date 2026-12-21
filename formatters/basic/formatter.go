@@ -168,8 +168,8 @@ func (f *BasicFormatter) trimComments(documents []yaml.Node) {
 // of node, of its directives and of the nodes under it.
 func trimNodeComments(node *yaml.Node) {
 	comments := []*string{
-		&node.HeadComment, &node.LineComment, &node.IndicatorComment, &node.PropertiesComment, &node.OpenComment,
-		&node.CommaComment, &node.FootComment, &node.EndComment,
+		&node.HeadComment, &node.LineComment, &node.IndicatorComment, &node.IndicatorHeadComment,
+		&node.PropertiesComment, &node.OpenComment, &node.CommaComment, &node.FootComment, &node.EndComment,
 	}
 	for i := range node.Directives {
 		comments = append(comments, &node.Directives[i].HeadComment, &node.Directives[i].LineComment)

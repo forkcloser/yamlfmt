@@ -37,6 +37,10 @@ func headsAndFoots(t *testing.T, in string) map[string]string {
 			found[path+" indicator"] = node.IndicatorComment
 		}
 
+		if node.IndicatorHeadComment != "" {
+			found[path+" before"] = node.IndicatorHeadComment
+		}
+
 		if node.PropertiesComment != "" {
 			found[path+" properties"] = node.PropertiesComment
 		}
@@ -120,7 +124,7 @@ func TestContractCommentsBeforeAwaitedContentAreItsHead(t *testing.T) {
 // content that follows is not the node's, the node is empty and the first
 // block after it is its foot. In a flow collection the comments before the
 // node's comma are its foot, all of them, and those before a value
-// indicator head the value.
+// indicator that starts its line are the value's, before that indicator.
 func TestContractCommentsAfterANodeWithoutContentAreReadAsBefore(t *testing.T) {
 	t.Parallel()
 
@@ -132,7 +136,7 @@ func TestContractCommentsAfterANodeWithoutContentAreReadAsBefore(t *testing.T) {
 		"!t\n# m\n\n---\nb\n":        {" foot": "# m"},
 		"!t\n# m\n\n...\n":           {" foot": "# m"},
 		"[!t\n# m\n\n, b]\n":         {"/- foot": "# m"},
-		"{!t\n# m\n\n: v}\n":         {"/ head": "# m\n"},
+		"{!t\n# m\n\n: v}\n":         {"/ before": "# m\n"},
 		"!t\n# m\n\n# n\n...\n":      {" foot": "# m\n\n# n"},
 		"!t\n# m\n\n...\n# z\n":      {" foot": "# m", " end": "\n# z"},
 		"- a\n  # m\n\n  # n\n- b\n": {"/- foot": "# m", "/- head": "# n"},
