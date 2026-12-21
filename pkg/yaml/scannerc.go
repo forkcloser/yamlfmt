@@ -2760,7 +2760,7 @@ func yaml_parser_scan_block_scalar(parser *yaml_parser_t, token *yaml_token_t, l
 	// The empty lines after the content are the scalar's when it keeps
 	// them, and lines between tokens otherwise. Blanks of the content are
 	// no part of the count.
-	if parser.retain_lines && parser.newlines > 0 {
+	if parser.newlines > 0 {
 		parser.newlines = 1
 		if chomping != 1 {
 			parser.newlines += parser.mark.line - tail_line
