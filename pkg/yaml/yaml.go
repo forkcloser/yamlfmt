@@ -571,6 +571,8 @@ type Node struct {
 	HeadComment string
 
 	// LineComment holds any comments at the end of the line where the node is in.
+	// A document's is the one on the line of its start marker; it ends with
+	// a line break when an empty line follows it and lines are not retained.
 	LineComment string
 
 	// LineCommentColumn holds the source column (0-based) of the '#' of

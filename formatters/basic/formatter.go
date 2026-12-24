@@ -347,14 +347,8 @@ func endBefore(head string, empty bool) []string {
 }
 
 // writeEmptyDocument writes an empty document: its comments before the
-// marker stay before it, the marker, then the comments after it, each
-// comment block as the lines it holds. The decoder puts a comment on the
-// marker's own line among those after it, so it comes back on its own line.
-// After another document, a comment on the line right after the marker is
-// read as that document's foot, and an empty line between them is not kept
-// when line breaks are retained, so there the first comment line goes on
-// the marker's line, the form that reads back as this document's whatever
-// the configuration.
+// marker stay before it, the marker with the comment read on its line,
+// then the comments after it, each comment block as the lines it holds.
 func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, first bool) error {
 	var lines []string
 
@@ -366,13 +360,19 @@ func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, fir
 		lines = append(lines, strings.Split(doc.HeadComment, "\n")...)
 	}
 
-	marker := len(lines)
-	lines = append(lines, "---")
+	marker := "---"
+	if comment := strings.TrimRight(doc.LineComment, "\n"); comment != "" {
+		marker += " " + comment
+	}
+
+	lines = append(lines, marker)
 
 	scalar := doc.Content[0]
-	onMarker := !first
+	// The empty line read after the marker's comment stays between it and
+	// the comments under it.
+	apart := strings.HasSuffix(doc.LineComment, "\n")
 
-	for _, comment := range []string{scalar.HeadComment, scalar.LineComment, scalar.FootComment, doc.LineComment, doc.FootComment} {
+	for _, comment := range []string{scalar.HeadComment, scalar.LineComment, scalar.FootComment, doc.FootComment} {
 		// A head keeps the break an empty line after it added to its text,
 		// for the parser's own reading of it; here it would be an empty
 		// line of its own, which the next pass does not read as comment.
@@ -381,17 +381,12 @@ func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, fir
 			continue
 		}
 
-		for line := range strings.SplitSeq(comment, "\n") {
-			// An empty line that was retained is no text for the marker's
-			// line: it is the line after it.
-			if onMarker && line != yaml.EmptyLine {
-				lines[marker] += " " + line
-			} else {
-				lines = append(lines, line)
-			}
-
-			onMarker = false
+		if apart {
+			lines = append(lines, "")
+			apart = false
 		}
+
+		lines = append(lines, strings.Split(comment, "\n")...)
 	}
 
 	// Through the encoder, which knows what line an empty one would follow.

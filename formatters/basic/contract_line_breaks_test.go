@@ -261,7 +261,7 @@ func TestContractRetainLineBreaksKeepsTheEmptyLinesBetweenTokens(t *testing.T) {
 		{"a: 1\n\n...\n\n---\nb: 2\n", "a: 1\n\n...\n\n---\nb: 2\n", "a: 1\n\n...\n\n---\nb: 2\n"},
 		{"---\n\n---\n\n", "---\n\n---\n\n", "---\n\n---\n\n"},
 		{"--- # c\n\n\na: 1\n", "# c\n\n\na: 1\n", "# c\n\na: 1\n"},
-		{"a: 1\n--- # c\n\nb: 2\n", "a: 1\n---\n# c\n\nb: 2\n", "a: 1\n---\n# c\n\nb: 2\n"},
+		{"a: 1\n--- # c\n\nb: 2\n", "a: 1\n--- # c\n\nb: 2\n", "a: 1\n--- # c\n\nb: 2\n"},
 		{"a: 1\n\n---\n\n", "a: 1\n\n---\n\n", "a: 1\n\n---\n\n"},
 		// A line of blanks, and the other breaks.
 		{"a: 1\n  \n \t\nb: 2\n", "a: 1\n\n\nb: 2\n", "a: 1\n\nb: 2\n"},

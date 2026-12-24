@@ -962,10 +962,10 @@ func TestEmptyDocuments(t *testing.T) {
 		"---\n":                       "---\n",
 		"a: 1\n---\nb: 2\n":           "a: 1\n---\nb: 2\n",
 		"---\na: 1\n---\n---\nb: 2\n": "a: 1\n---\n---\nb: 2\n",
-		// an empty document's comments are kept, a comment on the marker's
-		// own line coming back on a line of its own
+		// an empty document's comments are kept, the one on the marker's
+		// line there
 		"---\n# c\n---\na: 1\n":   "---\n# c\n---\na: 1\n",
-		"--- # c\n---\n":          "---\n# c\n---\n",
+		"--- # c\n---\n":          "--- # c\n---\n",
 		"# top\n---\n---\na: 1\n": "# top\n---\n---\na: 1\n",
 		// after another document, a comment on the line right after the
 		// marker reads as that document's foot, so the empty document's
@@ -1004,20 +1004,20 @@ func TestEmptyDocuments(t *testing.T) {
 		"-\r#\n\n---":    "-\n#\n---\n",
 		"-\n\n#\n---\n":  "-\n#\n---\n",
 		"a: 1\n#\n---\n": "a: 1\n#\n---\n",
-		// a node's head comment after a written marker is set apart by an
-		// empty line, where on the marker's next line it read back as the
-		// prior document's foot
-		"0\n--- #\n\r#\n0":       "0\n---\n\n#\n\n#\n0\n",
-		"a: 1\n---\n# c\nb: 2\n": "a: 1\n---\n\n# c\nb: 2\n",
+		// a node's head comment under a written marker stays on the line
+		// under it, and the marker's own comment on its line, with the
+		// empty line between the two
+		"0\n--- #\n\r#\n0":       "0\n--- #\n\n#\n0\n",
+		"a: 1\n---\n# c\nb: 2\n": "a: 1\n---\n# c\nb: 2\n",
 		// an explicit null key's line comment stays its own; on the mapping's
 		// end it was written into the next document
 		"? #\r---\r?": "null: #\n---\nnull:\n",
-		// the marker before the first encoded document is the encoder's, so
-		// a head comment after it is set apart as after any written marker
-		"---\n--- #\n\r#\n0": "---\n---\n\n#\n\n#\n0\n",
-		// an empty document's head comment keeps the break of an empty line
-		// after it in its text; written, that break is not a comment line
-		"--- #\n\r": "---\n#\n",
+		// the marker before the first encoded document is the encoder's: the
+		// comments around it are written as after any written marker
+		"---\n--- #\n\r#\n0": "---\n--- #\n\n#\n0\n",
+		// the empty line after an empty document's marker comment is not a
+		// comment line
+		"--- #\n\r": "--- #\n",
 	}
 	trailingRetained := map[string]string{
 		"---\n#\n\n":    "---\n#\n\n",

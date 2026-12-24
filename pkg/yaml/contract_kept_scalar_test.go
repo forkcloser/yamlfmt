@@ -111,19 +111,19 @@ func TestContractACommentAfterTheDocumentIsSetApartAfterANodeThatFollowsAKeptBlo
 	}
 }
 
-// TestContractACommentOverTheNextDocumentIsSetApartAfterAKeptBlockScalarToo:
-// the comment over a document's root is written an empty line under the
-// document's marker. The marker ends a block scalar with keep chomping
-// that closes the document before, so the line is written there as after
-// any other node, and the stream is written the same again.
-func TestContractACommentOverTheNextDocumentIsSetApartAfterAKeptBlockScalarToo(t *testing.T) {
+// TestContractACommentOverTheNextDocumentStaysUnderItsMarkerAfterAKeptBlockScalarToo:
+// the comment over a document's root is written on the line under the
+// document's marker, also when the marker ends a block scalar with keep
+// chomping that closes the document before, and the stream is written
+// the same again.
+func TestContractACommentOverTheNextDocumentStaysUnderItsMarkerAfterAKeptBlockScalarToo(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"- |+\n  x\n\n---\n# c\nv\n":          "- |+\n  x\n\n---\n\n# c\nv\n",
-		"- |+\n  x\n\n---\n# c\n[v]\n":        "- |+\n  x\n\n---\n\n# c\n[v]\n",
-		"a:\n  k: |+\n    x\n\n---\n# c\nv\n": "a:\n  k: |+\n    x\n\n---\n\n# c\nv\n",
-		"- |-\n  x\n---\n# c\nv\n":            "- |-\n  x\n---\n\n# c\nv\n",
+		"- |+\n  x\n\n---\n# c\nv\n":          "- |+\n  x\n\n---\n# c\nv\n",
+		"- |+\n  x\n\n---\n# c\n[v]\n":        "- |+\n  x\n\n---\n# c\n[v]\n",
+		"a:\n  k: |+\n    x\n\n---\n# c\nv\n": "a:\n  k: |+\n    x\n\n---\n# c\nv\n",
+		"- |-\n  x\n---\n# c\nv\n":            "- |-\n  x\n---\n# c\nv\n",
 	} {
 		got := streamWritten(t, in)
 		if got != want {
