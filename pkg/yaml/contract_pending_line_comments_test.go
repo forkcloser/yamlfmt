@@ -11,9 +11,10 @@ import (
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
 
-// TestContractTwoLineCommentsOfOneNodeAreOne: the two line comments of a
-// flow mapping's one empty pair are both the mapping's line comment, the
-// first before the second, and either alone is read as it is. The comment
+// TestContractTwoLineCommentsOfOneNodeAreOne: the comment on the line of
+// the ? of a flow mapping's empty key is the key's line comment, the one
+// on its value indicator's line the empty value's, and the one after the
+// closing bracket the mapping's, and either alone is read as it is. The comment
 // on an explicit key's line is the key's alone when its value indicator's
 // line has one and the value stands under it: that one is the value's.
 func TestContractTwoLineCommentsOfOneNodeAreOne(t *testing.T) {
@@ -30,8 +31,8 @@ func TestContractTwoLineCommentsOfOneNodeAreOne(t *testing.T) {
 		"- ? a # k\n  : # v\n    1\n  # n\n": {{scalar, "a", "", "# k", "# n"}},
 		"top:\n  ? a # k\n  : # v\n    1\n":  {{scalar, "a", "", "# k", ""}},
 		"? !t # p\n  a # k\n: # v\n  1\n":    {{scalar, "a", "", "# k", ""}},
-		"{? # k\n} # v\n":                    {{mapping, "", "", "# k # v", ""}},
-		"{? # k\n: # m\n} # v\n":             {{mapping, "", "", "# k # m # v", ""}},
+		"{? # k\n} # v\n":                    {{mapping, "", "", "# v", ""}, {scalar, "", "", "# k", ""}},
+		"{? # k\n: # m\n} # v\n":             {{mapping, "", "", "# v", ""}, {scalar, "", "", "# k", ""}, {scalar, "", "", "# m", ""}},
 		// One alone, and one on the value's own line.
 		"? a # k\n: 1\n":        {{scalar, "a", "", "# k", ""}},
 		"a: # v\n  1\n":         {{scalar, "a", "", "# v", ""}},
@@ -44,8 +45,9 @@ func TestContractTwoLineCommentsOfOneNodeAreOne(t *testing.T) {
 	}
 }
 
-// TestContractTwoLineCommentsOfOneNodeAreWritten: the two line comments a
-// node takes are written on one line, where either alone is; the comment
+// TestContractTwoLineCommentsOfOneNodeAreWritten: the comments of an empty
+// key and an empty value of a flow mapping are written inside its
+// brackets, each on its line, before the one after the bracket; the comment
 // on an explicit key's line and the one on its value indicator's line
 // stay each on its line, the key written after its ?. The text is written
 // the same again.
@@ -61,8 +63,8 @@ func TestContractTwoLineCommentsOfOneNodeAreWritten(t *testing.T) {
 		"- ? a # k\n  : # v\n    1\n  # n\n": "- ? a # k\n  : # v\n    1\n  # n\n",
 		"top:\n  ? a # k\n  : # v\n    1\n":  "top:\n  ? a # k\n  : # v\n    1\n",
 		"? !t # p\n  a # k\n: # v\n  1\n":    "? !t # p\n  a # k\n: # v\n  1\n",
-		"{? # k\n} # v\n":                    "{null: null} # k # v\n",
-		"{? # k\n: # m\n} # v\n":             "{null: null} # k # m # v\n",
+		"{? # k\n} # v\n":                    "{null: # k\n  null} # v\n",
+		"{? # k\n: # m\n} # v\n":             "{null: # k\n  null, # m\n} # v\n",
 		// One alone, and one on the value's own line.
 		"? a # k\n: 1\n":        "a: # k\n  1\n",
 		"a: # v\n  1\n":         "a: # v\n  1\n",

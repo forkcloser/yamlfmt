@@ -208,6 +208,8 @@ func (p *parser) node(kind Kind, defaultTag, tag, value string) *Node {
 		n.PropertiesCommentColumn = p.event.properties_comment_column
 		n.OpenComment = string(p.event.open_comment)
 		n.OpenCommentColumn = p.event.open_comment_column
+		n.CommaComment = string(p.event.comma_comment)
+		n.CommaCommentColumn = p.event.comma_comment_column
 		n.FootComment = string(p.event.foot_comment)
 	}
 
@@ -342,6 +344,7 @@ func (p *parser) sequence() *Node {
 	}
 
 	p.lineAtEnd(n)
+	n.CommaComment, n.CommaCommentColumn = string(p.event.comma_comment), p.event.comma_comment_column
 
 	// A block sequence's foot at its end is the last entry's, as a block
 	// mapping's is its last key's: written there it reads back as such.
@@ -426,6 +429,7 @@ func (p *parser) mapping() *Node {
 	}
 
 	p.lineAtEnd(n)
+	n.CommaComment, n.CommaCommentColumn = string(p.event.comma_comment), p.event.comma_comment_column
 
 	n.FootComment = footAfter(n.FootComment, string(p.event.foot_comment))
 	if n.Style&FlowStyle == 0 && n.FootComment != "" && len(n.Content) > 1 {

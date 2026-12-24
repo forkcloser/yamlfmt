@@ -21,6 +21,7 @@ import (
 	"io"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -51,6 +52,10 @@ type encoder struct {
 	propertiesColumn int
 	// open is the OpenComment of the scalar node being written.
 	open []byte
+	// comma is the CommaComment of the scalar node being written, and
+	// commaColumn its column, when a comma ends it.
+	comma       []byte
+	commaColumn int
 }
 
 func newEncoder() *encoder {
@@ -472,6 +477,37 @@ func (e *encoder) nilv() {
 	e.emitScalar("null", "", "", yaml_PLAIN_SCALAR_STYLE, nil, nil, nil, nil, 0)
 }
 
+// commaLinesAhead is content, the entries of a flow collection, each step
+// nodes long, with the lines past the first of the CommaComment of an entry's
+// last node written as the HeadComment of the next entry's first node: after
+// any comma but the last, they stand where that comment does, before the
+// entry. The nodes changed are copies.
+func commaLinesAhead(content []*Node, step int) []*Node {
+	var out []*Node
+
+	for i := step - 1; i+1 < len(content); i += step {
+		line, rest, found := strings.Cut(content[i].CommaComment, "\n")
+		if rest = strings.Trim(rest, "\n"); !found || rest == "" {
+			continue
+		}
+
+		if out == nil {
+			out = slices.Clone(content)
+		}
+
+		ended, next := *out[i], *out[i+1]
+		ended.CommaComment = line
+		next.HeadComment = string(joinComments(rest, next.HeadComment))
+		out[i], out[i+1] = &ended, &next
+	}
+
+	if out == nil {
+		return content
+	}
+
+	return out
+}
+
 // joinComments is a and b as one comment, on their own lines.
 func joinComments(a, b string) []byte {
 	switch {
@@ -508,6 +544,8 @@ func (e *encoder) emitScalar(
 	e.event.properties_comment, e.properties = e.properties, nil
 	e.event.properties_comment_column, e.propertiesColumn = e.propertiesColumn, 0
 	e.event.open_comment, e.open = e.open, nil
+	e.event.comma_comment, e.comma = e.comma, nil
+	e.event.comma_comment_column, e.commaColumn = e.commaColumn, 0
 	e.emit()
 }
 
@@ -543,6 +581,16 @@ func (e *encoder) node(node *Node, tail string) {
 	e.keyNext = false
 
 	node = endAsFoot(node)
+
+	// A comma ends an entry of a flow collection, and a key's value. Any
+	// other node has no line for the comments of a comma: they follow it,
+	// after its foot. A key's are its mapping's to place.
+	if e.flowDepth == 0 && node.CommaComment != "" {
+		kopy := *node
+		kopy.FootComment = string(joinComments(node.FootComment, strings.Trim(node.CommaComment, "\n")))
+		kopy.CommaComment, kopy.CommaCommentColumn = "", 0
+		node = &kopy
+	}
 
 	// Zero nodes behave as nil.
 	if node.Kind == 0 && node.IsZero() {
@@ -640,11 +688,14 @@ func (e *encoder) node(node *Node, tail string) {
 
 		e.emit()
 
+		content := node.Content
+
 		if style == yaml_FLOW_SEQUENCE_STYLE {
 			e.flowDepth++
+			content = commaLinesAhead(content, 1)
 		}
 
-		for _, node := range node.Content {
+		for _, node := range content {
 			e.node(node, "")
 		}
 
@@ -655,6 +706,8 @@ func (e *encoder) node(node *Node, tail string) {
 		e.must(yaml_sequence_end_event_initialize(&e.event))
 
 		e.event.foot_comment = []byte(node.FootComment)
+		e.event.comma_comment = []byte(node.CommaComment)
+		e.event.comma_comment_column = node.CommaCommentColumn
 
 		switch {
 		case keyLine:
@@ -701,21 +754,45 @@ func (e *encoder) node(node *Node, tail string) {
 		// with the mapping end event.
 		tail = ""
 
+		content := node.Content
+
 		if style == yaml_FLOW_MAPPING_STYLE {
 			e.flowDepth++
+			content = commaLinesAhead(content, 2)
 		}
 
-		for i := 0; i+1 < len(node.Content); i += 2 {
-			k := endAsFoot(node.Content[i])
+		for i := 0; i+1 < len(content); i += 2 {
+			k := endAsFoot(content[i])
 
-			foot := k.FootComment
-			if foot != "" {
+			// No comma ends a key: the comments of one follow it, after
+			// its foot, which is written after its value.
+			foot := string(joinComments(k.FootComment, strings.Trim(k.CommaComment, "\n")))
+			if foot != "" || k.CommaComment != "" {
 				kopy := *k
-				kopy.FootComment = ""
+				kopy.FootComment, kopy.CommaComment, kopy.CommaCommentColumn = "", "", 0
 				k = &kopy
 			}
 
-			v := node.Content[i+1]
+			v := content[i+1]
+
+			// A key's foot stood after its value, before the comma. In
+			// flow style it is the value's, written before the comma by
+			// the comma's writer: as the next key's tail it came after
+			// the comma. In block style, with no comma, the comma's
+			// comments follow it as the pair's tail.
+			switch {
+			case style != yaml_FLOW_MAPPING_STYLE:
+				if v.CommaComment != "" {
+					kopy := *v
+					kopy.CommaComment, kopy.CommaCommentColumn = "", 0
+					foot = string(joinComments(foot, strings.Trim(v.CommaComment, "\n")))
+					v = &kopy
+				}
+			case foot != "":
+				kopy := *v
+				kopy.FootComment = string(joinComments(foot, v.FootComment))
+				v, foot = &kopy, ""
+			}
 
 			e.keyNext = true
 			e.node(k, tail)
@@ -732,6 +809,8 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.tail_comment = []byte(tail)
 
 		e.event.foot_comment = []byte(node.FootComment)
+		e.event.comma_comment = []byte(node.CommaComment)
+		e.event.comma_comment_column = node.CommaCommentColumn
 
 		switch {
 		case keyLine:
@@ -755,6 +834,8 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.indicator_comment = []byte(node.IndicatorComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.open_comment = []byte(node.OpenComment)
+		e.event.comma_comment = []byte(node.CommaComment)
+		e.event.comma_comment_column = node.CommaCommentColumn
 		e.emit()
 
 	case ScalarNode:
@@ -802,6 +883,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.properties = []byte(node.PropertiesComment)
 		e.propertiesColumn = node.PropertiesCommentColumn
 		e.open = []byte(node.OpenComment)
+		e.comma, e.commaColumn = []byte(node.CommaComment), node.CommaCommentColumn
 
 		e.emitScalar(
 			value,

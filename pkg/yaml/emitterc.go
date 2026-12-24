@@ -206,7 +206,10 @@ func yaml_emitter_need_more_events(emitter *yaml_emitter_t) bool {
 	// with nothing in it, the one collection a key takes no question mark
 	// for.
 	key := emitter.state == yaml_EMIT_BLOCK_MAPPING_FIRST_KEY_STATE ||
-		emitter.state == yaml_EMIT_BLOCK_MAPPING_KEY_STATE
+		emitter.state == yaml_EMIT_BLOCK_MAPPING_KEY_STATE ||
+		emitter.state == yaml_EMIT_FLOW_MAPPING_FIRST_KEY_STATE ||
+		emitter.state == yaml_EMIT_FLOW_MAPPING_KEY_STATE ||
+		emitter.state == yaml_EMIT_FLOW_MAPPING_TRAIL_KEY_STATE
 	queued := len(emitter.events) - emitter.events_head
 
 	switch emitter.events[emitter.events_head].typ {
@@ -846,6 +849,10 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 	}
 
 	if event.typ == yaml_SEQUENCE_END_EVENT {
+		if !yaml_emitter_write_held_comma(emitter, true) {
+			return false
+		}
+
 		if emitter.canonical && !first && !trail {
 			if !yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) {
 				return false
@@ -873,14 +880,6 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 			return false
 		}
 
-		if !yaml_emitter_process_line_comment(emitter) {
-			return false
-		}
-
-		if !yaml_emitter_process_foot_comment(emitter) {
-			return false
-		}
-
 		emitter.state = emitter.states[len(emitter.states)-1]
 		emitter.states = emitter.states[:len(emitter.states)-1]
 
@@ -891,6 +890,10 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 		if !yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) {
 			return false
 		}
+	}
+
+	if !yaml_emitter_write_held_comma(emitter, false) {
+		return false
 	}
 
 	if !yaml_emitter_process_head_comment(emitter) {
@@ -909,7 +912,7 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 		}
 	}
 
-	if len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.tail_comment) > 0 {
+	if len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.tail_comment)+len(emitter.comma_comment) > 0 {
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_SEQUENCE_TRAIL_ITEM_STATE)
 	} else {
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_SEQUENCE_ITEM_STATE)
@@ -919,7 +922,34 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 		return false
 	}
 
-	if len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.tail_comment) > 0 {
+	return yaml_emitter_end_flow_entry(emitter, len(emitter.tail_comment) > 0)
+}
+
+// yaml_emitter_end_flow_entry writes the comma that ends the entry just
+// written in a flow collection and the comments after the entry, when it has
+// any, or a tail is pending: the next entry's state writes no comma then.
+// The comma follows the entry on its line, with the entry's line comment
+// after it, or, when the comma has comments of its own, stands on a line
+// of its own after the entry's, with its own. An entry's foot is held with
+// its comma for the next event: written after the comma, the foot of an
+// entry another follows read back as that entry's head. A foot of empty
+// lines alone holds no comma: no comment changes owner. One writer:
+// the end of a nested collection's entry is written here too.
+func yaml_emitter_end_flow_entry(emitter *yaml_emitter_t, tail bool) bool {
+	if len(emitter.comma_comment) > 0 {
+		return yaml_emitter_process_comma_comment(emitter)
+	}
+
+	if yaml_holds_comment(emitter.foot_comment) {
+		emitter.comma_held = true
+		emitter.held_line, emitter.held_line_column = emitter.line_comment, emitter.line_comment_column
+		emitter.held_foot = emitter.foot_comment
+		emitter.line_comment, emitter.line_comment_column, emitter.foot_comment = nil, 0, nil
+
+		return true
+	}
+
+	if tail || len(emitter.line_comment)+len(emitter.foot_comment) > 0 {
 		if !yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) {
 			return false
 		}
@@ -929,11 +959,84 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 		return false
 	}
 
-	if !yaml_emitter_process_foot_comment(emitter) {
+	return yaml_emitter_process_foot_comment(emitter)
+}
+
+// yaml_emitter_write_held_comma writes the comma held for the entry before
+// and that entry's comments: before another entry, the comments, then the
+// comma on a line of its own at the indent of the entries; before the
+// closing bracket, last, the comma on the entry's line, then the comments.
+// The comments of the event being written stay pending.
+func yaml_emitter_write_held_comma(emitter *yaml_emitter_t, last bool) bool {
+	if !emitter.comma_held {
+		return true
+	}
+
+	line, column, foot := emitter.line_comment, emitter.line_comment_column, emitter.foot_comment
+	emitter.line_comment, emitter.line_comment_column = emitter.held_line, emitter.held_line_column
+	emitter.foot_comment = emitter.held_foot
+	emitter.comma_held, emitter.held_line, emitter.held_line_column, emitter.held_foot = false, nil, 0, nil
+
+	var written bool
+	if last {
+		written = yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) &&
+			yaml_emitter_process_line_comment(emitter) && yaml_emitter_process_foot_comment(emitter)
+	} else {
+		written = yaml_emitter_process_line_comment(emitter) && yaml_emitter_process_foot_comment(emitter) &&
+			yaml_emitter_write_indent(emitter) &&
+			yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false)
+	}
+
+	emitter.line_comment, emitter.line_comment_column, emitter.foot_comment = line, column, foot
+
+	return written
+}
+
+// yaml_emitter_process_comma_comment writes the comments between the node
+// just written and the comma that ends it, its line comment and its foot,
+// then the comma on a line of its own, at the indent of the entries, with
+// its comments: the first line at the end of the comma's line, the others
+// under it.
+func yaml_emitter_process_comma_comment(emitter *yaml_emitter_t) bool {
+	comment, column := emitter.comma_comment, emitter.comma_comment_column
+	emitter.comma_comment, emitter.comma_comment_column = nil, 0
+
+	if !yaml_emitter_process_line_comment(emitter) || !yaml_emitter_process_foot_comment(emitter) {
 		return false
 	}
 
-	return true
+	if !yaml_emitter_write_indent(emitter) ||
+		!yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) ||
+		!yaml_emitter_pad_line_comment(emitter, column) {
+		return false
+	}
+
+	return yaml_emitter_write_comment(emitter, comment)
+}
+
+// yaml_emitter_take_comma_comment keeps the comments of the comma that ends
+// the node event ends, for the writer of the entry's end. With nothing
+// written between the node and the comma, no line comment and no foot, the
+// comma follows the node on its line, where the comment of the comma's line
+// is read as the node's line comment, and the lines after it as its foot:
+// it is moved to those places, whose writers write it.
+func yaml_emitter_take_comma_comment(emitter *yaml_emitter_t, event *yaml_event_t) {
+	line, rest, _ := bytes.Cut(event.comma_comment, []byte{'\n'})
+
+	if len(line) > 0 && len(emitter.line_comment)+len(emitter.foot_comment) > 0 {
+		emitter.comma_comment = event.comma_comment
+		emitter.comma_comment_column = event.comma_comment_column
+
+		return
+	}
+
+	if len(line) > 0 {
+		emitter.line_comment, emitter.line_comment_column = line, event.comma_comment_column
+	}
+
+	if rest = bytes.Trim(rest, "\n"); len(rest) > 0 {
+		emitter.foot_comment = yaml_emitter_join_comments(emitter.foot_comment, rest)
+	}
 }
 
 // Expect a flow key node.
@@ -955,6 +1058,10 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 	}
 
 	if event.typ == yaml_MAPPING_END_EVENT {
+		if !yaml_emitter_write_held_comma(emitter, true) {
+			return false
+		}
+
 		// A head comment with nothing left to head, the one a value written
 		// on its key's line left pending, is the last key's foot when that
 		// key has none, as in a block mapping. Its first block only: written
@@ -1012,14 +1119,6 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 			return false
 		}
 
-		if !yaml_emitter_process_line_comment(emitter) {
-			return false
-		}
-
-		if !yaml_emitter_process_foot_comment(emitter) {
-			return false
-		}
-
 		emitter.state = emitter.states[len(emitter.states)-1]
 		emitter.states = emitter.states[:len(emitter.states)-1]
 
@@ -1030,6 +1129,10 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		if !yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) {
 			return false
 		}
+	}
+
+	if !yaml_emitter_write_held_comma(emitter, false) {
+		return false
 	}
 
 	if !yaml_emitter_process_head_comment(emitter) {
@@ -1057,7 +1160,18 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		emitter.line_comment_column = 0
 	}
 
-	if !emitter.canonical && yaml_emitter_check_simple_key(emitter) {
+	// The comment of the value indicator's line is written at the end of a
+	// simple key's line, which holds the indicator, when nothing stands
+	// between the two: a line comment of the key's, or one before the
+	// value, which stood before the indicator. Then the key keeps its
+	// question mark, and the indicator a line of its own.
+	explicit := false
+	if value := yaml_emitter_value_event(emitter); value != nil && len(value.indicator_comment) > 0 &&
+		value.indicator_comment[0] != '\n' {
+		explicit = len(emitter.key_line_comment)+len(value.head_comment) > 0
+	}
+
+	if !emitter.canonical && !explicit && yaml_emitter_check_simple_key(emitter) {
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_MAPPING_SIMPLE_VALUE_STATE)
 		return yaml_emitter_emit_node(emitter, event, false, false, true, true)
 	}
@@ -1071,10 +1185,38 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 	return yaml_emitter_emit_node(emitter, event, false, false, true, false)
 }
 
+// yaml_emitter_process_flow_indicator_comment writes the value indicator
+// after a key written with a question mark, on a line of its own, with the
+// comment of its line after it and the others under: the key's line comment
+// ends the key's line, and the value's head comment stood before the
+// indicator, under it. The value starts on the line under the comments.
+func yaml_emitter_process_flow_indicator_comment(emitter *yaml_emitter_t) bool {
+	comment := emitter.indicator_comment
+	emitter.indicator_comment = nil
+
+	if !yaml_emitter_process_key_line_comment(emitter) {
+		return false
+	}
+
+	emitter.key_line_comment, emitter.key_line_comment_column = nil, 0
+
+	if !yaml_emitter_process_head_comment(emitter) || !yaml_emitter_write_indent(emitter) ||
+		!yaml_emitter_write_indicator(emitter, []byte{':'}, true, false, false) ||
+		!yaml_emitter_pad_line_comment(emitter, 0) || !yaml_emitter_write_comment(emitter, comment) {
+		return false
+	}
+
+	return yaml_emitter_write_indent(emitter)
+}
+
 // Expect a flow value node.
 func yaml_emitter_emit_flow_mapping_value(emitter *yaml_emitter_t, event *yaml_event_t, simple bool) bool {
 	if simple {
 		if !yaml_emitter_write_indicator(emitter, []byte{':'}, false, false, false) {
+			return false
+		}
+	} else if len(emitter.indicator_comment) > 0 {
+		if !yaml_emitter_process_flow_indicator_comment(emitter) {
 			return false
 		}
 	} else {
@@ -1113,7 +1255,7 @@ func yaml_emitter_emit_flow_mapping_value(emitter *yaml_emitter_t, event *yaml_e
 		emitter.key_line_comment_column = 0
 	}
 
-	if len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.tail_comment) > 0 {
+	if len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.tail_comment)+len(emitter.comma_comment) > 0 {
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_MAPPING_TRAIL_KEY_STATE)
 	} else {
 		emitter.states = append(emitter.states, yaml_EMIT_FLOW_MAPPING_KEY_STATE)
@@ -1136,21 +1278,7 @@ func yaml_emitter_emit_flow_mapping_value(emitter *yaml_emitter_t, event *yaml_e
 		return false
 	}
 
-	if len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.tail_comment) > 0 {
-		if !yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) {
-			return false
-		}
-	}
-
-	if !yaml_emitter_process_line_comment(emitter) {
-		return false
-	}
-
-	if !yaml_emitter_process_foot_comment(emitter) {
-		return false
-	}
-
-	return true
+	return yaml_emitter_end_flow_entry(emitter, len(emitter.tail_comment) > 0)
 }
 
 // Expect a block item node.
@@ -1337,14 +1465,13 @@ func yaml_emitter_set_head_apart_from_nested(emitter *yaml_emitter_t) bool {
 	return true
 }
 
-// yaml_emitter_trail_nested_flow writes the comma after a flow collection
-// that is another's item or value, when its line or its foot comment is
-// pending, as the comma is written before a scalar's there. The foot
-// written first read back as the next item's head, and after the line
-// comment the comma started a line at no indent, which is no line of a
-// flow collection inside a block one.
+// yaml_emitter_trail_nested_flow ends a flow collection that is another's
+// item or value, when its line, foot or comma comment is pending, by the
+// writer of a scalar entry's end: left to the next entry, the comma after
+// the line comment started a line at no indent, which is no line of a flow
+// collection inside a block one.
 func yaml_emitter_trail_nested_flow(emitter *yaml_emitter_t) bool {
-	if len(emitter.line_comment)+len(emitter.foot_comment) == 0 {
+	if len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.comma_comment) == 0 {
 		return true
 	}
 
@@ -1356,10 +1483,19 @@ func yaml_emitter_trail_nested_flow(emitter *yaml_emitter_t) bool {
 	case yaml_EMIT_FLOW_MAPPING_KEY_STATE:
 		emitter.states[top] = yaml_EMIT_FLOW_MAPPING_TRAIL_KEY_STATE
 	default:
-		return true
+		// Not an entry of a flow collection, or one whose comma is
+		// written: no comma follows it here.
+		emitter.foot_comment = yaml_emitter_join_comments(emitter.foot_comment, bytes.Trim(emitter.comma_comment, "\n"))
+		emitter.comma_comment, emitter.comma_comment_column = nil, 0
+
+		if !yaml_emitter_process_line_comment(emitter) {
+			return false
+		}
+
+		return yaml_emitter_process_foot_comment(emitter)
 	}
 
-	return yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false)
+	return yaml_emitter_end_flow_entry(emitter, true)
 }
 
 // yaml_emitter_hold_simple_key_line_comment sets aside the line comment of
@@ -2281,11 +2417,15 @@ func yaml_emitter_process_properties_comment(emitter *yaml_emitter_t, block, not
 	return true
 }
 
-// yaml_emitter_explicit_key_comment is whether event, a block mapping's key,
-// has a properties comment of more than one line: the line of a simple key
-// ends with its value indicator, and holds one.
+// yaml_emitter_explicit_key_comment is whether event, a mapping's key, has a
+// properties comment of more than one line: the line of a simple key ends
+// with its value indicator, and holds one. A flow mapping's first key is
+// judged before the mapping's level is entered.
 func yaml_emitter_explicit_key_comment(emitter *yaml_emitter_t, event *yaml_event_t) bool {
-	if emitter.state != yaml_EMIT_BLOCK_MAPPING_FIRST_KEY_STATE && emitter.state != yaml_EMIT_BLOCK_MAPPING_KEY_STATE {
+	switch emitter.state {
+	case yaml_EMIT_BLOCK_MAPPING_FIRST_KEY_STATE, yaml_EMIT_BLOCK_MAPPING_KEY_STATE,
+		yaml_EMIT_FLOW_MAPPING_FIRST_KEY_STATE, yaml_EMIT_FLOW_MAPPING_KEY_STATE, yaml_EMIT_FLOW_MAPPING_TRAIL_KEY_STATE:
+	default:
 		return false
 	}
 
@@ -3243,6 +3383,10 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 		emitter.foot_comment = yaml_emitter_join_comments(emitter.foot_comment, event.foot_comment)
 	}
 
+	if len(event.comma_comment) > 0 {
+		yaml_emitter_take_comma_comment(emitter, event)
+	}
+
 	if len(emitter.value_tail) > 0 {
 		emitter.tail_comment = yaml_emitter_join_comments(emitter.value_tail, event.tail_comment)
 		emitter.value_tail = nil
@@ -3256,6 +3400,17 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 			yaml_EMIT_BLOCK_MAPPING_FIRST_KEY_STATE, yaml_EMIT_BLOCK_MAPPING_KEY_STATE,
 			yaml_EMIT_BLOCK_MAPPING_SIMPLE_VALUE_STATE, yaml_EMIT_BLOCK_MAPPING_VALUE_STATE:
 			emitter.indicator_comment = event.indicator_comment
+		case yaml_EMIT_FLOW_MAPPING_VALUE_STATE:
+			// After a question mark, an indicator's line with a comment is
+			// written for the value; with none the indicator ends the key's
+			// line, and the comments take lines of their own under it.
+			if event.indicator_comment[0] != '\n' {
+				emitter.indicator_comment = event.indicator_comment
+			} else {
+				emitter.head_comment = yaml_emitter_join_comments(
+					emitter.head_comment, bytes.TrimPrefix(event.indicator_comment, []byte{'\n'}),
+				)
+			}
 		case yaml_EMIT_FLOW_MAPPING_SIMPLE_VALUE_STATE:
 			// The end of a simple key's line, which holds its value
 			// indicator, is the key's line comment's place in a flow

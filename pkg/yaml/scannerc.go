@@ -781,13 +781,20 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 	// comment is the line's, for the value the indicator introduces. The
 	// token queue does not tell what stands before it: it drops the
 	// tokens the parser took.
-	alone := parser.flow_level == 0 && buf[pos] == ':' && is_blankz(buf, pos+1) && parser.newlines > 0
-	parser.value_alone = alone
+	alone := parser.newlines > 0 && buf[pos] == ':' && len(parser.tokens) > 0 && (is_blankz(buf, pos+1) ||
+		parser.flow_level > 0 && !yaml_parser_colon_starts_a_flow_scalar(parser))
+	parser.value_alone = alone && parser.flow_level == 0
+
+	// A comma that starts its line: the comment on it may be no comment of
+	// the entry before, which has its own.
+	comma := parser.flow_level > 0 && buf[pos] == ',' && parser.newlines > 0
 
 	defer func() {
 		if !ok {
 			return
 		}
+
+		parser.comma_lined = false
 
 		if len(parser.tokens) > 0 {
 			// A sequence indicator alone has no line comment: the comment
@@ -821,17 +828,14 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 			comment.token_mark = parser.tokens[len(parser.tokens)-1].end_mark
 		}
 
-		// After the foot of the entry a comma ends, the comment on the
-		// comma's line is one more line of it: as the entry's line comment
-		// it was written before the foot.
-		if len(parser.comments) == queued+1 && queued > 0 &&
-			parser.tokens[len(parser.tokens)-1].typ == yaml_FLOW_ENTRY_TOKEN {
-			foot, line := &parser.comments[queued-1], parser.comments[queued]
-
-			if len(foot.foot) > 0 && foot.token_mark == line.token_mark {
-				foot.foot = append(append(foot.foot, '\n'), line.line...)
-				parser.comments = parser.comments[:queued]
-			}
+		// The comment on the line of a comma that starts its line is the
+		// comma's or its entry's line comment, as the entry's comments say:
+		// it waits for the event that ends the entry.
+		if comma && len(parser.comments) == queued+1 {
+			comment := &parser.comments[queued]
+			comment.comma, comment.line = comment.line, nil
+			comment.comma_level = parser.flow_level
+			parser.comma_lined = true
 		}
 	}()
 
@@ -4049,6 +4053,29 @@ func yaml_parser_set_open_comment(
 	return true
 }
 
+// yaml_parser_add_comma_lines queues lines, the comments between a trailing
+// comma and the closing bracket, as more lines of the comment on the comma's
+// line, for the entry whose token starts at token_mark: they go where that
+// one goes, as the comma's lines or as the entry's foot.
+func yaml_parser_add_comma_lines(parser *yaml_parser_t, token_mark yaml_mark_t, lines []yaml_comment_line_t) {
+	// An empty line under the comma's is one more line break after it, as
+	// one between two of the comments.
+	apart := !parser.retain_lines && len(lines) > 0 && lines[0].text == nil
+
+	if !yaml_parser_add_comment(parser, token_mark, lines, true, -1) {
+		return
+	}
+
+	comment := &parser.comments[len(parser.comments)-1]
+	comment.comma = append([]byte{'\n'}, comment.foot...)
+
+	if apart {
+		comment.comma = append([]byte{'\n'}, comment.comma...)
+	}
+
+	comment.foot, comment.token_mark, comment.comma_level = nil, token_mark, parser.flow_level
+}
+
 // yaml_parser_scan_comments reads the comments and the empty lines between
 // two tokens, and gives each comment its place.
 func yaml_parser_scan_comments(parser *yaml_parser_t, scan_mark yaml_mark_t) bool {
@@ -4108,6 +4135,14 @@ func yaml_parser_scan_flow_comments(parser *yaml_parser_t, scan_mark yaml_mark_t
 	// After a comma the entry is the one before it.
 	if token.typ == yaml_FLOW_ENTRY_TOKEN && len(parser.tokens) > 1 {
 		token = parser.tokens[len(parser.tokens)-2]
+
+		// After the comment on the line of a comma that starts its line,
+		// they go where that one goes.
+		if parser.comma_lined {
+			yaml_parser_add_comma_lines(parser, token.start_mark, lines)
+
+			return true
+		}
 	}
 
 	if yaml_parser_add_comment(parser, scan_mark, lines, true, -1) {

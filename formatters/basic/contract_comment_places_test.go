@@ -115,6 +115,14 @@ func placeBases() []string {
 		"a\n...\n...\n---\nb\n",
 		"...\n---\na: b\n",
 		"...\n- a\n...\n...\n",
+		"{\n  a:,\n  b: c\n}\n",
+		"[\n  a:,\n  b\n]\n",
+		"a: {\n  b: c,\n  d:,\n}\ne: f\n",
+		"[\n  [a]\n  ,\n  b: c\n  ,\n]\n",
+		"[\n  [a: b]\n  ,\n  c\n]\n",
+		"[\n  {a:}\n  ,\n  c\n]\n",
+		"{\n  ? a\n  ,\n  b: c\n}\n",
+		"{\n  a: b,\n  ?\n  : c\n}\n",
 	}
 }
 
@@ -219,6 +227,18 @@ var lexeme = regexp.MustCompile(
 	`#z[zy]|---|\.\.\.|[!&*][A-Za-z0-9!]*|[|>][-+0-9]*|[A-Za-z0-9%][A-Za-z0-9.]*|[-?:,\[\]{}]`,
 )
 
+// trailing is that the comma before after is a trailing one: no token but
+// comments stands between it and a closing bracket.
+func trailing(after []string) bool {
+	for _, found := range after {
+		if !strings.HasPrefix(found, "#z") {
+			return found == "]" || found == "}"
+		}
+	}
+
+	return false
+}
+
 // standing is how the comment stands in the text: on a line of its own or
 // at the end of a line, and after which token. A word is told by its text
 // and its number among the words of that text; any other token by the word
@@ -226,12 +246,18 @@ var lexeme = regexp.MustCompile(
 // since that word: the formatter drops a question mark or a marker, and
 // never a word. A comma or a value indicator is the token's it follows,
 // since "a ," is written "a," and "? a" is written "a:"; a null is none,
-// written as a word or as nothing. The start marker that opens the text
+// written as a word or as nothing. To a comment on a line of its own a
+// comma is a token all the same, but for a trailing one, which the
+// formatter writes or not: the comment stands before the comma or after
+// it, and a comma joins a line that ends in a comment, which keeps
+// following its entry. The start marker that opens the text
 // and the end marker that ends it, which the formatter writes or not, are
 // tokens to the comment at the end of their line and none to one on a line
 // of its own. At the end of a line after another comment, the token is
-// that comment.
-func standing(text, comment string) (bool, string) {
+// that comment. Braced is that the formatter writes the document in more
+// braces than it stands in, those around a pair of a flow sequence: a
+// brace is then no token.
+func standing(text, comment string, braced bool) (bool, string) {
 	at := strings.Index(text, comment)
 	if at < 0 {
 		return false, ""
@@ -243,11 +269,17 @@ func standing(text, comment string) (bool, string) {
 		words      = map[string]int{}
 	)
 
-	for _, found := range lexeme.FindAllString(text[:at], -1) {
+	own := strings.TrimSpace(text[strings.LastIndex(text[:at], "\n")+1:at]) == ""
+	lexemes := lexeme.FindAllString(text, -1)
+
+	for index, found := range lexeme.FindAllString(text[:at], -1) {
 		last = found
 
 		switch {
+		case own && found == "," && !trailing(lexemes[index+1:]):
+			since = append(since, found)
 		case strings.HasPrefix(found, "#z"), found == "null", found == ",", found == ":":
+		case braced && (found == "{" || found == "}"):
 		case found == "---", found == "...", strings.ContainsAny(found[:1], "-?[]{}!&*"):
 			since = append(since, found)
 		case strings.ContainsAny(found[:1], "|>"):
@@ -257,8 +289,6 @@ func standing(text, comment string) (bool, string) {
 			word, since = found+"/"+strconv.Itoa(words[found]), nil
 		}
 	}
-
-	own := strings.TrimSpace(text[strings.LastIndex(text[:at], "\n")+1:at]) == ""
 
 	if own {
 		// The marker that opens the text, and the one that ends it.
@@ -489,7 +519,7 @@ func oracleNodes(data []byte) (string, error) {
 // the end of a line to no line.
 func placeFailures(f interface {
 	Format(input []byte) ([]byte, error)
-}, base, document string, fixed, styled bool,
+}, base, document string, fixed, styled, braced bool,
 ) []string {
 	want, err := oracleNodes([]byte(base))
 	if err != nil {
@@ -528,8 +558,8 @@ func placeFailures(f interface {
 
 	if !slices.Contains(failures, "lost") {
 		for _, comment := range []string{"#zz", "#zy"} {
-			ownBefore, tokenBefore := standing(document, comment)
-			own, token := standing(text, comment)
+			ownBefore, tokenBefore := standing(document, comment, braced)
+			own, token := standing(text, comment, braced)
 
 			// In another style a comment on a line of its own still has one.
 			if own != ownBefore && (!styled || ownBefore) || !styled && token != tokenBefore {
@@ -638,6 +668,7 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 					same, err := f.Format([]byte(base))
 					fixed := err == nil && string(same) == base
 
+					braced := err == nil && strings.Count(string(same), "{") != strings.Count(base, "{")
 					styled := false
 
 					if forced {
@@ -662,7 +693,7 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 
 						seen[document] = struct{}{}
 
-						for _, failure := range placeFailures(f, base, document, fixed, styled) {
+						for _, failure := range placeFailures(f, base, document, fixed, styled, braced) {
 							lock.Lock()
 							found[name+"\t"+failure+"\t"+strconv.Quote(document)] = struct{}{}
 							lock.Unlock()
