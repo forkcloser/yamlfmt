@@ -11,9 +11,10 @@ import (
 
 // TestContractANestedFlowCollectionKeepsItsFoot: the foot comment of a flow
 // collection that is an item or a value of another flow collection is
-// written after the comma that follows it, before an empty line when more
-// follows; one that is an item reads back as that collection's foot. In a
-// block sequence no comma is written. Each text is written the same again.
+// written after the comma that follows it; one that is the last item reads
+// back as that collection's foot, and before another entry as that entry's
+// head. In a block sequence no comma is written. Each text is written the
+// same again.
 func TestContractANestedFlowCollectionKeepsItsFoot(t *testing.T) {
 	t.Parallel()
 
@@ -41,8 +42,7 @@ func TestContractANestedFlowCollectionKeepsItsFoot(t *testing.T) {
 	}{
 		"an item, with more after": {
 			document: collection(yaml.SequenceNode, yaml.FlowStyle, footed(), scalar("1")),
-			want:     "[{b: 0},\n    #y\n\n    1]\n",
-			item:     true,
+			want:     "[{b: 0},\n    #y\n    1]\n",
 		},
 		"the last item": {
 			document: collection(yaml.SequenceNode, yaml.FlowStyle, footed()),
@@ -51,7 +51,7 @@ func TestContractANestedFlowCollectionKeepsItsFoot(t *testing.T) {
 		},
 		"a value, with more after": {
 			document: collection(yaml.MappingNode, yaml.FlowStyle, scalar("a"), footed(), scalar("c"), scalar("1")),
-			want:     "{a: {b: 0},\n    #y\n\n    c: 1}\n",
+			want:     "{a: {b: 0},\n    #y\n    c: 1}\n",
 		},
 		"the last value": {
 			document: collection(yaml.MappingNode, yaml.FlowStyle, scalar("a"), footed()),

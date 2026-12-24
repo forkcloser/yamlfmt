@@ -45,9 +45,9 @@ func footsOf(t *testing.T, text string) string {
 // TestContractAnEntrysFootCommentsAreItsKeysInTheirOrder: the comments
 // after a mapping entry are its key's foot: the key's own, the value's,
 // the one read at the next key and the one read at the mapping's end, in
-// the order of the text. None replaces another. In a block mapping the
-// comment between a key and the indicator of a value that follows stands
-// before that value: it heads it, and is no foot.
+// the order of the text. None replaces another. The comment between a key
+// and the indicator of a value that follows stands before that value: it
+// heads it, and is no foot.
 func TestContractAnEntrysFootCommentsAreItsKeysInTheirOrder(t *testing.T) {
 	t.Parallel()
 
@@ -56,9 +56,9 @@ func TestContractAnEntrysFootCommentsAreItsKeysInTheirOrder(t *testing.T) {
 		"? a\n# m\n\n: 1\n# n\n":             "[8 a # n]",
 		"? a\n# m\n\n: 1\n# n\n\nb: 2\n":     "[8 a # n]",
 		"? a\n# m\n\n: [x]\n# n\n\nb: 2\n":   "[8 a # n]",
-		"{a\n# m\n\n: 1\n# n\n}\n":           "[8 a # m\n# n]",
+		"{a\n# m\n\n: 1\n# n\n}\n":           "[8 a # n]",
 		"{a\n# m\n\n:\n# n\n}\n":             "[8 a # m\n# n]",
-		"[? a\n# m\n\n: 1\n# n\n]\n":         "[8 a # m\n# n]",
+		"[? a\n# m\n\n: 1\n# n\n]\n":         "[8 a # n]",
 		"[{0\n#\n\n:\n#\n} ]":                "[8 0 #\n#]",
 		"? a\n# m\n\n? b\n# n\n\n: 1\n# o\n": "[8 a # m][8 b # o]",
 		// The key's own and the one read at the next key.
@@ -85,10 +85,9 @@ func TestContractAnEntrysFootCommentsAreItsKeysInTheirOrder(t *testing.T) {
 }
 
 // TestContractAnEntrysFootCommentsAreWrittenInTheirOrder: the comment
-// between a key and its value indicator is written between the two in a
-// block mapping, over the value, and in a flow mapping after the entry,
-// before the comment that follows the value; the text is written the same
-// again.
+// between a key and its value indicator is written between the two, over
+// the value, and where no value follows after the entry, before the
+// comment that follows it; the text is written the same again.
 func TestContractAnEntrysFootCommentsAreWrittenInTheirOrder(t *testing.T) {
 	t.Parallel()
 
@@ -103,9 +102,9 @@ func TestContractAnEntrysFootCommentsAreWrittenInTheirOrder(t *testing.T) {
 		"- ? a\n  # m\n\n  :\n  # n\n\n  b: 2\n": "- a:\n  # m\n  # n\n\n  b: 2\n",
 		"? a\n# m\n\n:\n# n\n":                   "a:\n\n# m\n# n\n",
 		"? a\n# m\n\n:\n  - x\n  # v\n# n\n":     "a:\n  # m\n  - x\n  # v\n# n\n",
-		"{a\n# m\n\n: 1\n# n\n}\n":               "{a: 1,\n  # m\n  # n\n}\n",
+		"{a\n# m\n\n: 1\n# n\n}\n":               "{a:\n  # m\n  1,\n  # n\n}\n",
 		"{a\n# m\n\n:\n# n\n}\n":                 "{a: null,\n  # m\n  # n\n}\n",
-		"[? a\n# m\n\n: 1\n# n\n]\n":             "[{a: 1,\n    # m\n    # n\n  }]\n",
+		"[? a\n# m\n\n: 1\n# n\n]\n":             "[{a:\n    # m\n    1,\n    # n\n  }]\n",
 		"[{0\n#\n\n:\n#\n} ]":                    "[{0: null,\n    #\n    #\n  }]\n",
 		"? a\n# m\n\n? b\n# n\n\n: 1\n# o\n":     "a:\n# m\n\nb:\n  # n\n  1\n# o\n",
 	} {

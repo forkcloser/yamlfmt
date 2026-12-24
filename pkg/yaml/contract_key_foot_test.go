@@ -45,8 +45,8 @@ func nodesOf(t *testing.T, text string) string {
 }
 
 // TestContractAnEntrysFootIsWrittenBeforeAnyNextKey: the comment after a
-// mapping entry, set apart from the next entry by an empty line, is that
-// entry's and is written after it whatever the next key is: a sequence in
+// mapping entry, set apart from the next entry by an empty line, is
+// written after that entry whatever the next key is: a sequence in
 // either style, an alias, a mapping or a scalar. The text holds the nodes
 // the input held and is written the same again.
 func TestContractAnEntrysFootIsWrittenBeforeAnyNextKey(t *testing.T) {
@@ -62,10 +62,10 @@ func TestContractAnEntrysFootIsWrittenBeforeAnyNextKey(t *testing.T) {
 		"x:\n  y: 1\n# c\n\n[a]: c\n":              "x:\n  y: 1\n# c\n\n? [a]\n: c\n",
 		"- x: 1\n  # c\n\n  [a]: c\n":              "- x: 1\n  # c\n\n  ? [a]\n  : c\n",
 		"x: 1\n# c\n\n? - a\n: c\n# e\n\n[b]: d\n": "x: 1\n# c\n\n? - a\n: c\n# e\n\n? [b]\n: d\n",
-		"{x: 1,\n# c\n\n[a]: c}\n":                 "{x: 1,\n  # c\n\n  ? [a] : c}\n",
+		"{x: 1,\n# c\n\n[a]: c}\n":                 "{x: 1,\n  # c\n  ? [a] : c}\n",
 		"k: &a v\nx: 1\n# c\n\n*a : c\n":           "k: &a v\nx: 1\n# c\n\n*a: c\n",
 		"k: &a v\nx: 1\n# c\n\n# d\n*a : c\n":      "k: &a v\nx: 1\n# c\n\n# d\n*a: c\n",
-		"k: &a v\nm: {x: 1,\n# c\n\n*a : c}\n":     "k: &a v\nm: {x: 1,\n  # c\n\n  *a: c}\n",
+		"k: &a v\nm: {x: 1,\n# c\n\n*a : c}\n":     "k: &a v\nm: {x: 1,\n  # c\n  *a: c}\n",
 		"x: 1\n# c\n\n{a: 1}: c\n":                 "x: 1\n# c\n\n? {a: 1}\n: c\n",
 		"x: 1\n# c\n\n? a: 1\n: c\n":               "x: 1\n# c\n\n? a: 1\n: c\n",
 		"x: 1\n# c\n\ny: 2\n":                      "x: 1\n# c\n\ny: 2\n",

@@ -96,7 +96,9 @@ func TestContractCommentsBeforeAwaitedContentAreItsHead(t *testing.T) {
 
 // TestContractCommentsAfterANodeWithoutContentAreReadAsBefore: where the
 // content that follows is not the node's, the node is empty and the first
-// block after it is its foot.
+// block after it is its foot. In a flow collection the comments before the
+// node's comma are its foot, all of them, and those before a value
+// indicator head the value.
 func TestContractCommentsAfterANodeWithoutContentAreReadAsBefore(t *testing.T) {
 	t.Parallel()
 
@@ -108,11 +110,11 @@ func TestContractCommentsAfterANodeWithoutContentAreReadAsBefore(t *testing.T) {
 		"!t\n# m\n\n---\nb\n":        {" foot": "# m"},
 		"!t\n# m\n\n...\n":           {" foot": "# m"},
 		"[!t\n# m\n\n, b]\n":         {"/- foot": "# m"},
-		"{!t\n# m\n\n: v}\n":         {"/? foot": "# m"},
+		"{!t\n# m\n\n: v}\n":         {"/ head": "# m\n"},
 		"!t\n# m\n\n# n\n...\n":      {" foot": "# m\n\n# n"},
 		"!t\n# m\n\n...\n# z\n":      {" foot": "# m\n# z"},
 		"- a\n  # m\n\n  # n\n- b\n": {"/- foot": "# m", "/- head": "# n"},
-		"[a,\n# m\n\n# n\nb]\n":      {"/- foot": "# m", "/- head": "# n"},
+		"[a,\n# m\n\n# n\nb]\n":      {"/- head": "# m\n\n# n"},
 	} {
 		if got := headsAndFoots(t, in); !maps.Equal(got, want) {
 			t.Errorf("%q: the comments are %q, want %q", in, got, want)

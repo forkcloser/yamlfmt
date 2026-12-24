@@ -81,7 +81,7 @@ func TestContractTrimTrimsWhatIsNotContent(t *testing.T) {
 			"# head   \na: 1   \nb:   \n  - x   \n  # in   \nk: v # line   \nl: [1,   \n  2]   \nm: 'q'   \n# foot   \n",
 			"# head\na: 1\nb:\n  - x\n  # in\nk: v # line\nl: [1, 2]\nm: 'q'\n# foot\n",
 		},
-		{nil, "a: [ # c   \n  1, # d   \n  2\n]\n", "a: [1, # d\n  2] # c\n"},
+		{nil, "a: [ # c   \n  1, # d   \n  2\n]\n", "a: [\n  # c\n  1, # d\n  2]\n"},
 		{nil, "---   \n# c   \n---\n...\n", "---\n# c\n---\n"},
 		{nil, "a: 1\n--- # c   \n", "a: 1\n--- # c\n"},
 		{nil, "# only   \n   \n# two   \n", "# only\n\n# two\n"},

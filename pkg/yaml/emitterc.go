@@ -1905,14 +1905,6 @@ func yaml_emitter_write_scalar(emitter *yaml_emitter_t) bool {
 // Write a head comment.
 func yaml_emitter_process_head_comment(emitter *yaml_emitter_t) bool {
 	if len(emitter.tail_comment) > 0 {
-		// As a foot's inside a flow collection: its blocks are written
-		// with no empty line between.
-		if emitter.flow_level > 0 {
-			for bytes.Contains(emitter.tail_comment, []byte("\n\n")) {
-				emitter.tail_comment = bytes.ReplaceAll(emitter.tail_comment, []byte("\n\n"), []byte("\n"))
-			}
-		}
-
 		if !yaml_emitter_write_comment_indent(emitter, emitter.tail_comment) {
 			return false
 		}
@@ -1923,10 +1915,7 @@ func yaml_emitter_process_head_comment(emitter *yaml_emitter_t) bool {
 
 		emitter.tail_comment = emitter.tail_comment[:0]
 
-		emitter.foot_indent = emitter.indent
-		if emitter.foot_indent < 0 {
-			emitter.foot_indent = 0
-		}
+		yaml_emitter_set_foot_apart(emitter)
 	}
 
 	if len(emitter.head_comment) == 0 {
@@ -2019,14 +2008,6 @@ func yaml_emitter_process_foot_comment(emitter *yaml_emitter_t) bool {
 		return true
 	}
 
-	// Inside a flow collection an empty line ends an entry's foot where
-	// one is read: the blocks of this one are written with none between.
-	if emitter.flow_level > 0 {
-		for bytes.Contains(emitter.foot_comment, []byte("\n\n")) {
-			emitter.foot_comment = bytes.ReplaceAll(emitter.foot_comment, []byte("\n\n"), []byte("\n"))
-		}
-	}
-
 	if !yaml_emitter_write_comment_indent(emitter, emitter.foot_comment) {
 		return false
 	}
@@ -2037,12 +2018,21 @@ func yaml_emitter_process_foot_comment(emitter *yaml_emitter_t) bool {
 
 	emitter.foot_comment = emitter.foot_comment[:0]
 
-	emitter.foot_indent = emitter.indent
-	if emitter.foot_indent < 0 {
-		emitter.foot_indent = 0
-	}
+	yaml_emitter_set_foot_apart(emitter)
 
 	return true
+}
+
+// yaml_emitter_set_foot_apart has an empty line written after the foot
+// comment just written, before what comes next at its indent. Not inside a
+// flow collection: read there, a comment before an entry heads it, and the
+// empty line after a head is not written.
+func yaml_emitter_set_foot_apart(emitter *yaml_emitter_t) {
+	if emitter.flow_level > 0 {
+		return
+	}
+
+	emitter.foot_indent = max(emitter.indent, 0)
 }
 
 // Check a document's directives, and take the handles of its %TAG ones for
