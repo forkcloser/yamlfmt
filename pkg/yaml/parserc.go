@@ -623,28 +623,33 @@ func yaml_parser_take_properties_line_comment(parser *yaml_parser_t, event *yaml
 	parser.line_comment_column = 0
 }
 
-// yaml_parser_take_empty_lines_over_properties gives event, the start of a
-// block collection with properties, an anchor or a tag, the retained empty
-// lines that start the comments pending before them, the first
-// prior_head_len bytes of the heads: they stand above the properties line.
-// Left pending they went to the collection's first entry, written under
-// that line. It returns how many of those bytes are still pending.
-func yaml_parser_take_empty_lines_over_properties(
-	parser *yaml_parser_t, event *yaml_event_t, properties bool, prior_head_len int,
+// yaml_parser_take_heads_over_properties gives event, the start of a block
+// collection with properties, an anchor or a tag, the comments pending
+// before them, the first over_head_len bytes of the heads: they stand
+// above the properties line. Left pending they went to the collection's
+// first entry, written under that line. The comments between two
+// properties lines, up to prior_head_len, stay pending for that entry,
+// after the first line's own comment. It returns how many of those bytes
+// are still pending.
+func yaml_parser_take_heads_over_properties(
+	parser *yaml_parser_t, event *yaml_event_t, properties bool, over_head_len, prior_head_len int,
 ) int {
-	end := 0
-	for properties && end < prior_head_len && parser.head_comment[end] == yaml_EMPTY_LINE {
-		end += 2
-	}
-
-	if end == 0 {
+	if !properties || over_head_len == 0 {
 		return prior_head_len
 	}
 
-	event.head_comment = yaml_parser_join_comment(event.head_comment, parser.head_comment[:end-1], "\n")
-	parser.head_comment = parser.head_comment[min(end, len(parser.head_comment)):]
+	event.head_comment = yaml_parser_join_comment(event.head_comment, parser.head_comment[:over_head_len], "\n")
 
-	return max(prior_head_len-end, 0)
+	rest := parser.head_comment[over_head_len:]
+	if len(rest) > 0 {
+		// The break that joined them to the comments before.
+		rest = rest[1:]
+		over_head_len++
+	}
+
+	parser.head_comment = append([]byte(nil), rest...)
+
+	return max(prior_head_len-over_head_len, 0)
 }
 
 // yaml_parser_take_properties_lines_comments is
@@ -658,9 +663,15 @@ func yaml_parser_take_properties_lines_comments(
 ) {
 	yaml_parser_take_properties_line_comment(parser, event, properties, first)
 
-	if len(event.line_comment) == 0 {
+	// A comment between the two lines stands before the second line's: on
+	// the one line written, that one passed it.
+	if len(event.line_comment) == 0 && (prior_head_len == 0 || first == line) {
 		yaml_parser_take_properties_line_comment(parser, event, properties, line)
 
+		return
+	}
+
+	if !properties {
 		return
 	}
 
@@ -1020,6 +1031,10 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 	// not this node's when it has no content token to take them with.
 	prior_head_len := len(parser.head_comment)
 
+	// The head comments pending before the properties: they stand above
+	// their line.
+	over_head_len := prior_head_len
+
 	// The head comments pending before the line the properties end on: when
 	// a tag and an anchor are on two lines, the comments between the two
 	// stand before the comment on the second line.
@@ -1142,14 +1157,13 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
-		// As a value only: the comment on a collection key's properties
-		// line is written on the line of the value, where this sequence's
-		// own start does not read it back.
-		if parser.states[len(parser.states)-1] == yaml_PARSE_BLOCK_MAPPING_KEY_STATE {
-			yaml_parser_take_properties_lines_comments(
-				parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
-			)
-		}
+		prior_head_len = yaml_parser_take_heads_over_properties(
+			parser, event, tag_token || len(anchor) > 0, over_head_len, prior_head_len,
+		)
+
+		yaml_parser_take_properties_lines_comments(
+			parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
+		)
 
 		return true
 	}
@@ -1246,8 +1260,8 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
-		prior_head_len = yaml_parser_take_empty_lines_over_properties(
-			parser, event, tag_token || len(anchor) > 0, prior_head_len,
+		prior_head_len = yaml_parser_take_heads_over_properties(
+			parser, event, tag_token || len(anchor) > 0, over_head_len, prior_head_len,
 		)
 
 		yaml_parser_take_properties_lines_comments(
@@ -1275,8 +1289,8 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
-		prior_head_len = yaml_parser_take_empty_lines_over_properties(
-			parser, event, tag_token || len(anchor) > 0, prior_head_len,
+		prior_head_len = yaml_parser_take_heads_over_properties(
+			parser, event, tag_token || len(anchor) > 0, over_head_len, prior_head_len,
 		)
 
 		yaml_parser_take_properties_lines_comments(

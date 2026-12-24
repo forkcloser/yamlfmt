@@ -1388,7 +1388,15 @@ func yaml_emitter_emit_block_mapping_value(emitter *yaml_emitter_t, event *yaml_
 	//
 	// So does the value of a key that has a line comment: the comment
 	// stands between the key and the value, and stays there.
-	apart := len(emitter.head_comment)+len(emitter.key_line_comment) > 0 && yaml_emitter_shares_key_line(event)
+	//
+	// A block collection that opens with properties writes them on the
+	// key's line: under a comment they take the next line too, and the
+	// collection its own indent from there.
+	properties := (event.typ == yaml_MAPPING_START_EVENT || event.typ == yaml_SEQUENCE_START_EVENT) &&
+		event.sequence_style() != yaml_FLOW_SEQUENCE_STYLE &&
+		(len(event.anchor) > 0 || len(event.tag) > 0 && !event.implicit)
+	apart := len(emitter.head_comment)+len(emitter.key_line_comment) > 0 &&
+		(properties || yaml_emitter_shares_key_line(event))
 
 	if len(emitter.key_line_comment) > 0 {
 		// [Go] Line comments are generally associated with the value, but when there's
@@ -1409,16 +1417,6 @@ func yaml_emitter_emit_block_mapping_value(emitter *yaml_emitter_t, event *yaml_
 			}
 
 			emitter.line_comment = emitter.key_line_comment
-			emitter.key_line_comment = nil
-			emitter.key_line_comment_column = 0
-		} else if event.sequence_style() != yaml_FLOW_SEQUENCE_STYLE && (event.typ == yaml_MAPPING_START_EVENT || event.typ == yaml_SEQUENCE_START_EVENT) &&
-			(len(event.anchor) > 0 || len(event.tag) > 0 && !event.implicit) && len(emitter.line_comment) == 0 {
-			// The block that follows opens with properties on this line, and
-			// they carry the comment: written now, the comment ended the line
-			// and the properties went to the next one at no indent, where
-			// the output did not parse.
-			emitter.line_comment = emitter.key_line_comment
-			emitter.line_comment_column = emitter.key_line_comment_column
 			emitter.key_line_comment = nil
 			emitter.key_line_comment_column = 0
 		} else if event.sequence_style() != yaml_FLOW_SEQUENCE_STYLE && (event.typ == yaml_MAPPING_START_EVENT || event.typ == yaml_SEQUENCE_START_EVENT) {
@@ -1443,6 +1441,12 @@ func yaml_emitter_emit_block_mapping_value(emitter *yaml_emitter_t, event *yaml_
 
 		if !yaml_emitter_write_indent(emitter) {
 			return false
+		}
+
+		if properties {
+			emitter.indent = emitter.indents[len(emitter.indents)-1]
+			emitter.indents = emitter.indents[:len(emitter.indents)-1]
+			apart = false
 		}
 	}
 

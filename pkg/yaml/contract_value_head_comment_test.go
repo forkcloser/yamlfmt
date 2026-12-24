@@ -183,7 +183,7 @@ func TestContractACommentOverAValueInATreeMadeByHand(t *testing.T) {
 
 	// A collection with nothing in it is written as a flow one, on its
 	// key's line; one with entries has lines of its own, and what it opens
-	// with stays on the key's line, before the comment.
+	// with takes the line under the comment.
 	for _, written := range []struct {
 		value yaml.Node
 		want  string
@@ -192,13 +192,13 @@ func TestContractACommentOverAValueInATreeMadeByHand(t *testing.T) {
 		{yaml.Node{Kind: yaml.MappingNode}, "a:\n    # h\n    {}\n"},
 		{
 			yaml.Node{Kind: yaml.SequenceNode, Anchor: "n", Content: []*yaml.Node{{Kind: yaml.ScalarNode, Value: "x"}}},
-			"a: &n\n    # h\n    - x\n",
+			"a:\n    # h\n    &n\n    - x\n",
 		},
 		{
 			yaml.Node{Kind: yaml.MappingNode, Anchor: "n", Content: []*yaml.Node{
 				{Kind: yaml.ScalarNode, Value: "x"}, {Kind: yaml.ScalarNode, Value: "1"},
 			}},
-			"a: &n\n    # h\n    x: 1\n",
+			"a:\n    # h\n    &n\n    x: 1\n",
 		},
 	} {
 		written.value.HeadComment = "# h"

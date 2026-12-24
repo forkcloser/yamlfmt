@@ -11,9 +11,9 @@ import (
 
 // TestContractCommentsOnTwoPropertiesLinesAreRead: the comment on the first
 // of the two lines is the collection's line comment, and the one on the
-// second heads the first entry, after the comments that stood before the
-// collection and before those between the properties and the entry. The
-// two were one comment of two lines, the first key's or the mapping's, or
+// second heads the first entry, before the comments between the
+// properties and the entry; the comments that stood before the collection
+// are its own, not that entry's. The two were one comment of two lines, the first key's or the mapping's, or
 // no node's at all.
 func TestContractCommentsOnTwoPropertiesLinesAreRead(t *testing.T) {
 	t.Parallel()
@@ -28,12 +28,12 @@ func TestContractCommentsOnTwoPropertiesLinesAreRead(t *testing.T) {
 		{"!t #x\n&0 #y\n-\n", "#x", "#y"},
 		{"!t #x\n&0 #y\n?\n", "#x", "#y"},
 		{"!t #x\n&0 #y\n# i\na: 1\n", "#x", "#y\n# i"},
-		{"# h\n!t #x\n&0 #y\na: 1\n", "#x", "# h\n#y"},
-		{"# h\n!t #x\n&0 #y\n# i\n- a\n", "#x", "# h\n#y\n# i"},
+		{"# h\n!t #x\n&0 #y\na: 1\n", "#x", "#y"},
+		{"# h\n!t #x\n&0 #y\n# i\n- a\n", "#x", "#y\n# i"},
 		// One comment, on either line, is the collection's.
 		{"!t #x\n&0\na: 1\n", "#x", ""},
 		{"!t\n&0 #y\na: 1\n", "#y", ""},
-		{"# h\n!t\n&0 #y\n# i\na: 1\n", "#y", "# h\n# i"},
+		{"# h\n!t\n&0 #y\n# i\na: 1\n", "#y", "# i"},
 		{"&0 !t #x\n#y\na: 1\n", "#x", "#y"},
 	} {
 		var document yaml.Node
@@ -75,9 +75,9 @@ func TestContractCommentsOnTwoPropertiesLinesAreWritten(t *testing.T) {
 		"- - !t #x\n    &0 #y\n    a: 1\n":        "- - &0 !t #x\n    #y\n    a: 1\n",
 		"a: 1\n---\n!t #x\n&0 #y\nb: 1 # l\n":     "a: 1\n---\n&0 !t #x\n\n#y\nb: 1 # l\n",
 		"!t #x\n&0\na: 1\n":                       "&0 !t #x\na: 1\n",
-		"# h\n!t #x\n&0 #y\n# i\na: 1 # l\n":      "&0 !t #x\n# h\n#y\n# i\na: 1 # l\n",
+		"# h\n!t #x\n&0 #y\n# i\na: 1 # l\n":      "# h\n&0 !t #x\n#y\n# i\na: 1 # l\n",
 		"!t #x\r\n&0 #y\r\na: 1\r\n":              "&0 !t #x\n#y\na: 1\n",
-		"!t #x\n&0 #y\n- !u #z\n  &1 #w\n  - a\n": "&0 !t #x\n- &1 !u #z\n  #y\n  #w\n  - a\n",
+		"!t #x\n&0 #y\n- !u #z\n  &1 #w\n  - a\n": "&0 !t #x\n#y\n- &1 !u #z\n  #w\n  - a\n",
 	} {
 		got := rewritten(t, in)
 		if got != want {
