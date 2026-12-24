@@ -49,6 +49,10 @@ func headsAndFoots(t *testing.T, in string) map[string]string {
 			found[path+" foot"] = node.FootComment
 		}
 
+		if node.EndComment != "" {
+			found[path+" end"] = node.EndComment
+		}
+
 		for i, child := range node.Content {
 			switch {
 			case node.Kind == yaml.DocumentNode:
@@ -130,7 +134,7 @@ func TestContractCommentsAfterANodeWithoutContentAreReadAsBefore(t *testing.T) {
 		"[!t\n# m\n\n, b]\n":         {"/- foot": "# m"},
 		"{!t\n# m\n\n: v}\n":         {"/ head": "# m\n"},
 		"!t\n# m\n\n# n\n...\n":      {" foot": "# m\n\n# n"},
-		"!t\n# m\n\n...\n# z\n":      {" foot": "# m\n# z"},
+		"!t\n# m\n\n...\n# z\n":      {" foot": "# m", " end": "\n# z"},
 		"- a\n  # m\n\n  # n\n- b\n": {"/- foot": "# m", "/- head": "# n"},
 		"[a,\n# m\n\n# n\nb]\n":      {"/- head": "# m\n\n# n"},
 	} {

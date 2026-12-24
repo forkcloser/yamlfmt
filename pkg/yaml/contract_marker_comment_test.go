@@ -67,9 +67,9 @@ func TestContractACommentOnAStartMarkersLineIsTheDocuments(t *testing.T) {
 }
 
 // TestContractADocumentsLineCommentIsWrittenOnItsMarker: an encoder writes
-// a document's line comment on the line of its start marker, and on a line
-// of its own before the content of a first document, which has no marker;
-// the line break it ends with is an empty line after it.
+// a document's line comment on the line of its start marker, which it
+// writes for a first document too; the line break it ends with is an empty
+// line after it.
 func TestContractADocumentsLineCommentIsWrittenOnItsMarker(t *testing.T) {
 	t.Parallel()
 
@@ -82,8 +82,8 @@ func TestContractADocumentsLineCommentIsWrittenOnItsMarker(t *testing.T) {
 	}
 
 	for _, row := range []struct{ comment, want string }{
-		{"# m", "# m\n# h\na\n--- # m\n# h\nb\n"},
-		{"# m\n", "# m\n\n# h\na\n--- # m\n\n# h\nb\n"},
+		{"# m", "--- # m\n# h\na\n--- # m\n# h\nb\n"},
+		{"# m\n", "--- # m\n\n# h\na\n--- # m\n\n# h\nb\n"},
 	} {
 		var out bytes.Buffer
 

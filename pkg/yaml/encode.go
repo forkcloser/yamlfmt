@@ -519,6 +519,21 @@ func (e *encoder) inFlow(node *Node) bool {
 	return node.Style&FlowStyle != 0 || e.flowDepth > 0 || len(node.Content) == 0
 }
 
+// endAsFoot is node with the lines of its EndComment after its FootComment
+// when it is no document: only a document has an end marker.
+func endAsFoot(node *Node) *Node {
+	end := strings.Trim(node.EndComment, "\n")
+	if end == "" || node.Kind == DocumentNode {
+		return node
+	}
+
+	copied := *node
+	copied.FootComment = string(joinComments(node.FootComment, end))
+	copied.EndComment, copied.EndCommentColumn = "", 0
+
+	return &copied
+}
+
 func (e *encoder) nodev(in reflect.Value) {
 	e.node(in.Interface().(*Node), "")
 }
@@ -526,6 +541,8 @@ func (e *encoder) nodev(in reflect.Value) {
 func (e *encoder) node(node *Node, tail string) {
 	isKey := e.keyNext
 	e.keyNext = false
+
+	node = endAsFoot(node)
 
 	// Zero nodes behave as nil.
 	if node.Kind == 0 && node.IsZero() {
@@ -591,6 +608,8 @@ func (e *encoder) node(node *Node, tail string) {
 
 		yaml_document_end_event_initialize(&e.event, true)
 		e.event.foot_comment = []byte(node.FootComment)
+		e.event.end_comment = []byte(node.EndComment)
+		e.event.end_comment_column = node.EndCommentColumn
 		e.emit()
 
 	case SequenceNode:
@@ -687,7 +706,7 @@ func (e *encoder) node(node *Node, tail string) {
 		}
 
 		for i := 0; i+1 < len(node.Content); i += 2 {
-			k := node.Content[i]
+			k := endAsFoot(node.Content[i])
 
 			foot := k.FootComment
 			if foot != "" {

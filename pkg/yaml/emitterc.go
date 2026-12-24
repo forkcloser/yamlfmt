@@ -442,7 +442,17 @@ func yaml_emitter_emit_stream_start(emitter *yaml_emitter_t, event *yaml_event_t
 
 // Expect DOCUMENT-START or STREAM-END.
 func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event_t, first bool) bool {
+	apart := emitter.end_apart
+	emitter.end_apart = false
+
 	if event.typ == yaml_DOCUMENT_START_EVENT {
+		// Before a comment written first: none, and the line is not read.
+		headed := len(emitter.head_comment) > 0 ||
+			len(event.directives) > 0 && len(event.directives[0].head_comment) > 0
+		if apart && headed && !put_break(emitter) {
+			return false
+		}
+
 		if !yaml_emitter_analyze_directives(emitter, event.directives) {
 			return false
 		}
@@ -472,12 +482,18 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 				}
 			}
 
-			if !yaml_emitter_write_directives(emitter, event.directives) {
+			emitter.outside = true
+			written := yaml_emitter_write_directives(emitter, event.directives)
+			emitter.outside = false
+
+			if !written {
 				return false
 			}
 		}
 
-		if yaml_emitter_check_empty_document(emitter) {
+		// The comment on the marker's line has no other place: written
+		// on a line of its own it reads back as the content's.
+		if yaml_emitter_check_empty_document(emitter) || len(bytes.TrimRight(emitter.line_comment, "\n")) > 0 {
 			implicit = false
 		}
 
@@ -496,7 +512,7 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 			// after the end marker. The comment's indent ends the line it
 			// finds open, the marker's or an empty one. A directive has
 			// ended the document already, and stands between the two.
-			if !first && len(event.directives) == 0 {
+			if !first && len(event.directives) == 0 && emitter.unended {
 				if !yaml_emitter_write_indicator(emitter, []byte("..."), true, false, false) {
 					return false
 				}
@@ -506,11 +522,18 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 				}
 			}
 
-			if !yaml_emitter_process_head_comment(emitter) {
+			emitter.outside = true
+			written := yaml_emitter_process_head_comment(emitter)
+			emitter.outside = false
+
+			if !written {
 				return false
 			}
 
-			if implicit && !put_break(emitter) {
+			// An end marker written last sets the head apart as well.
+			marked := emitter.marker_end > 0 && emitter.marker_end == emitter.line
+
+			if implicit && !marked && !put_break(emitter) {
 				return false
 			}
 		}
@@ -544,12 +567,6 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 					return false
 				}
 			}
-		} else {
-			// No marker is written: its line comment heads the content, on
-			// a line of its own, where it is read before the content again.
-			emitter.start_comment = emitter.line_comment
-			emitter.line_comment = nil
-			emitter.line_comment_column = 0
 		}
 
 		// braydonk: Yes I know leaving commented out code in source control
@@ -568,6 +585,7 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 		*/
 
 		emitter.state = yaml_EMIT_DOCUMENT_CONTENT_STATE
+		emitter.directed = false
 
 		return true
 	}
@@ -626,7 +644,20 @@ func yaml_emitter_emit_document_content(emitter *yaml_emitter_t, event *yaml_eve
 
 	bare := len(emitter.head_comment) == 0 && plain
 
-	if !(block && bare) && !yaml_emitter_place_start_comment(emitter) {
+	// A root written as nothing has no line: the empty line after the
+	// marker's comment goes before the first comment written after it, the
+	// root's own or else the document's foot, at the document's end.
+	nothing := yaml_emitter_written_as_nothing(event) && len(emitter.head_comment) == 0 && emitter.start_apart
+
+	switch {
+	case nothing && len(emitter.line_comment)+len(emitter.foot_comment)+len(emitter.properties_comment) > 0:
+		emitter.start_apart = false
+
+		if !put_break(emitter) {
+			return false
+		}
+	case nothing:
+	case !(block && bare) && !yaml_emitter_place_start_comment(emitter):
 		return false
 	}
 
@@ -653,38 +684,15 @@ func yaml_emitter_emit_document_content(emitter *yaml_emitter_t, event *yaml_eve
 	return true
 }
 
-// yaml_emitter_place_start_comment puts the line comment of a start marker
-// that was not written before the head of the node about to be written,
-// the first of the document that has a line, as its first block, and keeps
-// the empty line that followed the comment: between the two blocks, or
-// after a written marker's line. It does so once a document.
+// yaml_emitter_place_start_comment keeps the empty line that followed the
+// comment on a written start marker's line, before the head of the node
+// about to be written, the first of the document that has a line. It does
+// so once a document.
 func yaml_emitter_place_start_comment(emitter *yaml_emitter_t) bool {
-	comment, apart := emitter.start_comment, emitter.start_apart
-	emitter.start_comment, emitter.start_apart = nil, false
+	apart := emitter.start_apart
+	emitter.start_apart = false
 
-	switch {
-	case len(comment) == 0:
-		// The marker is written, its comment with it.
-		return !apart || len(emitter.head_comment) == 0 || put_break(emitter)
-	case len(emitter.head_comment) == 0 && apart:
-		// Apart from the content it is written as a document's head is,
-		// at no indent, and read as one.
-		indent := emitter.indent
-		emitter.indent = 0
-		written := yaml_emitter_write_indent(emitter) && yaml_emitter_write_comment(emitter, comment) &&
-			put_break(emitter)
-		emitter.indent = indent
-
-		return written
-	case len(emitter.head_comment) == 0:
-		emitter.head_comment = comment
-	case apart:
-		emitter.head_comment = append(append(comment, "\n\n"...), emitter.head_comment...)
-	default:
-		emitter.head_comment = append(append(comment, '\n'), emitter.head_comment...)
-	}
-
-	return true
+	return !apart || len(emitter.head_comment) == 0 || put_break(emitter)
 }
 
 // Expect DOCUMENT-END.
@@ -715,6 +723,14 @@ func yaml_emitter_emit_document_end(emitter *yaml_emitter_t, event *yaml_event_t
 		emitter.head_comment = emitter.head_comment[:0]
 	}
 
+	// Left by a root written as nothing.
+	apart := emitter.start_apart && len(emitter.foot_comment) > 0
+	emitter.start_apart = false
+
+	if apart && !put_break(emitter) {
+		return false
+	}
+
 	if !yaml_emitter_process_foot_comment(emitter) {
 		return false
 	}
@@ -724,17 +740,22 @@ func yaml_emitter_emit_document_end(emitter *yaml_emitter_t, event *yaml_event_t
 		return false
 	}
 
-	emitter.unended = event.implicit
+	// The comment on the marker's line, and those after it, have no place
+	// but the marker: empty lines alone are no comment.
+	ended := !event.implicit || yaml_holds_comment(event.end_comment)
+	emitter.unended = !ended
 
-	if !event.implicit {
+	if ended {
 		// [Go] Allocate the slice elsewhere.
 		if !yaml_emitter_write_indicator(emitter, []byte("..."), true, false, false) {
 			return false
 		}
 
-		if !yaml_emitter_write_indent(emitter) {
-			return false
-		}
+		emitter.open_ended = false
+	}
+
+	if !yaml_emitter_write_end_comment(emitter, event, ended) {
+		return false
 	}
 
 	if !yaml_emitter_flush(emitter) {
@@ -745,6 +766,46 @@ func yaml_emitter_emit_document_end(emitter *yaml_emitter_t, event *yaml_event_t
 	emitter.tag_directives = emitter.tag_directives[:0]
 
 	return true
+}
+
+// yaml_emitter_write_end_comment writes the comments of the end marker just
+// written, when ended: the first line on the marker's line, the others under
+// it. A break at its end is an empty line between it and the next document's
+// head, written with that head, whichever path writes it: none ends the
+// stream. Not ended, it holds empty lines alone, written as the lines they
+// are.
+func yaml_emitter_write_end_comment(emitter *yaml_emitter_t, event *yaml_event_t, ended bool) bool {
+	line, rest, _ := bytes.Cut(event.end_comment, []byte{'\n'})
+
+	if ended && len(line) > 0 {
+		if !yaml_emitter_pad_line_comment(emitter, event.end_comment_column) ||
+			!yaml_emitter_write_comment(emitter, line) {
+			return false
+		}
+	}
+
+	text := bytes.Trim(rest, "\n")
+
+	emitter.outside = true
+	defer func() { emitter.outside = false }()
+
+	switch {
+	case len(text) == 0:
+	case ended && len(line) > 0 && bytes.HasPrefix(rest, []byte{'\n'}):
+		// Under a first line, a break before the others is the empty line
+		// that sets them apart from it.
+		if !yaml_emitter_write_comment(emitter, append([]byte{'\n'}, text...)) {
+			return false
+		}
+	default:
+		if !yaml_emitter_write_comment_indent(emitter, text) || !yaml_emitter_write_comment(emitter, text) {
+			return false
+		}
+	}
+
+	emitter.end_apart = ended && bytes.HasSuffix(event.end_comment, []byte{'\n'})
+
+	return !(ended || len(text) > 0) || yaml_emitter_write_indent(emitter)
 }
 
 // yaml_emitter_write_flow_end_indent starts the line of a flow collection's
@@ -2163,7 +2224,7 @@ func yaml_emitter_process_properties_comment(emitter *yaml_emitter_t, block, not
 		if len(under) > 0 {
 			// The break that sets the line's comment apart from the
 			// comments under it: an empty line before them.
-			apart := under[0] == '\n' && under[1] != yaml_EMPTY_LINE
+			apart := under[0] == '\n' && !yaml_is_empty_line(under, 1)
 
 			under = append([]byte{}, bytes.TrimLeft(under, "\n")...)
 			if apart {
@@ -2298,9 +2359,25 @@ func yaml_emitter_emit_mapping_start(emitter *yaml_emitter_t, event *yaml_event_
 	return true
 }
 
-// Check if the document content is an empty scalar.
+// yaml_emitter_check_empty_document reports a document whose root, the
+// event after the document's start, is written as nothing: an empty plain
+// scalar with no anchor and no tag. With no start marker the text holds no
+// document, and the comments written for it are read as no node's.
 func yaml_emitter_check_empty_document(emitter *yaml_emitter_t) bool {
-	return false // [Go] Huh?
+	if len(emitter.events)-emitter.events_head < 2 {
+		return false
+	}
+
+	return yaml_emitter_written_as_nothing(&emitter.events[emitter.events_head+1])
+}
+
+// yaml_emitter_written_as_nothing reports a root event written as nothing.
+func yaml_emitter_written_as_nothing(root *yaml_event_t) bool {
+	style := root.scalar_style()
+
+	return root.typ == yaml_SCALAR_EVENT && len(root.value) == 0 && len(root.anchor) == 0 &&
+		(len(root.tag) == 0 || root.implicit) &&
+		(style == yaml_ANY_SCALAR_STYLE || style == yaml_PLAIN_SCALAR_STYLE)
 }
 
 // Check if the next events represent an empty sequence.
@@ -2638,7 +2715,7 @@ func yaml_emitter_process_head_comment(emitter *yaml_emitter_t) bool {
 	// A dash or a question mark ends the line so far: written on it, the
 	// comment would be read as that line's, not as one on a line of its
 	// own under it. It takes the next line.
-	if emitter.column > 0 && emitter.indention && !emitter.whitespace && emitter.head_comment[0] != yaml_EMPTY_LINE {
+	if emitter.column > 0 && emitter.indention && !emitter.whitespace && !yaml_is_empty_line(emitter.head_comment, 0) {
 		if !put_break(emitter) {
 			return false
 		}
@@ -2809,6 +2886,7 @@ func yaml_emitter_write_directives(emitter *yaml_emitter_t, directives []yaml_di
 			return false
 		}
 
+		emitter.directed = true
 		emitter.line_comment = directive.line_comment
 		emitter.line_comment_column = directive.line_comment_column
 
@@ -3951,11 +4029,76 @@ func yaml_emitter_write_folded_scalar(emitter *yaml_emitter_t, value []byte) boo
 // yaml_emitter_write_comment_indent starts the line a comment begins on,
 // at the indent. An empty line takes none.
 func yaml_emitter_write_comment_indent(emitter *yaml_emitter_t, comment []byte) bool {
-	if comment[0] == yaml_EMPTY_LINE {
+	if yaml_is_empty_line(comment, 0) {
 		return true
 	}
 
 	return yaml_emitter_write_indent(emitter)
+}
+
+// yaml_emitter_write_held_marker starts the line of an end marker that a
+// comment holds at i, and leaves i at the rest of that line, which is the
+// comment's to write as any other text of its own. Where a marker can
+// stand it writes the marker, and the pad of the comment after it as a
+// line comment's at the column it was read at; elsewhere the pound that
+// makes the line a comment. A marker can stand at the start of a line
+// outside any document's content, before the first directive of the
+// document that follows, with nothing after it but blanks and a comment:
+// anywhere else it would be content, or end what it must not.
+func yaml_emitter_write_held_marker(emitter *yaml_emitter_t, comment []byte, i *int) bool {
+	marker := *i + 1
+	rest := marker + len("...")
+
+	text := rest
+	for text < len(comment) && is_blank(comment, text) {
+		text++
+	}
+
+	alone := text == len(comment) || comment[text] == yaml_EMPTY_LINE || is_break(comment, text) ||
+		text > rest && comment[text] == '#'
+
+	*i = marker
+
+	if !emitter.outside || emitter.directed || emitter.column > 0 || !alone {
+		return put(emitter, '#') && put(emitter, ' ')
+	}
+
+	if !write_all(emitter, comment[marker:rest]) {
+		return false
+	}
+
+	*i = text
+	emitter.unended = false
+	emitter.marker_end = emitter.line + 1
+
+	if text == len(comment) || comment[text] != '#' {
+		return true
+	}
+
+	// The pad follows the marker, and the line is then a comment's as any
+	// other, which the next line's indent breaks.
+	emitter.whitespace = false
+	padded := yaml_emitter_pad_line_comment(emitter, text-marker)
+	emitter.whitespace = true
+
+	return padded
+}
+
+// yaml_emitter_write_marker_line writes a line of the caller's that is a
+// marker, then the rest of it as it is, a comment padded as a line comment
+// at the column given.
+func yaml_emitter_write_marker_line(emitter *yaml_emitter_t, marker, rest []byte) bool {
+	comment := bytes.TrimLeft(rest, " \t")
+
+	if !write_all(emitter, marker) {
+		return false
+	}
+
+	emitter.whitespace = false
+	defer func() { emitter.whitespace = true }()
+
+	return len(comment) == 0 ||
+		yaml_emitter_pad_line_comment(emitter, len(marker)+len(rest)-len(comment)) && write_all(emitter, comment)
 }
 
 // yaml_emitter_write_empty_line writes an empty line a comment held: no
@@ -3988,6 +4131,15 @@ func yaml_emitter_write_empty_line(emitter *yaml_emitter_t) bool {
 // are, an empty line a comment held as in a comment, so that the emitter
 // knows what its next line follows.
 func yaml_emitter_write_outside(emitter *yaml_emitter_t, lines []byte) bool {
+	// The empty line after the end comment written last goes before a
+	// comment written first, the head of what these lines start.
+	apart := emitter.end_apart && bytes.HasPrefix(lines, []byte{'#'})
+	emitter.end_apart = false
+
+	if apart && !put_break(emitter) {
+		return false
+	}
+
 	for more := true; more; {
 		var line []byte
 
@@ -4001,6 +4153,43 @@ func yaml_emitter_write_outside(emitter *yaml_emitter_t, lines []byte) bool {
 			continue
 		}
 
+		// An end marker's line that a comment held, written as in one.
+		if len(line) > 0 && yaml_is_marker_line(line, 0) {
+			outside := emitter.outside
+			emitter.outside = true
+			written := yaml_emitter_write_comment(emitter, line)
+			emitter.outside = outside
+
+			if !written {
+				return false
+			}
+
+			continue
+		}
+
+		// A marker's line written as one, its comment padded as a line
+		// comment: the blanks given are those read.
+		if marker, rest, found := yaml_emitter_cut_marker(line); found {
+			if !yaml_emitter_write_marker_line(emitter, marker, rest) || !put_break(emitter) {
+				return false
+			}
+
+			emitter.whitespace = true
+
+			// The document they leave open is what a later one may end,
+			// and no directive stands after its start.
+			emitter.unended = bytes.HasPrefix(line, []byte("---"))
+			emitter.directed = false
+
+			continue
+		}
+
+		// No end marker can stand after a directive, before the start of
+		// the document it is of.
+		if bytes.HasPrefix(line, []byte{'%'}) {
+			emitter.directed = true
+		}
+
 		// A line that holds nothing is no line a comment held: with
 		// retained lines its break is not written.
 		if !write_all(emitter, line) || !put_break(emitter) {
@@ -4011,11 +4200,43 @@ func yaml_emitter_write_outside(emitter *yaml_emitter_t, lines []byte) bool {
 	return yaml_emitter_flush(emitter)
 }
 
+// yaml_emitter_cut_marker cuts a line that is a marker alone, or a marker
+// and what follows it after a blank, into the marker and the rest.
+func yaml_emitter_cut_marker(line []byte) (marker, rest []byte, found bool) {
+	for _, marker := range [][]byte{[]byte("---"), []byte("...")} {
+		rest, found := bytes.CutPrefix(line, marker)
+		if found && (len(rest) == 0 || rest[0] == ' ' || rest[0] == '\t') {
+			return marker, rest, true
+		}
+	}
+
+	return nil, nil, false
+}
+
 func yaml_emitter_write_comment(emitter *yaml_emitter_t, comment []byte) bool {
 	breaks := false
 	pound := false
 
 	for i := 0; i < len(comment); {
+		if !pound && yaml_is_marker_line(comment, i) {
+			if breaks && !yaml_emitter_write_indent(emitter) {
+				return false
+			}
+
+			// Nothing of the line is written here but its start: the rest
+			// is text of the comment, with its line breaks and empty
+			// lines.
+			if !yaml_emitter_write_held_marker(emitter, comment, &i) {
+				return false
+			}
+
+			pound = true
+			emitter.indention = false
+			breaks = false
+
+			continue
+		}
+
 		if comment[i] == yaml_EMPTY_LINE {
 			if !yaml_emitter_write_empty_line(emitter) {
 				return false

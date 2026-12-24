@@ -192,7 +192,7 @@ func TestDocumentBlockScalarContentAtColumnZero(t *testing.T) {
 		{"more indented lines", "|\n\n\nx\n y\n", []any{"\n\nx\n y\n"}, "|4\n\n\n    x\n     y\n"},
 		{"a marker ends it", "--- |\nx\n--- |\ny\n", []any{"x\n", "y\n"}, "|\n    x\n---\n|\n    y\n"},
 		{"a marker and a plain document", "|\na\n---\nb\n", []any{"a\n", "b"}, "|\n    a\n---\nb\n"},
-		{"an end marker and a comment", "--- |\n# c\n...\n# after\n", []any{"# c\n"}, "|\n    # c\n# after\n"},
+		{"an end marker and a comment", "--- |\n# c\n...\n# after\n", []any{"# c\n"}, "|\n    # c\n...\n# after\n"},
 		{"three dashes that are no marker", "|\n---x\n", []any{"---x\n"}, "|\n    ---x\n"},
 		{"a value's is deeper than its key", "a: |\n#x\n", []any{map[string]any{"a": ""}}, "a: \"\"\n#x\n"},
 		{"an item's is deeper than its dash", "- |\n#x\n", []any{[]any{""}}, "- \"\"\n#x\n"},

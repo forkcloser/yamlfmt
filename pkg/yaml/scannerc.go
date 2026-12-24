@@ -3717,6 +3717,33 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 
 	first := slices.IndexFunc(lines, func(line yaml_comment_line_t) bool { return line.text != nil })
 
+	// Comments that start on the line under an end marker are the
+	// marker's up to the first empty line, whatever follows them.
+	if last := len(parser.tokens) - 1; !retain && first >= 0 && last >= 0 &&
+		parser.tokens[last].typ == yaml_DOCUMENT_END_TOKEN &&
+		lines[first].mark.line == parser.tokens[last].start_mark.line+1 {
+		parser.under_marker = append(parser.under_marker, parser.tokens[last].start_mark.line)
+	}
+
+	// An end marker's comment was scanned with it: the empty lines that
+	// set it apart from the comments under it are one break after it. The
+	// parser may have taken it already, when it peeked the marker.
+	if last := len(parser.tokens) - 1; !retain && first >= 0 && last >= 0 &&
+		parser.tokens[last].typ == yaml_DOCUMENT_END_TOKEN &&
+		lines[first].mark.line > parser.tokens[last].start_mark.line+1 {
+		marker := parser.tokens[last].start_mark
+		queued := len(parser.comments) - 1
+		taken := len(parser.line_comment_lines) - 1
+
+		switch {
+		case queued >= 0 && len(parser.comments[queued].line) > 0 &&
+			parser.comments[queued].token_mark.index == marker.index:
+			parser.comments[queued].apart = true
+		case taken >= 0 && parser.line_comment_lines[taken] == marker.line:
+			parser.line_comment_apart = append(parser.line_comment_apart, marker.line)
+		}
+	}
+
 	// The comment on the line of a value indicator was scanned with it,
 	// and the run starts on the next line: the empty lines that set it
 	// apart from the comments under it are one break after it, as after

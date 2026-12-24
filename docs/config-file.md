@@ -80,7 +80,7 @@ The `basic` formatter is the default formatter that takes the data provided, ser
 | Key                         | Type           | Default | Description |
 |:----------------------------|:---------------|:--------|:------------|
 | `indent`                    | int            | 2       | The indentation level in spaces to use for the formatted YAML, from 2 to 9. 0 is written as 4, and any other value outside that range as 2. |
-| `include_document_start`    | bool           | false   | Include `---` at document start. |
+| `include_document_start`    | bool           | false   | Include `---` at document start. A start marker with a comment on its line is written whatever this option, and so is an end marker `...` with a comment on its line, before it among end markers in a row, or after it at the end of the file: the comments stay there. |
 | `line_ending`               | `lf` or `crlf` | `lf` | Write the file with "lf" or "crlf" line endings. Where it is not set, the global `line_ending` is used. Any other value fails the run. |
 | `retain_line_breaks`        | bool           | false   | Keep the empty lines of the file: between entries, around comments and document markers, at its start and at its end. Each is written where a comment in its place is ([see note below](#retain_line_breaks)), and no empty line is added outside a scalar. An empty line inside a scalar is the scalar's content, and is kept with or without this option. |
 | `retain_line_breaks_single` | bool           | false   | (NOTE: Takes precedence over `retain_line_breaks`) As `retain_line_breaks`, with one empty line kept for a run of them. |

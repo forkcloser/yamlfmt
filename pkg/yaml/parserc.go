@@ -123,8 +123,11 @@ func yaml_parser_unfold_comments(parser *yaml_parser_t, token *yaml_token_t) {
 			// it may be on.
 			parser.line_comment_lines = append(parser.line_comment_lines, comment.start_mark.line)
 			parser.line_comment_columns = append(parser.line_comment_columns, comment.start_mark.column)
+
 			parser.line_comment = append(parser.line_comment, comment.line...)
-			parser.line_comment_apart = parser.line_comment_apart || comment.apart
+			if comment.apart {
+				parser.line_comment_apart = append(parser.line_comment_apart, comment.start_mark.line)
+			}
 		}
 
 		// The first mark of an indicator's place stands: the comments
@@ -309,9 +312,25 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 	}
 
 	// A marker that ends no document, at the start of the stream: the
-	// comments around it head what follows, in the order they are written.
+	// comments around it head what follows, in the order they are written,
+	// and so does the marker when a comment stands on its line, as a line
+	// of the head written as read. Lead is the length of the head up to the
+	// last such line: the document's, which no node may hold.
+	lead := 0
+
 	for token.typ == yaml_DOCUMENT_END_TOKEN {
-		head := yaml_parser_join_comment(parser.head_comment, parser.line_comment, "\n")
+		before, own, column := yaml_parser_split_marker_comment(parser, token.start_mark.line)
+		head := yaml_parser_join_comment(parser.head_comment, before, "\n")
+
+		if len(own) > 0 {
+			head = yaml_parser_join_comment(head, yaml_parser_marker_line(own, column), "\n")
+			lead = len(head)
+
+			if yaml_parser_take_apart(parser, token.start_mark.line) {
+				head = append(head, '\n')
+			}
+		}
+
 		parser.head_comment = nil
 		parser.line_comment = nil
 		parser.line_comment_lines = nil
@@ -346,6 +365,8 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		parser.state = yaml_PARSE_BLOCK_NODE_STATE
 
 		var head_comment []byte
+
+		full := parser.head_comment
 		if len(parser.head_comment) > 0 {
 			// [Go] Scan the header comment backwards, and if an empty line is found, break
 			//      the header so the part before the last empty line goes into the
@@ -364,6 +385,13 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 						break
 					}
 				}
+			}
+
+			// A marker read with the head stands at no indent, before the
+			// document's start: a node's head is written at the node's.
+			if len(head_comment) < lead {
+				head_comment = full[:lead]
+				parser.head_comment = bytes.TrimLeft(full[lead:], "\n")
 			}
 		}
 
@@ -433,12 +461,12 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 			yaml_parser_take_properties_line_comment(parser, event, true, end_mark.line)
 
 			// As a head does, it keeps the break of the empty line after it.
-			if parser.line_comment_apart && len(event.line_comment) > 0 {
+			// A comment left pending is a later line's, an end marker's
+			// when nothing stands between, and keeps its own.
+			if len(event.line_comment) > 0 && yaml_parser_take_apart(parser, end_mark.line) {
 				event.line_comment = append(event.line_comment, '\n')
 			}
 		}
-
-		parser.line_comment_apart = false
 	} else {
 		// Parse the stream end.
 		parser.state = yaml_PARSE_END_STATE
@@ -454,16 +482,21 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 	return true
 }
 
-// yaml_parser_gather_end_comments makes the foot of a document that ends on
-// a marker, the token the parser is at, of the comments around the marker
-// in the order they are written: the ones before it, the one on its line,
-// the ones after it, and the same for each marker more. At the end of the
-// stream every comment left follows, as none has anything to head; before
-// another document the comments over it stay pending, and head it.
+// yaml_parser_gather_end_comments takes the comments around the marker that
+// ends a document, the token the parser is at: the ones before it are the
+// document's foot, the one on its line the first line of its end comment.
+// The ones after it, up to the last marker of those in a row, are more lines
+// of that comment, and so is each marker more with a comment on its line,
+// written as read: it ends nothing. The ones after the last marker are more
+// lines of it at the end of the stream, where none has anything to head;
+// before another document those an empty line sets apart from it stay
+// pending, and head it, and the comment ends with the break of that line.
 func yaml_parser_gather_end_comments(parser *yaml_parser_t, event *yaml_event_t) bool {
-	var foot []byte
+	var foot, line, after []byte
 
-	for {
+	last := -1
+
+	for marker := true; ; marker = false {
 		// The comments after a marker are scanned with the token after it,
 		// which may have been scanned already: the marks tell the comments
 		// under the marker before from the ones under this token.
@@ -472,14 +505,73 @@ func yaml_parser_gather_end_comments(parser *yaml_parser_t, event *yaml_event_t)
 			return false
 		}
 
-		foot = yaml_parser_join_comment(foot, yaml_parser_take_prior_foot_comment(parser, token.start_mark.index), "\n")
+		prior := yaml_parser_take_prior_foot_comment(parser, token.start_mark.index)
+
+		// The comments an empty line ends were scanned as the foot of the
+		// token before; after a marker, the break at their end is that line.
+		under := prior
+		if !marker && len(prior) > 0 {
+			under = append(prior, '\n')
+		}
 
 		if token.typ != yaml_DOCUMENT_END_TOKEN && token.typ != yaml_STREAM_END_TOKEN {
+			after = yaml_parser_join_comment(after, under, "\n")
+
+			// Those that start under the last marker, up to an empty line,
+			// were scanned with the ones that head the document; a break at
+			// their end is that empty line, with nothing after it.
+			split := bytes.Index(parser.head_comment, []byte("\n\n"))
+			if split < 0 && bytes.HasSuffix(parser.head_comment, []byte{'\n'}) {
+				split = len(parser.head_comment) - 1
+			}
+
+			if yaml_parser_take_line(&parser.under_marker, last) && len(prior) == 0 && split > 0 {
+				after = append(yaml_parser_join_comment(after, parser.head_comment[:split], "\n"), '\n')
+				parser.head_comment = parser.head_comment[min(split+2, len(parser.head_comment)):]
+			}
+
 			break
 		}
 
-		foot = yaml_parser_join_comment(foot, parser.head_comment, "\n\n")
-		foot = yaml_parser_join_comment(foot, parser.line_comment, "\n")
+		last = token.start_mark.line
+
+		pending := yaml_parser_join_comment(under, parser.head_comment, "\n\n")
+
+		// A line comment pending from before the marker is on a line of its
+		// own: the marker's line holds the last one.
+		before, own, column := parser.line_comment, []byte(nil), 0
+		if token.typ == yaml_DOCUMENT_END_TOKEN {
+			before, own, column = yaml_parser_split_marker_comment(parser, token.start_mark.line)
+		}
+
+		// The empty line after it is between it and what follows.
+		apart := len(own) > 0 && yaml_parser_take_apart(parser, token.start_mark.line)
+
+		if marker {
+			foot = yaml_parser_join_comment(pending, before, "\n")
+			line = own
+			event.end_comment_column = column
+
+			if apart {
+				line = append(line, '\n')
+			}
+		} else {
+			after = yaml_parser_join_comment(after, pending, "\n")
+			after = yaml_parser_join_comment(after, before, "\n")
+
+			// The comments before it, the first marker's own included, are
+			// read as the end comment's for it: without it they would head
+			// what follows. An empty line is no comment.
+			if len(own) > 0 ||
+				(yaml_holds_comment(line) || yaml_holds_comment(after)) && token.typ == yaml_DOCUMENT_END_TOKEN {
+				after = yaml_parser_join_comment(after, yaml_parser_marker_line(own, column), "\n")
+			}
+
+			if apart {
+				after = append(after, '\n')
+			}
+		}
+
 		parser.head_comment = nil
 		parser.line_comment = nil
 		parser.line_comment_lines = nil
@@ -494,7 +586,111 @@ func yaml_parser_gather_end_comments(parser *yaml_parser_t, event *yaml_event_t)
 
 	event.foot_comment = bytes.TrimRight(foot, "\n")
 
+	token := peek_token(parser)
+	if token == nil {
+		return false
+	}
+
+	// An empty first line is a marker's line that holds no comment.
+	end := line
+
+	switch {
+	case len(after) == 0:
+	case len(line) == 0:
+		end = append([]byte{'\n'}, after...)
+	default:
+		end = yaml_parser_join_comment(line, after, "\n")
+	}
+
+	// The break of an empty line at its end stays only before a comment
+	// another document has, which it is written before.
+	if !yaml_parser_heads_document(parser, token) {
+		end = bytes.TrimRight(end, "\n")
+	}
+
+	event.end_comment = end
+
 	return true
+}
+
+// yaml_parser_heads_document reports whether the comments pending before
+// the token head the document it starts, or its first directive, and not its
+// first node: before a marker or a directive they do, and before content
+// the part of them an empty line ends.
+func yaml_parser_heads_document(parser *yaml_parser_t, token *yaml_token_t) bool {
+	switch {
+	case len(parser.head_comment) == 0 || token.typ == yaml_STREAM_END_TOKEN:
+		return false
+	case token.typ == yaml_DOCUMENT_START_TOKEN || token.directive():
+		return true
+	}
+
+	return bytes.HasSuffix(parser.head_comment, []byte{'\n'}) || bytes.Contains(parser.head_comment[1:], []byte("\n\n"))
+}
+
+// yaml_parser_marker_line is the line of an end marker that ends nothing,
+// with the comment on it at its column, as it is held in a comment: an
+// EndMarkerLine.
+func yaml_parser_marker_line(comment []byte, column int) []byte {
+	line := []byte{yaml_EMPTY_LINE, '.', '.', '.'}
+	if len(comment) == 0 {
+		return line
+	}
+
+	line = append(line, ' ')
+	for range column - len("... ") {
+		line = append(line, ' ')
+	}
+
+	return append(line, comment...)
+}
+
+// yaml_parser_take_apart reports whether an empty line follows the pending
+// line comment on the given line, a marker's, and forgets it.
+func yaml_parser_take_apart(parser *yaml_parser_t, line int) bool {
+	return yaml_parser_take_line(&parser.line_comment_apart, line)
+}
+
+// yaml_parser_take_line reports whether lines holds line, and takes it out
+// with every line before it: those are of markers the parser has passed.
+func yaml_parser_take_line(lines *[]int, line int) bool {
+	found := false
+	kept := (*lines)[:0]
+
+	for _, l := range *lines {
+		switch {
+		case l == line:
+			found = true
+		case l > line:
+			kept = append(kept, l)
+		}
+	}
+
+	*lines = kept
+
+	return found
+}
+
+// yaml_parser_split_marker_comment is the pending line comment split at the
+// comment on the given line, a marker's: the comments before that one, that
+// comment, and its column.
+func yaml_parser_split_marker_comment(parser *yaml_parser_t, line int) ([]byte, []byte, int) {
+	comments := bytes.Split(parser.line_comment, []byte{'\n'})
+	if len(comments) != len(parser.line_comment_lines) {
+		return parser.line_comment, nil, 0
+	}
+
+	last := len(comments) - 1
+	if last < 0 || parser.line_comment_lines[last] != line {
+		return parser.line_comment, nil, 0
+	}
+
+	column := parser.line_comment_column
+	if last < len(parser.line_comment_columns) {
+		column = parser.line_comment_columns[last]
+	}
+
+	return bytes.Join(comments[:last], []byte{'\n'}), comments[last], column
 }
 
 // yaml_parser_join_comment is comment with more after it, separator between

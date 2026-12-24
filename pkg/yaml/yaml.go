@@ -118,6 +118,24 @@ func (dec *Decoder) SetScanBlockScalarAsLiteral(scanLiteral bool) {
 // writes each as an empty line. No input holds its character.
 const EmptyLine = "\x00"
 
+// EndMarkerLine starts the line of a comment that stands for an end marker
+// that ends no document: EmptyLine's character, then the marker, then what
+// stood after it on its line as read, the blanks and the comment, or
+// nothing: "\x00..." or "\x00...  # c". The decoder makes one for each such
+// marker it keeps in a comment, and the encoder writes it as the marker,
+// with its comment at the end of the line as a line comment, where an end
+// marker can stand: on a line of its own outside a document's content and
+// before the first directive of the document that follows. That is under
+// the first line of a document's EndComment, in the HeadComment of a
+// document that has no directive, and in the HeadComment of a document's
+// first directive. Elsewhere it is written as a comment, and so is one
+// with anything after the marker but blanks and a comment, which a marker
+// would turn into content. What follows a line break of any kind or an
+// EmptyLine character is another line of the comment. A comment line that
+// holds a marker as text, with no such character, is a comment like any
+// other, written with its "#".
+const EndMarkerLine = EmptyLine + "..."
+
 // SetRetainEmptyLines keeps the empty lines between the tokens of the input
 // as lines of the comments around them, each one EmptyLine. An empty line
 // of a scalar is its content, and no comment's.
@@ -433,8 +451,10 @@ func (e *Encoder) SetCorrectAliasKeys(correctAliasKeys bool) {
 
 // WriteOutside writes lines between two documents as they are, each ended
 // as the encoder ends its own: what a caller writes for a document the
-// encoder writes nothing for. An EmptyLine line is written as it is in a
-// comment.
+// encoder writes nothing for. An EmptyLine line, and an EndMarkerLine one,
+// are written as they are in a comment. A line that is a marker, "---" or
+// "...", with a comment after it has that comment padded as a line
+// comment, the blanks given before it taken as read.
 func (e *Encoder) WriteOutside(lines string) (err error) {
 	defer handleErr(&err)
 
@@ -567,12 +587,16 @@ type Node struct {
 	Content []*Node
 
 	// HeadComment holds any comments in the lines preceding the node and
-	// not separated by an empty line.
+	// not separated by an empty line. A document's holds, as an
+	// EndMarkerLine line, an end marker before the first document with a
+	// comment on its line, and the comments around it.
 	HeadComment string
 
 	// LineComment holds any comments at the end of the line where the node is in.
 	// A document's is the one on the line of its start marker; it ends with
 	// a line break when an empty line follows it and lines are not retained.
+	// A document with one is written with its start marker, the comment
+	// on the marker's line.
 	LineComment string
 
 	// LineCommentColumn holds the source column (0-based) of the '#' of
@@ -684,6 +708,42 @@ type Node struct {
 	// FootComment holds any comments following the node and before empty lines.
 	FootComment string
 
+	// EndComment holds the comments of a document's end marker, "...".
+	//
+	// Its first line is the comment at the end of the marker's line, and
+	// is empty when there is none. The lines after it are the comments on
+	// lines of their own after the marker, an empty line between two of
+	// them kept as an empty one, up to the last end marker of those in a
+	// row: each marker more is a line of it, an EndMarkerLine, when a
+	// comment stands on its line or before it, since it ends nothing. At
+	// the end of the stream the comments after the last marker are lines
+	// of it too: "a", "... #e" is read as "#e"; "a", "...", "#n" as
+	// "\n#n"; "a", "... #e", "... #f" as "#e\n\x00... #f".
+	//
+	// Before another document, the comments that start on the line right
+	// under the last marker's line, up to the first empty line, are lines
+	// of it, and it then ends with a line break for that empty line, which
+	// is written only before a head comment of the next document; the
+	// comments after the empty line are that document's HeadComment.
+	// Those comments with no empty line under them are the next
+	// document's HeadComment, the one exception: "a", "...", "#c", "---",
+	// "b" reads "#c" as the head of "b"'s document. So "a", "...", "#c",
+	// "", "#h", "---", "b" reads this as "\n#c\n" and the head as "#h", and
+	// "a", "...", "#c", "", "---", "b" reads this as "\n#c", written with
+	// no empty line under it, after which it reads as the head.
+	//
+	// A document with one is written with its end marker, the first line
+	// on the marker's line, padded as a line comment, and the others under
+	// it; empty lines alone, EmptyLine, are no comment, and are written
+	// with no marker. A node that is no document has its lines written
+	// after it, after its FootComment.
+	EndComment string
+
+	// EndCommentColumn holds the source column (0-based) of the '#' of the
+	// first line of EndComment, as LineCommentColumn does for LineComment.
+	// Zero when unknown.
+	EndCommentColumn int
+
 	// Line and Column hold the node position in the decoded YAML text.
 	// These fields are not respected when encoding the node.
 	Line   int
@@ -730,6 +790,8 @@ func (n *Node) IsZero() bool {
 		n.OpenComment == "" &&
 		n.OpenCommentColumn == 0 &&
 		n.FootComment == "" &&
+		n.EndComment == "" &&
+		n.EndCommentColumn == 0 &&
 		n.Line == 0 &&
 		n.Column == 0 &&
 		n.Directives == nil

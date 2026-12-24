@@ -34,21 +34,21 @@ func TestContractABareDocumentFollowsAnEndMarker(t *testing.T) {
 		"--- a\n...\nb\n":                          "a\n---\nb\n",
 		"a: 1\n...\nb: 2\n---\nc: 3\n...\nd: 4\n":  "a: 1\n---\nb: 2\n---\nc: 3\n---\nd: 4\n",
 		"a: 1\n...\n# c\nb: 2\n":                   "a: 1\n---\n# c\nb: 2\n",
-		"a: 1\n... # e\n\n# h\nb: 2\n":             "a: 1\n\n# e\n---\n# h\nb: 2\n",
+		"a: 1\n... # e\n\n# h\nb: 2\n":             "a: 1\n... # e\n---\n# h\nb: 2\n",
 		"a: 1\n...\n# d\n\n# k\nb: 2\n":            "a: 1\n...\n# d\n---\n# k\nb: 2\n",
-		"a\n... # e\n... # f\nb # g\n... # h\nc\n": "a\n# e\n# f\n---\nb # g\n# h\n---\nc\n",
+		"a\n... # e\n... # f\nb # g\n... # h\nc\n": "a\n... # e\n... # f\n---\nb # g\n... # h\n---\nc\n",
 		"...\na: 1\n":                              "a: 1\n",
 		"...\n...\na: 1\n...\nb\n":                 "a: 1\n---\nb\n",
 		"...\n---\na\n":                            "a\n",
 		"# c\n...\na: 1\n":                         "# c\na: 1\n",
-		"... # x\na: 1\n":                          "# x\na: 1\n",
-		"# c\n... # x\n# d\na\n":                   "# c\n# x\n# d\na\n",
+		"... # x\na: 1\n":                          "... # x\na: 1\n",
+		"# c\n... # x\n# d\na\n":                   "# c\n... # x\n# d\na\n",
 		"# c\n\n...\na: 1\n":                       "# c\n\na: 1\n",
 		"...\n# d\n\n# e\na\n":                     "# d\n\n# e\na\n",
 		"...\n# d\n\na\n# f\n\n":                   "# d\n\na\n# f\n",
 		"...\n# d\n\n...\n# e\na\n":                "# d\n\n# e\na\n",
 		"# c\n...\n# d\n\n# e\nk: v # l\n# f\n":    "# c\n# d\n\n# e\nk: v # l\n# f\n",
-		"Bare\ndocument\n...\n# No document\n...\n|\n%!PS-Adobe-2.0 # Not the first line\n": "Bare document\n# No document\n---\n|\n  %!PS-Adobe-2.0 # Not the first line\n",
+		"Bare\ndocument\n...\n# No document\n...\n|\n%!PS-Adobe-2.0 # Not the first line\n": "Bare document\n...\n# No document\n...\n---\n|\n  %!PS-Adobe-2.0 # Not the first line\n",
 	}
 
 	for input, want := range cases {
@@ -77,20 +77,45 @@ func TestContractABareDocumentUnderEveryConfiguration(t *testing.T) {
 	}
 }
 
+// TestContractAMarkerBeforeTheFirstDocumentKeepsItsComment: an end marker
+// before the first document ends nothing, and with a comment on its line it
+// is written as read, the comment on its line, before the first document
+// whatever its root, under every configuration.
+func TestContractAMarkerBeforeTheFirstDocumentKeepsItsComment(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]string{
+		"... # x\n---\na\n":                                "... # x\na\n",
+		"# c\n... # x\n# d\na\n":                           "# c\n... # x\n# d\na\n",
+		"# c\n\n... # x\n\n# d\na\n":                       "# c\n\n... # x\n# d\na\n",
+		"... # x\n- !t # y\n  b\n":                         "... # x\n- !t # y\n  b\n",
+		"... # x\n!t # y\n- b\n":                           "... # x\n!t # y\n- b\n",
+		"... # x\n&a # y\nb: 1\n":                          "... # x\n&a # y\nb: 1\n",
+		"... # x\n... # y\n- a\n":                          "... # x\n... # y\n- a\n",
+		"... # x\n%TAG !e! tag:e.com,2000:\n---\n!e!a b\n": "... # x\n%TAG !e! tag:e.com,2000:\n---\n!e!a b\n",
+		"... # x\n--- # s\n...\n":                          "... # x\n--- # s\n",
+	}
+
+	for input, want := range cases {
+		if out := kept(t, "default", nil, input); out != nil && string(out) != want {
+			t.Errorf("%q was written as %q, want %q", input, out, want)
+		}
+
+		for name, config := range configurations() {
+			kept(t, name, config, input)
+		}
+	}
+}
+
 // TestContractAMarkerBeforeTheFirstDocumentIsAsIfNotThere: an end marker
-// before the first document ends nothing, and the stream is written as the
-// same stream without it, the comment on its line on a line of its own.
+// with no comment on its line before the first document ends nothing, and
+// the stream is written as the same stream without it.
 func TestContractAMarkerBeforeTheFirstDocumentIsAsIfNotThere(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]string{
 		"...\n...\na: 1\n":                             "a: 1\n",
-		"... # x\n---\na\n":                            "# x\n---\na\n",
 		"...\n# d\n\n--- # s\na: 1\n":                  "# d\n\n--- # s\na: 1\n",
-		"# c\n... # x\n# d\na\n":                       "# c\n# x\n# d\na\n",
-		"... # x\n- !t # y\n  b\n":                     "# x\n- !t # y\n  b\n",
-		"... # x\n!t # y\n- b\n":                       "# x\n!t # y\n- b\n",
-		"... # x\n&a # y\nb: 1\n":                      "# x\n&a # y\nb: 1\n",
 		"...\n# d\n\na\n# f\n\n":                       "# d\n\na\n# f\n\n",
 		"...\n# d\n\n!t\n# f\n\na: 1\n":                "# d\n\n!t\n# f\n\na: 1\n",
 		"...\n# d\n\n...\n# e\n\n...\na: # f\n\n  b\n": "# d\n\n# e\n\na: # f\n\n  b\n",

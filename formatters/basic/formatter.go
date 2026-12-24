@@ -169,7 +169,7 @@ func (f *BasicFormatter) trimComments(documents []yaml.Node) {
 func trimNodeComments(node *yaml.Node) {
 	comments := []*string{
 		&node.HeadComment, &node.LineComment, &node.IndicatorComment, &node.PropertiesComment, &node.OpenComment,
-		&node.FootComment,
+		&node.FootComment, &node.EndComment,
 	}
 	for i := range node.Directives {
 		comments = append(comments, &node.Directives[i].HeadComment, &node.Directives[i].LineComment)
@@ -274,20 +274,24 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 
 	e := f.getNewEncoder(&b)
 	encoded, markers := 0, 0
+	// ended is whether the document written last was written with its end
+	// marker, which a later one needs no second time.
+	ended := false
 
 	for i, doc := range documents {
 		if isEmptyDocument(&doc) {
-			if err := f.writeEmptyDocument(e, &doc, i == 0); err != nil {
+			if err := f.writeEmptyDocument(e, &doc, i == 0 || ended, headed(documents[i+1:])); err != nil {
 				return nil, err
 			}
 
 			markers++
+			ended = hasEndComment(&doc)
 
 			continue
 		}
 
 		if encoded == 0 && markers > 0 {
-			if err := f.afterEmptyDocuments(e, &doc); err != nil {
+			if err := f.afterEmptyDocuments(e, &doc, ended); err != nil {
 				return nil, err
 			}
 		}
@@ -297,20 +301,26 @@ func (f *BasicFormatter) encodeDocuments(documents []yaml.Node) ([]byte, error) 
 		}
 
 		encoded++
+		ended = hasEndComment(&doc)
 	}
 
 	return b.Bytes(), nil
 }
 
 // afterEmptyDocuments tells the encoder, before its first document, of the
-// empty ones written before it, of which it knows nothing.
-func (f *BasicFormatter) afterEmptyDocuments(e *yaml.Encoder, doc *yaml.Node) error {
+// empty ones written before it, of which it knows nothing; ended is whether
+// the last of them was written with its end marker.
+func (f *BasicFormatter) afterEmptyDocuments(e *yaml.Encoder, doc *yaml.Node, ended bool) error {
 	// The end marker the encoder writes from its second document on: before
 	// a head comment, or before a directive, which needs the document
 	// before it ended and stands between the marker and the comment.
 	end := endBefore(doc.HeadComment, false)
 	if len(doc.Directives) > 0 {
 		end = []string{endMarker}
+	}
+
+	if ended {
+		end = nil
 	}
 
 	if len(end) > 0 {
@@ -351,11 +361,15 @@ func endBefore(head string, empty bool) []string {
 
 // writeEmptyDocument writes an empty document: its comments before the
 // marker stay before it, the marker with the comment read on its line,
-// then the comments after it, each comment block as the lines it holds.
-func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, first bool) error {
+// then the comments after it, each comment block as the lines it holds,
+// and its end marker with its comments when it has some. Opening is
+// whether nothing before it needs ending: it opens the stream, or follows
+// an end marker; headed whether the document after it has a head comment,
+// which a break at the end of its end comment sets apart from it.
+func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, opening, headed bool) error {
 	var lines []string
 
-	if !first {
+	if !opening {
 		lines = append(lines, endBefore(doc.HeadComment, true)...)
 	}
 
@@ -363,12 +377,7 @@ func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, fir
 		lines = append(lines, strings.Split(doc.HeadComment, "\n")...)
 	}
 
-	marker := "---"
-	if comment := strings.TrimRight(doc.LineComment, "\n"); comment != "" {
-		marker += " " + comment
-	}
-
-	lines = append(lines, marker)
+	lines = append(lines, markerLine("---", strings.TrimRight(doc.LineComment, "\n"), doc.LineCommentColumn))
 
 	scalar := doc.Content[0]
 	// The empty line read after the marker's comment stays between it and
@@ -392,8 +401,37 @@ func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, fir
 		lines = append(lines, strings.Split(comment, "\n")...)
 	}
 
+	// The end marker's comments have no place but the marker, and a break
+	// at their end is the empty line before the next document's head, when
+	// it has one. Empty lines alone are no comment, and follow no marker.
+	first, rest, _ := strings.Cut(doc.EndComment, "\n")
+	ended := hasEndComment(doc)
+
+	if ended {
+		lines = append(lines, markerLine(endMarker, first, doc.EndCommentColumn))
+	}
+
+	if rest = strings.Trim(rest, "\n"); rest != "" {
+		lines = append(lines, strings.Split(rest, "\n")...)
+	}
+
+	if ended && headed && strings.HasSuffix(doc.EndComment, "\n") {
+		lines = append(lines, "")
+	}
+
 	// Through the encoder, which knows what line an empty one would follow.
 	return e.WriteOutside(strings.Join(lines, "\n"))
+}
+
+// markerLine is the line of a marker with the comment read on it at that
+// column, the blanks between as read: the encoder pads the comment as it
+// does a line comment, under pad_line_comments and preserve_comment_indents.
+func markerLine(marker, comment string, column int) string {
+	if comment == "" {
+		return marker
+	}
+
+	return marker + strings.Repeat(" ", max(1, column-len(marker))) + comment
 }
 
 // retains is whether the empty lines of the input are kept, and no other
@@ -434,6 +472,31 @@ func (f *BasicFormatter) keptLines(text []byte) []byte {
 	}
 
 	return []byte(strings.Join(kept, f.lineBreak()))
+}
+
+// hasEndComment reports a document written with its end marker: one with
+// comments at that marker, which have no other place. An empty line is no
+// comment.
+func hasEndComment(doc *yaml.Node) bool {
+	for line := range strings.SplitSeq(doc.EndComment, "\n") {
+		if line != "" && line != yaml.EmptyLine {
+			return true
+		}
+	}
+
+	return false
+}
+
+// headed reports whether the first of documents has a comment written before
+// anything of it, its head or its first directive's.
+func headed(documents []yaml.Node) bool {
+	if len(documents) == 0 {
+		return false
+	}
+
+	doc := &documents[0]
+
+	return doc.HeadComment != "" || len(doc.Directives) > 0 && doc.Directives[0].HeadComment != ""
 }
 
 // isEmptyDocument reports a document with no text at all: a null scalar

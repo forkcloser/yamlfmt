@@ -22,6 +22,8 @@
 
 package yaml
 
+import "bytes"
+
 const (
 	// The size of the input raw buffer.
 	input_raw_buffer_size = 512
@@ -113,6 +115,31 @@ func is_z(b []byte, i int) bool {
 // yaml_EMPTY_LINE is the line of a comment that stands for an empty line.
 // The reader refuses the character, so no comment of the input holds it.
 const yaml_EMPTY_LINE = 0
+
+// yaml_is_empty_line reports whether the line of comment at i is one that
+// stands for an empty line: the character alone on it. An end marker's
+// line held in a comment starts with it too.
+func yaml_is_empty_line(comment []byte, i int) bool {
+	return comment[i] == yaml_EMPTY_LINE && (i+1 == len(comment) || comment[i+1] == '\n')
+}
+
+// yaml_is_marker_line reports whether the line of comment at i stands for
+// an end marker, an EndMarkerLine.
+func yaml_is_marker_line(comment []byte, i int) bool {
+	return comment[i] == yaml_EMPTY_LINE && bytes.HasPrefix(comment[i+1:], []byte("..."))
+}
+
+// yaml_holds_comment reports whether a comment holds a line that is
+// neither empty nor one that stands for an empty line.
+func yaml_holds_comment(comment []byte) bool {
+	for line := range bytes.SplitSeq(comment, []byte{'\n'}) {
+		if len(line) > 0 && !(len(line) == 1 && line[0] == yaml_EMPTY_LINE) {
+			return true
+		}
+	}
+
+	return false
+}
 
 // Check if the beginning of the buffer is a BOM.
 func is_bom(b []byte, i int) bool {

@@ -99,7 +99,7 @@ func TestContractDirectivesAreWrittenInOneForm(t *testing.T) {
 		{nil, "%YAML   1.2    # c\n---\na: 1\n", "%YAML 1.2 # c\n---\na: 1\n"},
 		{nil, "%TAG   !e!   tag:e,1:\n---\na: !e!x 1\n", "%TAG !e! tag:e,1:\n---\na: !e!x 1\n"},
 		{nil, "# head\n\n%YAML 1.2\n\n---\na: 1\n", "# head\n%YAML 1.2\n---\na: 1\n"},
-		{nil, "a: 1\n... # end\n%YAML 1.2\n---\nb: 2\n", "a: 1\n\n# end\n...\n%YAML 1.2\n---\nb: 2\n"},
+		{nil, "a: 1\n... # end\n%YAML 1.2\n---\nb: 2\n", "a: 1\n... # end\n%YAML 1.2\n---\nb: 2\n"},
 		{nil, "%YAML 1.2\n--- # on the marker\n", "%YAML 1.2\n--- # on the marker\n"},
 		{nil, "%YAML 1.2\n---\n...\n%YAML 1.2\n---\n...\n", "%YAML 1.2\n---\n...\n%YAML 1.2\n---\n"},
 		{nil, "%TAG !a! tag:e,1:\n---\n- !<tag:e,1:x> a\n", "%TAG !a! tag:e,1:\n---\n- !a!x a\n"},
