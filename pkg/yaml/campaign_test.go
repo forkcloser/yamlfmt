@@ -86,13 +86,13 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"inline value's two head comments at two columns in a nested mapping", "- 0: \n#\n #\n  >\n", false, "- 0:\n    #\n    #\n    \"\"\n"},
 		// A head of several blocks stays whole over its value.
 		{"inline value's two head blocks in a nested mapping", "- 0: \n\n#\n\n#\n  >\n", false, "- 0:\n    #\n\n    #\n    \"\"\n"},
-		// A comment on a bare dash with no entry after it in its sequence
-		// heads that null entry, as a null entry's line comment is written;
-		// queued for whatever followed, it ended on the enclosing key as a
-		// foot, written at that key's indent, and read back elsewhere.
-		{"comment on a bare dash ending a nested sequence", "- 0:\n  - #00\n-\n", false, "- 0:\n    #00\n    -\n-\n"},
-		{"comment on a bare dash ending a nested sequence under a key", "k:\n  - a\n  - # c\n", false, "k:\n    - a\n    # c\n    -\n"},
-		{"comment on a bare dash ending a root sequence", "- a\n- # c\n", false, "- a\n# c\n-\n"},
+		// A comment on a bare dash's line is its null entry's line comment,
+		// and stays on that line: queued for whatever followed, it ended on
+		// the enclosing key as a foot, written at that key's indent, and
+		// read back elsewhere.
+		{"comment on a bare dash ending a nested sequence", "- 0:\n  - #00\n-\n", false, "- 0:\n    - #00\n-\n"},
+		{"comment on a bare dash ending a nested sequence under a key", "k:\n  - a\n  - # c\n", false, "k:\n    - a\n    - # c\n"},
+		{"comment on a bare dash ending a root sequence", "- a\n- # c\n", false, "- a\n- # c\n"},
 		// A comment after an item whose mapping's last value is a nested
 		// block stands in the collection that starts at or before its
 		// column, here the outer sequence: it heads the next item, or with
@@ -125,10 +125,10 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"head comment before a null item", "#0\n-", false, "#0\n-\n"},
 		{"comment between two null items", "-\n#1\n-\n", false, "-\n#1\n-\n"},
 		{"comment between two null items in a nested sequence", "k:\n  -\n  #1\n  -\n", false, "k:\n    -\n    #1\n    -\n"},
-		// A comment on a bare dash's line heads what follows, with the
-		// block after an empty line; written as a foot and a head, the two
-		// read back as such. A foot after an item goes to that item.
-		{"comment on a dash, empty line, comment, null item", "- #\n\n#\n-\n", false, "-\n#\n\n#\n-\n"},
+		// A comment on a bare dash's line stays on it, and the block after
+		// an empty line heads what follows. A foot after an item goes to
+		// that item.
+		{"comment on a dash, empty line, comment, null item", "- #\n\n#\n-\n", false, "- #\n#\n-\n"},
 		{"foot after an item then another item", "- 1\n# f\n\n- 2\n", false, "- 1\n# f\n\n- 2\n"},
 		{"foot after the last item", "- 1\n- 2\n# f\n", false, "- 1\n- 2\n# f\n"},
 		// The next entry's own foot unfolds with the prior entry's at the
@@ -164,7 +164,7 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"empty mapping key with a line comment", "{}: #", false, "{}: #\n"},
 		{"empty sequence key with a line comment", "[]: #x", false, "[]: #x\n"},
 		{"explicit empty sequence key with a line comment", "? []  #", false, "[]: #\n"},
-		{"comment inside an empty sequence that is a flow key", "{[#\n]}", false, "{[]: null, #\n}\n"},
+		{"comment inside an empty sequence that is a flow key", "{[#\n]}", false, "{[]: #\n    null}\n"},
 		// The `?` line's comment heads a key whose node starts on the next
 		// line; joined to the node's own line comment it came back as a foot.
 		{"explicit key line comment then the key with its own", "? #a\n 0 #b\n", false, "#a\n0: #b\n"},

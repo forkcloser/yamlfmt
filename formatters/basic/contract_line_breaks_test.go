@@ -332,7 +332,7 @@ func TestContractRetainLineBreaksLeavesTheLinesOfAScalar(t *testing.T) {
 		{"a: |+\n  x\n\n\nb: 2\n", "a: |+\n  x\n\n\nb: 2\n"},
 		{"a: |\r  x\r", "a: |\n  x\n"},
 		{"a: [x\n\n  y]\n", "a: [\"x\\ny\"]\n"},
-		{"key: # c\n  value\n\n  more\nnext: 1\n", "key: |- # c\n  value\n  more\nnext: 1\n"},
+		{"key: # c\n  value\n\n  more\nnext: 1\n", "key: # c\n  |-\n    value\n    more\nnext: 1\n"},
 		{"foo\n\nbar\n", "|-\n  foo\n  bar\n"},
 		// An empty line right after a scalar that keeps its lines would be
 		// one more of them: none is written there.

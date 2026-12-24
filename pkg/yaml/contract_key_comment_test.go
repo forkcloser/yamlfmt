@@ -1,5 +1,5 @@
-// What the encoder writes for the line comment of a key whose value is
-// written on the key's line.
+// What the encoder writes for the line comment of a key whose value is one
+// it writes on the key's line when the key has no comment.
 
 package yaml_test
 
@@ -94,29 +94,29 @@ func sameAndStable(t *testing.T, in, out string, marked int) {
 	}
 }
 
-// TestContractFlowKeyCommentFollowsTheCollection: in a mapping written in
-// flow style, the line comment of a key whose value is a collection
-// follows the collection. Written between the two it parted them: the key
-// read back with no value and the collection as a key of its own. The
-// text holds what the input held and is written the same again, whether
-// the collections inside the outermost are marked as flow or are flow for
-// standing in one. A scalar's key keeps its comment after the scalar.
-func TestContractFlowKeyCommentFollowsTheCollection(t *testing.T) {
+// TestContractFlowKeyCommentStaysOnTheKeysLine: in a mapping written in
+// flow style, the line comment of a key stays on the key's line, after the
+// value indicator, and the value takes the next line, a collection or a
+// scalar. The text holds what the input held and is written the same
+// again, whether the collections inside the outermost are marked as flow
+// or are flow for standing in one. The comment on the line of a value's
+// properties is the value's, and follows it.
+func TestContractFlowKeyCommentStaysOnTheKeysLine(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"- a: # c\n    - x\n":                       "[{a: [x], # c\n  }]\n",
-		"a: # c\n  x: 1\n":                          "{a: {x: 1}, # c\n}\n",
-		"- a: 1\n  b: # c\n    x: 1\n":              "[{a: 1, b: {x: 1}, # c\n  }]\n",
-		"a: # c\n  []\n":                            "{a: [], # c\n}\n",
-		"a: # c\n  [x] # d\n":                       "{a: [x], # c # d\n}\n",
-		"a: # c\n  &k\n  - x\n":                     "{a: &k [x], # c\n}\n",
+		"- a: # c\n    - x\n":                       "[{a: # c\n    [x]}]\n",
+		"a: # c\n  x: 1\n":                          "{a: # c\n  {x: 1}}\n",
+		"- a: 1\n  b: # c\n    x: 1\n":              "[{a: 1, b: # c\n    {x: 1}}]\n",
+		"a: # c\n  []\n":                            "{a: # c\n  []}\n",
+		"a: # c\n  [x] # d\n":                       "{a: # c\n  [x], # d\n}\n",
+		"a: # c\n  &k\n  - x\n":                     "{a: # c\n  &k [x]}\n",
 		"a: &k # c\n  - x\n":                        "{a: &k [x], # c\n}\n",
-		"a: # c\n  &k\n  x: 1\n":                    "{a: &k {x: 1}, # c\n}\n",
-		"k: # c\n  - a: # d\n      - x\n":           "{k: [{a: [x], # d\n    }], # c\n}\n",
-		"- a: # c\n    - x\n  b: 2\n":               "[{a: [x], # c\n    b: 2}]\n",
-		"a: # c\n  x\n":                             "{a: x, # c\n}\n",
-		"a: # c\n  b: # d\n    c: # e\n      - 1\n": "{a: {b: {c: [1], # e\n    }, # d\n  }, # c\n}\n",
+		"a: # c\n  &k\n  x: 1\n":                    "{a: # c\n  &k {x: 1}}\n",
+		"k: # c\n  - a: # d\n      - x\n":           "{k: # c\n  [{a: # d\n      [x]}]}\n",
+		"- a: # c\n    - x\n  b: 2\n":               "[{a: # c\n    [x], b: 2}]\n",
+		"a: # c\n  x\n":                             "{a: # c\n  x}\n",
+		"a: # c\n  b: # d\n    c: # e\n      - 1\n": "{a: # c\n  {b: # d\n    {c: # e\n      [1]}}}\n",
 	} {
 		for _, marked := range []int{outermost, every} {
 			got := written(t, in, marked)
@@ -131,27 +131,27 @@ func TestContractFlowKeyCommentFollowsTheCollection(t *testing.T) {
 	}
 }
 
-// TestContractKeyCommentIsKeptBesideItsValue: in a block mapping, the line
-// comment of a key is kept when the value is written on the key's line: a
-// flow or an empty collection, an alias, a scalar. It follows the value,
-// before the value's own comment when it has one. Before a block
-// collection it stays on the key's line.
-func TestContractKeyCommentIsKeptBesideItsValue(t *testing.T) {
+// TestContractKeyCommentStaysOnTheKeysLine: in a block mapping, the line
+// comment of a key stays on the key's line, and a value that would be
+// written on that line takes the next one, with its own comment if it has
+// one: a flow or an empty collection, an alias, a scalar. Before a block
+// collection it stays on the key's line as well.
+func TestContractKeyCommentStaysOnTheKeysLine(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"a: # c\n  [x]\n":             "a: [x] # c\n",
-		"a: # c\n  {x: 1}\n":          "a: {x: 1} # c\n",
-		"a: # c\n  []\n":              "a: [] # c\n",
-		"a: # c\n  !!seq [x]\n":       "a: !!seq [x] # c\n",
-		"b: &k 1\na: # c\n  *k\n":     "b: &k 1\na: *k # c\n",
-		"a: # c\n  x # d\n":           "a: x # c # d\n",
-		"a: # c\n  [x] # d\n":         "a: [x] # c # d\n",
-		"? a # c\n: [x]\n":            "a: [x] # c\n",
-		"a: # c\n  b: # d\n    [x]\n": "a: # c\n  b: [x] # d\n",
-		"a: # c\n  x\n":               "a: x # c\n",
-		"a: # c\n  |\n    text\n":     "a: | # c\n  text\n",
-		"a: # c\n  &k x\nb: *k\n":     "a: &k x # c\nb: *k\n",
+		"a: # c\n  [x]\n":             "a: # c\n  [x]\n",
+		"a: # c\n  {x: 1}\n":          "a: # c\n  {x: 1}\n",
+		"a: # c\n  []\n":              "a: # c\n  []\n",
+		"a: # c\n  !!seq [x]\n":       "a: # c\n  !!seq [x]\n",
+		"b: &k 1\na: # c\n  *k\n":     "b: &k 1\na: # c\n  *k\n",
+		"a: # c\n  x # d\n":           "a: # c\n  x # d\n",
+		"a: # c\n  [x] # d\n":         "a: # c\n  [x] # d\n",
+		"? a # c\n: [x]\n":            "a: # c\n  [x]\n",
+		"a: # c\n  b: # d\n    [x]\n": "a: # c\n  b: # d\n    [x]\n",
+		"a: # c\n  x\n":               "a: # c\n  x\n",
+		"a: # c\n  |\n    text\n":     "a: # c\n  |\n    text\n",
+		"a: # c\n  &k x\nb: *k\n":     "a: # c\n  &k x\nb: *k\n",
 		"a: # c\n  - x\n":             "a: # c\n  - x\n",
 		"a: # c\n  x: 1\n":            "a: # c\n  x: 1\n",
 	} {
@@ -167,14 +167,14 @@ func TestContractKeyCommentIsKeptBesideItsValue(t *testing.T) {
 }
 
 // TestContractKeyCommentBesideAnEmptyBlockCollection: an empty collection
-// is written on its key's line whatever its style, and the key's comment
-// is kept after it as after one in flow style.
+// is written as a flow one whatever its style, and the key's comment stays
+// on the key's line, before it, as before one in flow style.
 func TestContractKeyCommentBesideAnEmptyBlockCollection(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"a: # c\n  []\n": "a: [] # c\n",
-		"a: # c\n  {}\n": "a: {} # c\n",
+		"a: # c\n  []\n": "a: # c\n    []\n",
+		"a: # c\n  {}\n": "a: # c\n    {}\n",
 	} {
 		var document yaml.Node
 

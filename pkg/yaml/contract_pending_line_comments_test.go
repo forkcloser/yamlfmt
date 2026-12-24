@@ -50,20 +50,20 @@ func TestContractTwoLineCommentsOfOneNodeAreWritten(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"? a # k\n: # v\n  1\n":              "a: 1 # k # v\n",
+		"? a # k\n: # v\n  1\n":              "a: # k # v\n  1\n",
 		"? a # k\n: # v\n  - 1\n":            "a: # k # v\n  - 1\n",
 		"? a # k\n: # v\n  x: 1\n":           "a: # k # v\n  x: 1\n",
-		"? a # k\n: # v\n  1\n# n\n\nb: 2\n": "a: 1 # k # v\n# n\n\nb: 2\n",
-		"? a # k\n: # v\n  1\nb: 2\n":        "a: 1 # k # v\nb: 2\n",
-		"- ? a # k\n  : # v\n    1\n  # n\n": "- a: 1 # k # v\n  # n\n",
-		"top:\n  ? a # k\n  : # v\n    1\n":  "top:\n  a: 1 # k # v\n",
-		"? !t # p\n  a # k\n: # v\n  1\n":    "# p\n!t a: 1 # k # v\n",
+		"? a # k\n: # v\n  1\n# n\n\nb: 2\n": "a: # k # v\n  1\n# n\n\nb: 2\n",
+		"? a # k\n: # v\n  1\nb: 2\n":        "a: # k # v\n  1\nb: 2\n",
+		"- ? a # k\n  : # v\n    1\n  # n\n": "- a: # k # v\n    1\n  # n\n",
+		"top:\n  ? a # k\n  : # v\n    1\n":  "top:\n  a: # k # v\n    1\n",
+		"? !t # p\n  a # k\n: # v\n  1\n":    "# p\n!t a: # k # v\n  1\n",
 		"{? # k\n} # v\n":                    "{null: null} # k # v\n",
 		"{? # k\n: # m\n} # v\n":             "{null: null} # k # m # v\n",
 		// One alone, and one on the value's own line.
-		"? a # k\n: 1\n":        "a: 1 # k\n",
-		"a: # v\n  1\n":         "a: 1 # v\n",
-		"? a # k\n: 1 # v\n":    "a: 1 # k # v\n",
+		"? a # k\n: 1\n":        "a: # k\n  1\n",
+		"a: # v\n  1\n":         "a: # v\n  1\n",
+		"? a # k\n: 1 # v\n":    "a: # k\n  1 # v\n",
 		"? a # k\n  # m\n: 1\n": "a: # k\n  # m\n  1\n",
 	} {
 		out := written(t, in, asRead)

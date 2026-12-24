@@ -769,7 +769,7 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 
 	comment_mark := parser.mark
 	if len(parser.tokens) > 0 &&
-		(parser.flow_level == 0 && buf[pos] == ':' && is_blankz(buf, pos+1) || parser.flow_level > 0 && buf[pos] == ',') {
+		(buf[pos] == ':' && is_blankz(buf, pos+1) || parser.flow_level > 0 && buf[pos] == ',') {
 		// Associate any following comments with the prior token. A colon
 		// before anything but a blank starts a scalar, whose comment is
 		// its own: `:0 # c`.
@@ -784,9 +784,15 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 			// A sequence indicator alone has no line comment, nor has the
 			// bracket that opens a flow collection: the comment heads
 			// whatever follows, the first entry.
-			switch parser.tokens[len(parser.tokens)-1].typ { //nolint:exhaustive // the three that take none
+			switch parser.tokens[len(parser.tokens)-1].typ { //nolint:exhaustive // the four that take none
 			case yaml_BLOCK_ENTRY_TOKEN, yaml_FLOW_SEQUENCE_START_TOKEN, yaml_FLOW_MAPPING_START_TOKEN:
 				return
+			case yaml_KEY_TOKEN:
+				// Nor has the indicator of an explicit block key, as the
+				// sequence's.
+				if parser.flow_level == 0 {
+					return
+				}
 			}
 		}
 
@@ -1726,7 +1732,7 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 
 			comment := &parser.comments[len(parser.comments)-1]
 			if tokenA.typ == yaml_BLOCK_SEQUENCE_START_TOKEN && tokenB.typ == yaml_BLOCK_ENTRY_TOKEN &&
-				len(comment.line) > 0 &&
+				len(comment.line) > 0 && comment.token_mark != tokenB.start_mark &&
 				!is_break(parser.buffer, parser.buffer_pos) {
 				// If it was in the prior line, reposition so it becomes a
 				// header of the follow up token. Otherwise, keep it in place
@@ -3305,9 +3311,19 @@ func yaml_parser_scan_line_comment(parser *yaml_parser_t, token_mark yaml_mark_t
 		text       []byte
 	)
 
-	for peek := 0; peek < 512; peek++ {
-		if parser.unread < peek+1 && !yaml_parser_update_buffer(parser, peek+1) {
-			break
+	// However far the comment is: it is the line's at any distance.
+	for peek := 0; ; peek++ {
+		if parser.unread < peek+1 {
+			// Room for the blanks and the reader's next chunk after them.
+			if cap(parser.buffer) < peek+input_buffer_size {
+				buffer := make([]byte, len(parser.buffer), 2*(peek+input_buffer_size))
+				copy(buffer, parser.buffer)
+				parser.buffer = buffer
+			}
+
+			if !yaml_parser_update_buffer(parser, peek+1) {
+				break
+			}
 		}
 
 		if is_blank(parser.buffer, parser.buffer_pos+peek) {
@@ -3636,9 +3652,42 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 			end++
 		}
 
-		add(lines[:end], false, 0)
+		// A dash with no node after it has no line for that node: the
+		// comment is its null entry's own, and stays on the dash's line.
+		bare := false
 
-		lines, headed = lines[end:], true
+		if len(parser.tokens) > 0 && next <= parser.indent {
+			switch parser.tokens[len(parser.tokens)-1].typ { //nolint:exhaustive // the two indicators a node follows
+			case yaml_BLOCK_ENTRY_TOKEN:
+				bare = true
+			case yaml_KEY_TOKEN:
+				// A sequence may start at the column of the key it is.
+				if next == parser.indent && parser.unread < 2 && !yaml_parser_update_buffer(parser, 2) {
+					return false
+				}
+
+				bare = next < parser.indent ||
+					parser.buffer[parser.buffer_pos] != '-' || !is_blankz(parser.buffer, parser.buffer_pos+1)
+			}
+		}
+
+		if bare {
+			parser.comments = append(parser.comments, yaml_comment_t{
+				token_mark: parser.tokens[len(parser.tokens)-1].start_mark,
+				start_mark: lines[0].mark,
+				line:       lines[0].text,
+			})
+
+			if retain {
+				end = 1
+			}
+		} else {
+			add(lines[:end], false, 0)
+
+			headed = true
+		}
+
+		lines = lines[end:]
 		adjacent = adjacent && end == 1 && parser.indicator != yaml_DOCUMENT_START_TOKEN
 	}
 
