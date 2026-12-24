@@ -1102,8 +1102,16 @@ func yaml_parser_increase_flow_level(parser *yaml_parser_t) bool {
 func yaml_parser_decrease_flow_level(parser *yaml_parser_t) bool {
 	if parser.flow_level > 0 {
 		parser.flow_level--
+
+		// The entry of simple_keys_by_tok at the level's token number is
+		// the level's own only when it names the level: a level that never
+		// had a key still holds the number it opened at, which is the
+		// number of the key the collection itself may be, a level under.
 		last := len(parser.simple_keys) - 1
-		delete(parser.simple_keys_by_tok, parser.simple_keys[last].token_number)
+		if level, held := parser.simple_keys_by_tok[parser.simple_keys[last].token_number]; held && level == last {
+			delete(parser.simple_keys_by_tok, parser.simple_keys[last].token_number)
+		}
+
 		parser.simple_keys = parser.simple_keys[:last]
 	}
 
