@@ -8,8 +8,6 @@ import (
 	"errors"
 	"io"
 	"maps"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -19,17 +17,6 @@ import (
 
 	"go.yaml.in/yaml/v4"
 )
-
-// knownPlacesFile lists the places that fail, one a line: what fails, the
-// document, and the configurations it fails under, or for more than half
-// of them "*" and those it does not fail under. A
-// place that fails and is not listed fails the test, and so does a listed
-// place that fails no more.
-const knownPlacesFile = "comment_places_known.txt"
-
-// updatePlaces, when set in the environment, has the test write
-// knownPlacesFile anew from what fails.
-const updatePlaces = "YAMLFMT_UPDATE_PLACES"
 
 // placeBases are the documents the comments are put in.
 func placeBases() []string {
@@ -244,6 +231,31 @@ func keyless(after []string) bool {
 	return true
 }
 
+// endsNothing is the end markers of text that end no document, by their
+// number among its lexemes: no token but comments stands between the start
+// of the text, or the end marker before, and the marker. One with a comment
+// at the end of its line is left out, which the formatter keeps for it.
+func endsNothing(text string) map[int]bool {
+	var (
+		found   = map[int]bool{}
+		content bool
+	)
+
+	for index, span := range lexeme.FindAllStringIndex(text, -1) {
+		switch token := text[span[0]:span[1]]; {
+		case strings.HasPrefix(token, "#z"):
+		case token != "...":
+			content = true
+		default:
+			line, _, _ := strings.Cut(text[span[1]:], "\n")
+			found[index] = !content && !strings.Contains(line, "#")
+			content = false
+		}
+	}
+
+	return found
+}
+
 // trailing is that the comma before after is a trailing one: no token but
 // comments stands between it and a closing bracket.
 func trailing(after []string) bool {
@@ -270,10 +282,10 @@ func trailing(after []string) bool {
 // comma is a token all the same, but for a trailing one, which the
 // formatter writes or not: the comment stands before the comma or after
 // it, and a comma joins a line that ends in a comment, which keeps
-// following its entry. The start marker that opens the text
-// and the end marker that ends it, which the formatter writes or not, are
-// tokens to the comment at the end of their line and none to one on a line
-// of its own. At the end of a line after another comment, the token is
+// following its entry. The start marker that opens the text,
+// the end marker that ends it and an end marker that ends no document,
+// which the formatter writes or not, are tokens to the comment at the end
+// of their line and none to one on a line of its own. At the end of a line after another comment, the token is
 // that comment. Braced is that the formatter writes the document in more
 // braces than it stands in, those around a pair of a flow sequence: a
 // brace is then no token.
@@ -291,6 +303,7 @@ func standing(text, comment string, braced bool) (bool, string) {
 
 	own := strings.TrimSpace(text[strings.LastIndex(text[:at], "\n")+1:at]) == ""
 	lexemes := lexeme.FindAllString(text, -1)
+	void := endsNothing(text)
 
 	for index, found := range lexeme.FindAllString(text[:at], -1) {
 		last = found
@@ -300,6 +313,7 @@ func standing(text, comment string, braced bool) (bool, string) {
 			since = append(since, found)
 		case strings.HasPrefix(found, "#z"), found == "null", found == ",", found == ":":
 		case !own && found == "?" && keyless(lexemes[index+1:]):
+		case own && void[index]:
 		case braced && (found == "{" || found == "}"):
 		case found == "---", found == "...", strings.ContainsAny(found[:1], "-?[]{}!&*"):
 			since = append(since, found)
@@ -312,9 +326,18 @@ func standing(text, comment string, braced bool) (bool, string) {
 	}
 
 	if own {
-		// The marker that opens the text, and the one that ends it.
-		if word == "" && len(since) > 0 && since[0] == "---" {
-			since = since[1:]
+		// The marker that opens the text, after no token but end markers
+		// kept for their comments, and the one that ends it.
+		for index, found := range since {
+			if word != "" || found != "---" && found != "..." {
+				break
+			}
+
+			if found == "---" {
+				since = slices.Delete(since, index, index+1)
+
+				break
+			}
 		}
 
 		after := lexeme.FindAllString(text[at+len(comment):], -1)
@@ -599,8 +622,9 @@ func placeFailures(f interface {
 	return failures
 }
 
-// listed is the lines of knownPlacesFile for what was found to fail, each
-// a configuration, what fails and the document.
+// listed is a line for each place found to fail: what fails, the document,
+// and the configurations it fails under, or for more than half of them "*"
+// and those it does not fail under.
 func listed(found map[string]struct{}, configurations []string) []string {
 	under := map[string][]string{}
 
@@ -629,26 +653,6 @@ func listed(found map[string]struct{}, configurations []string) []string {
 	return lines
 }
 
-// knownPlaces is the lines of knownPlacesFile.
-func knownPlaces(t *testing.T) map[string]struct{} {
-	t.Helper()
-
-	data, err := os.ReadFile(filepath.Join("testdata", knownPlacesFile))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	known := map[string]struct{}{}
-
-	for line := range strings.SplitSeq(string(data), "\n") {
-		if line != "" {
-			known[line] = struct{}{}
-		}
-	}
-
-	return known
-}
-
 // TestContractACommentStaysWhereItStands: with one comment at every place
 // of a document, and with two, under every configuration, the formatter
 // writes the document: the values are those it read, each comment is
@@ -663,7 +667,7 @@ func knownPlaces(t *testing.T) map[string]struct{} {
 // stands too, but for empty lines. Under the race detector the documents
 // with one comment are run, and those with two are not.
 //
-//nolint:tparallel // the group is not run beside its parent: it must end before the list is compared
+//nolint:tparallel // the group is not run beside its parent: it must end before what fails is told
 func TestContractACommentStaysWhereItStands(t *testing.T) {
 	t.Parallel()
 
@@ -727,51 +731,9 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 
 	failing := listed(found, slices.Sorted(maps.Keys(configurations())))
 
-	if os.Getenv(updatePlaces) != "" {
-		if underDetector {
-			t.Fatal("the list is written without the race detector, which runs a part of the documents")
-		}
-
-		err := os.WriteFile(filepath.Join("testdata", knownPlacesFile), []byte(strings.Join(failing, "\n")+"\n"), 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		return
-	}
-
-	known := knownPlaces(t)
-
-	var unlisted, mended []string
-
-	for _, line := range failing {
-		if _, ok := known[line]; !ok {
-			unlisted = append(unlisted, line)
-		}
-	}
-
-	for line := range known {
-		// A document with two comments is not run under the detector.
-		if underDetector && strings.Contains(line, "#zy") {
-			continue
-		}
-
-		if _, ok := slices.BinarySearch(failing, line); !ok {
-			mended = append(mended, line)
-		}
-	}
-
-	slices.Sort(mended)
-
 	const shown = 20
 
-	if len(unlisted) > 0 {
-		t.Errorf("%d places fail and are not in testdata/%s; the first:\n%s",
-			len(unlisted), knownPlacesFile, strings.Join(unlisted[:min(len(unlisted), shown)], "\n"))
-	}
-
-	if len(mended) > 0 {
-		t.Errorf("%d places are in testdata/%s and fail no more; the first:\n%s",
-			len(mended), knownPlacesFile, strings.Join(mended[:min(len(mended), shown)], "\n"))
+	if len(failing) > 0 {
+		t.Errorf("%d places fail; the first:\n%s", len(failing), strings.Join(failing[:min(len(failing), shown)], "\n"))
 	}
 }
