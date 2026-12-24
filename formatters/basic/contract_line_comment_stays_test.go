@@ -44,7 +44,7 @@ func TestContractACommentAtTheEndOfALineStaysOnIt(t *testing.T) {
 		{flow, "? a:\n    - b\n: #z0\n  c\n", "? a: [b]\n: #z0\n  c\n"},
 		{flow, "linters: #z0\n  - a\n  - b\n", "linters: #z0\n  [a, b]\n"},
 		{nil, "? #z0\n\n  #z1\n  y: x\n: c\n", "? #z0\n\n  #z1\n  y: x\n: c\n"},
-		{nil, "?\n#z0\n\n#z1\n- x\n: c\n", "? #z0\n\n  #z1\n  - x\n: c\n"},
+		{nil, "?\n#z0\n\n#z1\n- x\n: c\n", "?\n  #z0\n\n  #z1\n  - x\n: c\n"},
 		{nil, "? #z0\n: c\n", "null: #z0\n  c\n"},
 		{nil, "- a\n- #z0\n- b\n", "- a\n- #z0\n- b\n"},
 		{nil, "- #z0\n", "- #z0\n"},

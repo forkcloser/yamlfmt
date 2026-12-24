@@ -24,6 +24,7 @@ package yaml
 
 import (
 	"bytes"
+	"slices"
 )
 
 // The parser implements the following grammar:
@@ -121,8 +122,18 @@ func yaml_parser_unfold_comments(parser *yaml_parser_t, token *yaml_token_t) {
 			// And every comment's line, for the node whose properties line
 			// it may be on.
 			parser.line_comment_lines = append(parser.line_comment_lines, comment.start_mark.line)
+			parser.line_comment_columns = append(parser.line_comment_columns, comment.start_mark.column)
 			parser.line_comment = append(parser.line_comment, comment.line...)
 			parser.line_comment_apart = parser.line_comment_apart || comment.apart
+		}
+
+		// The first mark of an indicator's place stands: the comments
+		// under its line are queued after it.
+		if comment.indicated && !parser.indicated {
+			parser.indicated = true
+			parser.indicator_comment = comment.indicator
+			parser.indicator_column = comment.start_mark.column
+			parser.indicator_head = append([]byte{}, parser.head_comment...)
 		}
 
 		*comment = yaml_comment_t{}
@@ -304,6 +315,7 @@ func yaml_parser_parse_document_start(parser *yaml_parser_t, event *yaml_event_t
 		parser.head_comment = nil
 		parser.line_comment = nil
 		parser.line_comment_lines = nil
+		parser.line_comment_columns = nil
 
 		skip_token(parser)
 
@@ -471,6 +483,7 @@ func yaml_parser_gather_end_comments(parser *yaml_parser_t, event *yaml_event_t)
 		parser.head_comment = nil
 		parser.line_comment = nil
 		parser.line_comment_lines = nil
+		parser.line_comment_columns = nil
 
 		if token.typ == yaml_STREAM_END_TOKEN {
 			break
@@ -632,29 +645,23 @@ func yaml_parser_take_properties_line_comment(parser *yaml_parser_t, event *yaml
 		return
 	}
 
-	own := yaml_parser_take_first_line_comment(parser, line)
+	own, column := yaml_parser_take_first_line_comment(parser, line)
 	if len(own) == 0 {
 		return
 	}
 
 	event.line_comment = own
-	event.line_comment_column = parser.line_comment_column
-	parser.line_comment_column = 0
+	event.line_comment_column = column
 }
 
 // yaml_parser_take_heads_over_properties gives event, the start of a block
 // collection with properties, an anchor or a tag, the comments pending
 // before them, the first over_head_len bytes of the heads: they stand
 // above the properties line. Left pending they went to the collection's
-// first entry, written under that line. The comments between two
-// properties lines, up to prior_head_len, stay pending for that entry,
-// after the first line's own comment. It returns how many of those bytes
-// are still pending.
-func yaml_parser_take_heads_over_properties(
-	parser *yaml_parser_t, event *yaml_event_t, properties bool, over_head_len, prior_head_len int,
-) int {
-	if !properties || over_head_len == 0 {
-		return prior_head_len
+// first entry, written under that line.
+func yaml_parser_take_heads_over_properties(parser *yaml_parser_t, event *yaml_event_t, over_head_len int) {
+	if over_head_len == 0 {
+		return
 	}
 
 	event.head_comment = yaml_parser_join_comment(event.head_comment, parser.head_comment[:over_head_len], "\n")
@@ -663,85 +670,55 @@ func yaml_parser_take_heads_over_properties(
 	if len(rest) > 0 {
 		// The break that joined them to the comments before.
 		rest = rest[1:]
-		over_head_len++
 	}
 
 	parser.head_comment = append([]byte(nil), rest...)
-
-	return max(prior_head_len-over_head_len, 0)
-}
-
-// yaml_parser_take_properties_lines_comments is
-// yaml_parser_take_properties_line_comment for a block collection, whose
-// properties may be on two lines with a comment on each. They are written
-// back on one line, which carries one comment: the first line's is the
-// node's, and the second line's heads what follows, between the heads that
-// were pending before the node and those read past its properties.
-func yaml_parser_take_properties_lines_comments(
-	parser *yaml_parser_t, event *yaml_event_t, properties bool, first, line, prior_head_len int,
-) {
-	yaml_parser_take_properties_line_comment(parser, event, properties, first)
-
-	// A comment between the two lines stands before the second line's: on
-	// the one line written, that one passed it.
-	if len(event.line_comment) == 0 && (prior_head_len == 0 || first == line) {
-		yaml_parser_take_properties_line_comment(parser, event, properties, line)
-
-		return
-	}
-
-	if !properties {
-		return
-	}
-
-	second := yaml_parser_take_first_line_comment(parser, line)
-	if len(second) == 0 {
-		return
-	}
-
-	head := append([]byte(nil), parser.head_comment[:prior_head_len]...)
-	if len(head) > 0 {
-		head = append(head, '\n')
-	}
-
-	head = append(head, second...)
-
-	if prior_head_len < len(parser.head_comment) {
-		// A break stands between the heads pending before the node and
-		// those read past its properties.
-		later := parser.head_comment[prior_head_len:]
-		if prior_head_len > 0 {
-			later = later[1:]
-		}
-
-		head = append(append(head, '\n'), later...)
-	}
-
-	parser.head_comment = head
 }
 
 // yaml_parser_take_first_line_comment removes and returns the first pending
-// line comment when it starts on line, and nothing otherwise. The rest keeps
-// its lines; its column is not kept apart by the unfolding, and the emitter
-// pads such a comment as usual.
-func yaml_parser_take_first_line_comment(parser *yaml_parser_t, line int) []byte {
+// line comment when it starts on line, with the column of its '#', and
+// nothing otherwise. The rest keeps its lines and its columns: the first
+// one left is the pending comment's.
+func yaml_parser_take_first_line_comment(parser *yaml_parser_t, line int) (own []byte, column int) {
 	if len(parser.line_comment) == 0 || len(parser.line_comment_lines) == 0 || parser.line_comment_lines[0] != line {
-		return nil
+		return nil, 0
 	}
 
 	own, rest, more := bytes.Cut(parser.line_comment, []byte{'\n'})
 	own = append([]byte(nil), own...)
+	column = parser.line_comment_column
 
 	parser.line_comment = nil
-	parser.line_comment_lines = parser.line_comment_lines[1:]
+	parser.line_comment_column = 0
 
-	if more {
-		parser.line_comment = append([]byte(nil), rest...)
-	} else {
-		parser.line_comment_lines = nil
+	if !more {
+		parser.line_comment_lines, parser.line_comment_columns = nil, nil
+
+		return own, column
 	}
 
-	return own
+	parser.line_comment = append([]byte(nil), rest...)
+	yaml_parser_drop_line_comment_marks(parser, 1)
+
+	return own, column
+}
+
+// yaml_parser_drop_line_comment_marks forgets the lines and the columns of
+// the first count pending line comments, taken: the column of the pending
+// line comment is the one of the first left.
+func yaml_parser_drop_line_comment_marks(parser *yaml_parser_t, count int) {
+	columns := parser.line_comment_columns
+	if len(columns) != len(parser.line_comment_lines) {
+		columns = nil
+	}
+
+	parser.line_comment_lines = parser.line_comment_lines[count:]
+	parser.line_comment_column, parser.line_comment_columns = 0, nil
+
+	if len(columns) > count {
+		parser.line_comment_columns = columns[count:]
+		parser.line_comment_column = columns[count]
+	}
 }
 
 func yaml_parser_set_event_comments(parser *yaml_parser_t, event *yaml_event_t) {
@@ -761,6 +738,7 @@ func yaml_parser_set_event_comments(parser *yaml_parser_t, event *yaml_event_t) 
 	parser.line_comment = nil
 	parser.line_comment_column = 0
 	parser.line_comment_lines = nil
+	parser.line_comment_columns = nil
 	parser.foot_comment = nil
 	parser.foot_comment_marks = nil
 	parser.tail_comment = nil
@@ -793,7 +771,7 @@ func yaml_parser_set_flow_end_comments(parser *yaml_parser_t, event *yaml_event_
 	// The comments pending are one a line, as many as their lines.
 	comments := bytes.SplitN(parser.line_comment, []byte{'\n'}, first+1)
 	later := append([]byte(nil), comments[first]...)
-	column := parser.line_comment_column
+	column, columns := parser.line_comment_column, parser.line_comment_columns
 
 	parser.line_comment = bytes.Join(comments[:first], []byte{'\n'})
 	if first == 0 {
@@ -802,7 +780,9 @@ func yaml_parser_set_flow_end_comments(parser *yaml_parser_t, event *yaml_event_
 
 	yaml_parser_set_event_comments(parser, event)
 
-	parser.line_comment, parser.line_comment_lines = later, lines[first:]
+	parser.line_comment, parser.line_comment_lines, parser.line_comment_columns = later, lines, columns
+	yaml_parser_drop_line_comment_marks(parser, first)
+
 	if first == 0 {
 		parser.line_comment_column = column
 	}
@@ -912,34 +892,85 @@ func yaml_parser_first_entry_foot_is_head(parser *yaml_parser_t, first bool, tok
 	parser.head_comment = prior
 }
 
-// yaml_parser_key_line_comment_is_head moves the pending line comment on
-// line, a scalar's properties line, to the pending heads, for a scalar
-// that starts on a later line; a later line comment unfolded behind it
-// stays pending for that node. The first prior_head_len bytes of the heads
-// were pending before the line and stay before its comment: the rest was
-// unfolded by the peek past the line, from the lines after it.
-func yaml_parser_key_line_comment_is_head(parser *yaml_parser_t, line, prior_head_len int) {
-	own := yaml_parser_take_first_line_comment(parser, line)
-	if len(own) == 0 {
+// yaml_parser_take_properties_comment gives event, a scalar or a
+// collection with properties whose content starts on line content, the
+// comments between the first of those properties and that content: the
+// pending line comment of line first, the first property's, then the heads
+// unfolded since, on lines of their own. The first over_head_len bytes of
+// the heads were pending before the properties and stay the node's head.
+// When the properties are on two lines, the second one last, the first
+// line_head_len bytes of the heads were pending before the second: its
+// comment follows them, on a line of its own, since the properties are
+// written back on one line, which carries one comment; with nothing before
+// it that one is the line's. A later line comment unfolded behind them, the
+// content's own, stays pending for it. The comment of a properties line
+// keeps the empty line under it when comments follow that one.
+func yaml_parser_take_properties_comment(
+	parser *yaml_parser_t, event *yaml_event_t, first, last, content, over_head_len, line_head_len int,
+) {
+	if first >= content {
 		return
 	}
 
-	later := parser.head_comment[prior_head_len:]
-	head := append([]byte(nil), parser.head_comment[:prior_head_len]...)
+	text, column := yaml_parser_take_first_line_comment(parser, first)
+	lined := len(text) > 0
 
-	if prior_head_len > 0 {
-		head = append(head, '\n')
-		later = bytes.TrimPrefix(later, []byte{'\n'})
+	// apart is whether the comment last taken is a properties line's, with
+	// an empty line under it.
+	apart := lined && slices.Contains(parser.properties_apart, first)
+
+	under := func(lines []byte, pending int) {
+		// The break that joined them to the heads pending before.
+		if pending > 0 && len(lines) > 0 {
+			lines = lines[1:]
+		}
+
+		if len(lines) == 0 {
+			return
+		}
+
+		if apart {
+			text = append(text, '\n')
+		}
+
+		text, apart = append(append(text, '\n'), lines...), false
 	}
 
-	head = append(head, own...)
+	under(parser.head_comment[over_head_len:line_head_len], over_head_len)
 
-	if len(later) > 0 {
-		head = append(append(head, '\n'), later...)
+	if first < last && last < content {
+		apart = false
+
+		second, second_column := yaml_parser_take_first_line_comment(parser, last)
+		if len(text) == 0 {
+			text, lined, column = second, len(second) > 0, second_column
+		} else {
+			under(second, 0)
+		}
+
+		apart = len(second) > 0 && slices.Contains(parser.properties_apart, last)
 	}
 
-	parser.head_comment = head
-	parser.line_comment_column = 0
+	under(parser.head_comment[line_head_len:], line_head_len)
+
+	// The break that sets a head apart from its node says nothing here:
+	// the content is written under the last comment.
+	text = bytes.TrimSuffix(text, []byte{'\n'})
+
+	if len(text) == 0 {
+		return
+	}
+
+	event.properties_comment = text
+
+	if lined {
+		event.properties_comment_column = column
+	}
+
+	parser.head_comment = parser.head_comment[:over_head_len:over_head_len]
+	if over_head_len == 0 {
+		parser.head_comment = nil
+	}
 }
 
 // yaml_parser_take_prior_foot_comment returns the pending foot comments
@@ -1021,7 +1052,118 @@ func yaml_parser_take_prior_foot_comment(parser *yaml_parser_t, index int) []byt
 //
 //	******
 func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, indentless_sequence bool) bool {
-	//defer trace("yaml_parser_parse_node", "block:", block, "indentless_sequence:", indentless_sequence)()
+	if peek_token(parser) == nil {
+		return false
+	}
+
+	indicated, indicator, before := parser.indicated, parser.indicator_comment, parser.indicator_head
+	parser.indicated, parser.indicator_comment, parser.indicator_head = false, nil, nil
+
+	// The comments before the node's first token: those before the
+	// indicator, then those under its line.
+	pending := append([]byte(nil), parser.head_comment...)
+
+	if !yaml_parser_parse_node_content(parser, event, block, indentless_sequence) {
+		return false
+	}
+
+	if !indicated {
+		return true
+	}
+
+	event.indicator_comment = indicator
+
+	// The comments under the indicator's line stand between it and the
+	// node: written as a head comment they would stand before the
+	// indicator. A node takes the pending comments as its head comment
+	// with its content token, which a block collection has none of: it
+	// has taken those before its anchor or tag, after the comments
+	// before an explicit key, which are its own, and left any others to
+	// its first entry, with the comments read past its first token
+	// behind them.
+	head, own := event.head_comment, true
+
+	if event.typ == yaml_SEQUENCE_START_EVENT && event.sequence_style() != yaml_FLOW_SEQUENCE_STYLE ||
+		event.typ == yaml_MAPPING_START_EVENT && event.mapping_style() != yaml_FLOW_MAPPING_STYLE {
+		if own = len(event.anchor)+len(event.tag) > 0; !own {
+			if !bytes.HasPrefix(parser.head_comment, pending) {
+				return true
+			}
+
+			head = pending
+		} else if len(pending) == 0 || !bytes.HasSuffix(head, pending) {
+			return true
+		} else {
+			head = pending
+		}
+	}
+
+	if !bytes.HasPrefix(head, before) || len(head) > len(before) && len(before) > 0 && head[len(before)] != '\n' {
+		return true
+	}
+
+	// With the break that joins them to the comments before the indicator.
+	taken := len(head) - len(before)
+
+	under := head[len(before):]
+	if len(before) > 0 && len(under) > 0 {
+		under = under[1:]
+	}
+
+	// The break that sets a head apart from its node says nothing here:
+	// the node is written under the last comment.
+	under = bytes.TrimSuffix(under, []byte{'\n'})
+
+	if len(under) > 0 {
+		event.indicator_comment = append(append(append([]byte{}, indicator...), '\n'), under...)
+	}
+
+	if own {
+		kept := event.head_comment[:len(event.head_comment)-taken]
+		if len(before) == 0 {
+			// The break that joined them to an explicit key's comments.
+			kept = bytes.TrimSuffix(kept, []byte{'\n'})
+		}
+
+		event.head_comment = kept
+
+		return true
+	}
+
+	// The comments that stood before a value indicator are the
+	// collection's own, written before the indicator: left to the first
+	// entry they would be written under it, after those of its line.
+	rest := bytes.TrimPrefix(parser.head_comment[len(pending):], []byte{'\n'})
+
+	switch {
+	case len(before) == 0:
+	case len(event.head_comment) == 0:
+		event.head_comment = before
+	default:
+		event.head_comment = append(append(event.head_comment, '\n'), before...)
+	}
+
+	parser.head_comment = append([]byte(nil), rest...)
+
+	return true
+}
+
+// yaml_parser_take_indicator_comment_as_line gives event, a node that reads
+// as nothing, the pending comment of the line of the indicator that
+// introduces it: it has no later line, and the comment is its line's.
+func yaml_parser_take_indicator_comment_as_line(parser *yaml_parser_t, event *yaml_event_t) {
+	switch {
+	case len(parser.indicator_comment) == 0:
+	case len(event.line_comment) > 0:
+		event.line_comment = append(append(event.line_comment, ' '), parser.indicator_comment...)
+	default:
+		event.line_comment, event.line_comment_column = parser.indicator_comment, parser.indicator_column
+	}
+
+	parser.indicated, parser.indicator_comment, parser.indicator_head = false, nil, nil
+}
+
+func yaml_parser_parse_node_content(parser *yaml_parser_t, event *yaml_event_t, block, indentless_sequence bool) bool {
 	token := peek_token(parser)
 	if token == nil {
 		return false
@@ -1176,13 +1318,12 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
-		prior_head_len = yaml_parser_take_heads_over_properties(
-			parser, event, tag_token || len(anchor) > 0, over_head_len, prior_head_len,
-		)
-
-		yaml_parser_take_properties_lines_comments(
-			parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
-		)
+		if tag_token || len(anchor) > 0 {
+			yaml_parser_take_properties_comment(
+				parser, event, start_mark.line, properties_line, token.start_mark.line, over_head_len, line_head_len,
+			)
+			yaml_parser_take_heads_over_properties(parser, event, over_head_len)
+		}
 
 		return true
 	}
@@ -1212,12 +1353,10 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			style:           yaml_style_t(token.style),
 		}
 
-		// A comment on the properties line, when the scalar is on a later
-		// line, cannot be written on the scalar's line with the scalar's
-		// own: joined to it, the two came back as a line comment and a
-		// foot. It heads the scalar instead.
-		if (tag_token || len(anchor) > 0) && properties_line < token.start_mark.line {
-			yaml_parser_key_line_comment_is_head(parser, properties_line, line_head_len)
+		if tag_token || len(anchor) > 0 {
+			yaml_parser_take_properties_comment(
+				parser, event, start_mark.line, properties_line, token.start_mark.line, over_head_len, line_head_len,
+			)
 		}
 
 		yaml_parser_set_event_comments(parser, event)
@@ -1239,6 +1378,13 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			implicit:   implicit,
 			style:      yaml_style_t(yaml_FLOW_SEQUENCE_STYLE),
 		}
+
+		if tag_token || len(anchor) > 0 {
+			yaml_parser_take_properties_comment(
+				parser, event, start_mark.line, properties_line, token.start_mark.line, over_head_len, line_head_len,
+			)
+		}
+
 		yaml_parser_set_event_comments(parser, event)
 
 		return true
@@ -1256,6 +1402,13 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			implicit:   implicit,
 			style:      yaml_style_t(yaml_FLOW_MAPPING_STYLE),
 		}
+
+		if tag_token || len(anchor) > 0 {
+			yaml_parser_take_properties_comment(
+				parser, event, start_mark.line, properties_line, token.start_mark.line, over_head_len, line_head_len,
+			)
+		}
+
 		yaml_parser_set_event_comments(parser, event)
 
 		return true
@@ -1279,13 +1432,12 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
-		prior_head_len = yaml_parser_take_heads_over_properties(
-			parser, event, tag_token || len(anchor) > 0, over_head_len, prior_head_len,
-		)
-
-		yaml_parser_take_properties_lines_comments(
-			parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
-		)
+		if tag_token || len(anchor) > 0 {
+			yaml_parser_take_properties_comment(
+				parser, event, start_mark.line, properties_line, token.start_mark.line, over_head_len, line_head_len,
+			)
+			yaml_parser_take_heads_over_properties(parser, event, over_head_len)
+		}
 
 		return true
 	}
@@ -1308,13 +1460,12 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 			parser.stem_comment = nil
 		}
 
-		prior_head_len = yaml_parser_take_heads_over_properties(
-			parser, event, tag_token || len(anchor) > 0, over_head_len, prior_head_len,
-		)
-
-		yaml_parser_take_properties_lines_comments(
-			parser, event, tag_token || len(anchor) > 0, start_mark.line, properties_line, prior_head_len,
-		)
+		if tag_token || len(anchor) > 0 {
+			yaml_parser_take_properties_comment(
+				parser, event, start_mark.line, properties_line, token.start_mark.line, over_head_len, line_head_len,
+			)
+			yaml_parser_take_heads_over_properties(parser, event, over_head_len)
+		}
 
 		return true
 	}
@@ -1346,7 +1497,7 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 		// one comment: the second line's follows the first line's on it.
 		if len(event.line_comment) == 0 {
 			yaml_parser_take_properties_line_comment(parser, event, true, properties_line)
-		} else if second := yaml_parser_take_first_line_comment(parser, properties_line); len(second) > 0 {
+		} else if second, _ := yaml_parser_take_first_line_comment(parser, properties_line); len(second) > 0 {
 			event.line_comment = append(append(event.line_comment, ' '), second...)
 		}
 
@@ -1439,6 +1590,7 @@ func yaml_parser_parse_block_sequence_entry(parser *yaml_parser_t, event *yaml_e
 			// behind them, which stay pending.
 			yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
 			yaml_parser_take_properties_line_comment(parser, event, true, mark.line)
+			yaml_parser_take_indicator_comment_as_line(parser, event)
 
 			return true
 		}
@@ -1471,7 +1623,8 @@ func yaml_parser_parse_block_sequence_entry(parser *yaml_parser_t, event *yaml_e
 		// key's, as a mapping's end takes it, and not the value's.
 		if yaml_parser_ends_last(parser) {
 			event.line_comment, event.line_comment_column = parser.line_comment, parser.line_comment_column
-			parser.line_comment, parser.line_comment_column, parser.line_comment_lines = nil, 0, nil
+			parser.line_comment, parser.line_comment_column = nil, 0
+			parser.line_comment_lines, parser.line_comment_columns = nil, nil
 		}
 
 		skip_token(parser)
@@ -1545,6 +1698,7 @@ func yaml_parser_parse_indentless_sequence_entry(parser *yaml_parser_t, event *y
 		// end.
 		yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
 		yaml_parser_take_properties_line_comment(parser, event, true, mark.line)
+		yaml_parser_take_indicator_comment_as_line(parser, event)
 
 		return true
 	}
@@ -1580,6 +1734,10 @@ func yaml_parser_split_stem_comment(parser *yaml_parser_t, stem_len int, indentl
 		(!indentless || token.typ != yaml_BLOCK_ENTRY_TOKEN) {
 		return false
 	}
+
+	// They are the comments before the indicator, if it has a mark: none
+	// of them is pending before it any more.
+	parser.indicator_head = nil
 
 	parser.stem_comment = parser.head_comment[:stem_len]
 	if len(parser.head_comment) == stem_len {
@@ -1686,6 +1844,7 @@ func yaml_parser_parse_block_mapping_key(parser *yaml_parser_t, event *yaml_even
 		// into the next document.
 		yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
 		yaml_parser_take_properties_line_comment(parser, event, true, key_line)
+		yaml_parser_take_indicator_comment_as_line(parser, event)
 
 		return true
 	case yaml_BLOCK_END_TOKEN:
@@ -1701,6 +1860,8 @@ func yaml_parser_parse_block_mapping_key(parser *yaml_parser_t, event *yaml_even
 		// As at a sequence's end: the line comment of the indicator that
 		// ends several collections is the outermost one's, the key's.
 		line, column, lines := parser.line_comment, parser.line_comment_column, parser.line_comment_lines
+
+		columns := parser.line_comment_columns
 		if !yaml_parser_ends_last(parser) {
 			parser.line_comment, parser.line_comment_column = nil, 0
 		}
@@ -1709,6 +1870,7 @@ func yaml_parser_parse_block_mapping_key(parser *yaml_parser_t, event *yaml_even
 
 		if !yaml_parser_ends_last(parser) {
 			parser.line_comment, parser.line_comment_column, parser.line_comment_lines = line, column, lines
+			parser.line_comment_columns = columns
 		}
 
 		skip_token(parser)
@@ -1763,7 +1925,19 @@ func yaml_parser_parse_block_mapping_value(parser *yaml_parser_t, event *yaml_ev
 			return false
 		}
 
-		yaml_parser_take_comments_before_indicator(parser, event, index, prior_head_len)
+		// With a comment on the indicator's line they head the value, as
+		// they head one with content, an empty line among them kept as in
+		// that one's: the entry's foot is written after that line, and so
+		// after its comment.
+		headed := len(parser.indicator_comment) > 0
+
+		yaml_parser_take_comments_before_indicator(parser, event, index, prior_head_len, headed)
+
+		if headed {
+			event.head_comment, event.foot_comment = event.foot_comment, nil
+		}
+
+		yaml_parser_take_indicator_comment_as_line(parser, event)
 
 		return true
 	}
@@ -2090,7 +2264,7 @@ func yaml_parser_process_empty_flow_value(
 		return false
 	}
 
-	yaml_parser_take_comments_before_indicator(parser, event, index, prior_head_len)
+	yaml_parser_take_comments_before_indicator(parser, event, index, prior_head_len, false)
 
 	if after := yaml_parser_take_prior_foot_comment(parser, parser.skipped_index+1); len(after) > 0 {
 		if len(event.foot_comment) > 0 {
@@ -2110,7 +2284,10 @@ func yaml_parser_process_empty_flow_value(
 // content takes them as its head; an empty one takes no pending comment,
 // and they went to the next key or were lost with the mapping's end. As a
 // foot they are the entry's, written after it as a key's own foot is.
-func yaml_parser_take_comments_before_indicator(parser *yaml_parser_t, event *yaml_event_t, index, prior_head_len int) {
+// With apart, the empty lines between them are kept, for a head comment.
+func yaml_parser_take_comments_before_indicator(
+	parser *yaml_parser_t, event *yaml_event_t, index, prior_head_len int, apart bool,
+) {
 	event.foot_comment = yaml_parser_take_prior_foot_comment(parser, index)
 
 	if prior_head_len == 0 {
@@ -2125,9 +2302,18 @@ func yaml_parser_take_comments_before_indicator(parser *yaml_parser_t, event *ya
 	}
 
 	// An empty line ends a foot comment: one inside it is not read back.
+	empty := false
+
 	for line := range bytes.SplitSeq(head, []byte{'\n'}) {
 		if len(line) == 0 {
+			empty = apart && len(event.foot_comment) > 0
+
 			continue
+		}
+
+		if empty {
+			event.foot_comment = append(event.foot_comment, '\n')
+			empty = false
 		}
 
 		if len(event.foot_comment) > 0 {
@@ -2205,6 +2391,7 @@ func yaml_parser_process_directives(parser *yaml_parser_t, directives_ref *[]yam
 		parser.line_comment = nil
 		parser.line_comment_column = 0
 		parser.line_comment_lines = nil
+		parser.line_comment_columns = nil
 
 		skip_token(parser)
 

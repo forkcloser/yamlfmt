@@ -203,6 +203,9 @@ func (p *parser) node(kind Kind, defaultTag, tag, value string) *Node {
 		n.HeadComment = string(p.event.head_comment)
 		n.LineComment = string(p.event.line_comment)
 		n.LineCommentColumn = p.event.line_comment_column
+		n.IndicatorComment = string(p.event.indicator_comment)
+		n.PropertiesComment = string(p.event.properties_comment)
+		n.PropertiesCommentColumn = p.event.properties_comment_column
 		n.FootComment = string(p.event.foot_comment)
 	}
 

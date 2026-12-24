@@ -10,11 +10,12 @@ import (
 )
 
 // TestContractCommentsOnTwoPropertiesLinesAreRead: the comment on the first
-// of the two lines is the collection's line comment, and the one on the
-// second heads the first entry, before the comments between the
-// properties and the entry; the comments that stood before the collection
-// are its own, not that entry's. The two were one comment of two lines, the first key's or the mapping's, or
-// no node's at all.
+// of the two lines is the first line of the collection's properties
+// comment, and the one on the second a line of its own after it, before
+// the comments between the properties and the first entry, which are the
+// collection's too, and no head of that entry; the comments that stood
+// before the collection are its head. The two were one comment of two
+// lines, the first key's or the mapping's, or no node's at all.
 func TestContractCommentsOnTwoPropertiesLinesAreRead(t *testing.T) {
 	t.Parallel()
 
@@ -22,19 +23,19 @@ func TestContractCommentsOnTwoPropertiesLinesAreRead(t *testing.T) {
 		in         string
 		line, head string
 	}{
-		{"!t #x\n&0 #y\na: 1\n", "#x", "#y"},
-		{"&0 #y\n!t #x\na: 1\n", "#y", "#x"},
-		{"!t #x\n&0 #y\n- a\n", "#x", "#y"},
-		{"!t #x\n&0 #y\n-\n", "#x", "#y"},
-		{"!t #x\n&0 #y\n?\n", "#x", "#y"},
-		{"!t #x\n&0 #y\n# i\na: 1\n", "#x", "#y\n# i"},
-		{"# h\n!t #x\n&0 #y\na: 1\n", "#x", "#y"},
-		{"# h\n!t #x\n&0 #y\n# i\n- a\n", "#x", "#y\n# i"},
-		// One comment, on either line, is the collection's.
+		{"!t #x\n&0 #y\na: 1\n", "#x\n#y", ""},
+		{"&0 #y\n!t #x\na: 1\n", "#y\n#x", ""},
+		{"!t #x\n&0 #y\n- a\n", "#x\n#y", ""},
+		{"!t #x\n&0 #y\n-\n", "#x\n#y", ""},
+		{"!t #x\n&0 #y\n?\n", "#x\n#y", ""},
+		{"!t #x\n&0 #y\n# i\na: 1\n", "#x\n#y\n# i", ""},
+		{"# h\n!t #x\n&0 #y\na: 1\n", "#x\n#y", ""},
+		{"# h\n!t #x\n&0 #y\n# i\n- a\n", "#x\n#y\n# i", ""},
+		// One comment, on either line, is the line's.
 		{"!t #x\n&0\na: 1\n", "#x", ""},
 		{"!t\n&0 #y\na: 1\n", "#y", ""},
-		{"# h\n!t\n&0 #y\n# i\na: 1\n", "#y", "# i"},
-		{"&0 !t #x\n#y\na: 1\n", "#x", "#y"},
+		{"# h\n!t\n&0 #y\n# i\na: 1\n", "#y\n# i", ""},
+		{"&0 !t #x\n#y\na: 1\n", "#x\n#y", ""},
 	} {
 		var document yaml.Node
 
@@ -47,9 +48,17 @@ func TestContractCommentsOnTwoPropertiesLinesAreRead(t *testing.T) {
 			t.Fatalf("%q: no entry was read", tc.in)
 		}
 
-		if entry := collection.Content[0]; collection.LineComment != tc.line || entry.HeadComment != tc.head {
-			t.Errorf("%q: the collection's line comment is %q and its first entry's head %q, want %q and %q",
-				tc.in, collection.LineComment, entry.HeadComment, tc.line, tc.head)
+		if entry := collection.Content[0]; collection.PropertiesComment != tc.line || entry.HeadComment != tc.head ||
+			collection.LineComment != "" {
+			t.Errorf(
+				"%q: the collection's properties comment is %q, its line comment %q and its first entry's head %q, want %q, none and %q",
+				tc.in,
+				collection.PropertiesComment,
+				collection.LineComment,
+				entry.HeadComment,
+				tc.line,
+				tc.head,
+			)
 		}
 	}
 }

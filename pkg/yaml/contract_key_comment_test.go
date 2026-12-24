@@ -100,7 +100,7 @@ func sameAndStable(t *testing.T, in, out string, marked int) {
 // scalar. The text holds what the input held and is written the same
 // again, whether the collections inside the outermost are marked as flow
 // or are flow for standing in one. The comment on the line of a value's
-// properties is the value's, and follows it.
+// properties stays on that line, the value's content under it.
 func TestContractFlowKeyCommentStaysOnTheKeysLine(t *testing.T) {
 	t.Parallel()
 
@@ -111,7 +111,7 @@ func TestContractFlowKeyCommentStaysOnTheKeysLine(t *testing.T) {
 		"a: # c\n  []\n":                            "{a: # c\n  []}\n",
 		"a: # c\n  [x] # d\n":                       "{a: # c\n  [x], # d\n}\n",
 		"a: # c\n  &k\n  - x\n":                     "{a: # c\n  &k [x]}\n",
-		"a: &k # c\n  - x\n":                        "{a: &k [x], # c\n}\n",
+		"a: &k # c\n  - x\n":                        "{a: &k # c\n  [x]}\n",
 		"a: # c\n  &k\n  x: 1\n":                    "{a: # c\n  &k {x: 1}}\n",
 		"k: # c\n  - a: # d\n      - x\n":           "{k: # c\n  [{a: # d\n      [x]}]}\n",
 		"- a: # c\n    - x\n  b: 2\n":               "[{a: # c\n    [x], b: 2}]\n",

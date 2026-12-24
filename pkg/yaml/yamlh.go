@@ -336,6 +336,21 @@ type yaml_event_t struct {
 	foot_comment []byte
 	tail_comment []byte
 
+	// indicator_comment is the comments between the indicator that
+	// introduces the node and the node, which starts on a later line: its
+	// first line the one at the end of the indicator's line, empty when
+	// there is none, the others those on lines of their own under it.
+	indicator_comment []byte
+
+	// properties_comment is the comments between the node's properties,
+	// its anchor and its tag, and its content, which starts on a later
+	// line: its first line the one at the end of the properties' line,
+	// empty when there is none, the others those on lines of their own
+	// under it. properties_comment_column is the source column of the '#'
+	// of that first line, as line_comment_column is of line_comment.
+	properties_comment        []byte
+	properties_comment_column int
+
 	// line_comment_column is the source column of the '#' of line_comment,
 	// carried so the emitter can restore manual comment alignment (see
 	// preserve_comment_indents on the emitter). Zero when unknown.
@@ -551,10 +566,36 @@ type yaml_parser_t struct {
 	// comment on a node's properties line, or an explicit key's `?` line,
 	// from a later one unfolded with it.
 	line_comment_lines []int
+	// line_comment_columns are the source columns of their '#', as many:
+	// the comment left pending when the ones before it are taken keeps
+	// its own.
+	line_comment_columns []int
 
 	// line_comment_apart is whether an empty line follows the pending line
 	// comment of a start marker, where empty lines are not retained.
 	line_comment_apart bool
+
+	// properties_apart are the lines of the last anchors and tags scanned
+	// that an empty line follows, with comments under it before the content,
+	// where empty lines are not retained: the comment on such a line keeps
+	// that empty line after it, as a head does. The scan may be a node ahead
+	// of the parser, and a node has two such lines at most.
+	properties_apart []int
+
+	// indicated is whether an indicator whose node starts on a later line
+	// was read, with comments between the two. indicator_comment is the
+	// one on the indicator's line, if any, for that node, and
+	// indicator_column its column; indicator_head is the head comments
+	// that were pending before the indicator's: the ones after them stand
+	// under the indicator.
+	indicated         bool
+	indicator_comment []byte
+	indicator_column  int
+	indicator_head    []byte
+
+	// value_alone is whether the last token is a value indicator that
+	// starts its line.
+	value_alone bool
 
 	comments      []yaml_comment_t // The folded comments for all parsed tokens
 	comments_head int
@@ -626,6 +667,13 @@ type yaml_comment_t struct {
 	head []byte
 	line []byte
 	foot []byte
+
+	// indicated marks the place of a dash, a question mark or a value
+	// indicator that starts its line, whose node starts on a later line:
+	// the comments queued after it, up to the node, stand under the
+	// indicator. indicator is the comment at the end of its line, if any.
+	indicated bool
+	indicator []byte
 
 	// leveled says level is set: the column of the block collection a foot
 	// closes with, the one whose end takes it.
@@ -800,6 +848,11 @@ type yaml_emitter_t struct {
 	// deeper than a root collection's entry would read back as that leaf's
 	// collection's, at its indent.
 	leaf_depth int
+	// leaf_indicated says a dash, or the question mark or the value
+	// indicator of an explicit key, was written after that leaf, and no
+	// flow collection since, which may hold no leaf: a comment written
+	// next stands under the indicator, not next to the leaf's block.
+	leaf_indicated bool
 	// ended_foot is the foot comment of a block collection that ended below
 	// the root, until the next entry or the end of the collection that
 	// holds it, at whose indent it is written.
@@ -808,6 +861,9 @@ type yaml_emitter_t struct {
 	// key's value written as nothing: a comment after it reads back as the
 	// enclosing node's, not the key's.
 	empty_value bool
+	// value_tail is the lines under the line of a mapping's value written
+	// as nothing, for the next event: its key's foot comment on reading.
+	value_tail []byte
 
 	// Anchor analysis.
 	anchor_data struct {
@@ -840,6 +896,16 @@ type yaml_emitter_t struct {
 	tail_comment []byte
 
 	key_line_comment []byte
+
+	// indicator_comment is the comments between the indicator that
+	// introduces the node being written and the node.
+	indicator_comment []byte
+
+	// properties_comment is the comments between the properties of the
+	// node being written and its content, and properties_comment_column
+	// the source column of its first line.
+	properties_comment        []byte
+	properties_comment_column int
 
 	// explicit_key_comments holds the line comment of each explicit key
 	// being written, the innermost last: a key that is a collection has

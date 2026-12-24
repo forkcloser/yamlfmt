@@ -11,9 +11,10 @@ import (
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
 
-// headsAndFoots is the head and the foot comments of the nodes of a
-// document, each under the path of its node and "head" or "foot": the keys
-// from the root, "-" for an item, "?" after a key for the key itself.
+// headsAndFoots is the head, the indicator, the properties and the foot
+// comments of the nodes of a document, each under the path of its node
+// and "head", "indicator", "properties" or "foot": the keys from the root,
+// "-" for an item, "?" after a key for the key itself.
 func headsAndFoots(t *testing.T, in string) map[string]string {
 	t.Helper()
 
@@ -30,6 +31,14 @@ func headsAndFoots(t *testing.T, in string) map[string]string {
 	walk = func(node *yaml.Node, path string) {
 		if node.HeadComment != "" {
 			found[path+" head"] = node.HeadComment
+		}
+
+		if node.IndicatorComment != "" {
+			found[path+" indicator"] = node.IndicatorComment
+		}
+
+		if node.PropertiesComment != "" {
+			found[path+" properties"] = node.PropertiesComment
 		}
 
 		if node.FootComment != "" {
@@ -56,36 +65,39 @@ func headsAndFoots(t *testing.T, in string) map[string]string {
 }
 
 // TestContractCommentsBeforeAwaitedContentAreItsHead: the comments are one
-// head comment of the content, whatever empty lines are between them and
-// whatever their columns, and nothing's foot. The first of two blocks was
-// the content's foot, read after the block that followed it, and before a
-// flow collection or after an opening bracket it was on no node.
+// comment of the content, whatever empty lines are between them and
+// whatever their columns, and nothing's foot: its head comment, or under a
+// dash or the question mark of a key the lines of its IndicatorComment
+// after the first, or under a tag or an anchor the lines of its
+// PropertiesComment after the first. The first of two blocks was the content's foot, read
+// after the block that followed it, and before a flow collection or after
+// an opening bracket it was on no node.
 func TestContractCommentsBeforeAwaitedContentAreItsHead(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]map[string]string{
-		"-\n  # m\n\n  # n\n  v\n- b\n":           {"/- head": "# m\n\n# n"},
-		"-\n  # m\n\n  # n\n  [v]\n- b\n":         {"/- head": "# m\n\n# n"},
-		"-\n  # m\n\n  # n\n\n  # o\n  v\n":       {"/- head": "# m\n\n# n\n\n# o"},
-		"-\n  # m\n\n\n  # n\n  v\n":              {"/- head": "# m\n\n# n"},
-		"- !t\n  # m\n\n  # n\n  [v]\n- b\n":      {"/- head": "# m\n\n# n"},
-		"- &a\n  # m\n\n  # n\n  v\n- b\n":        {"/- head": "# m\n\n# n"},
-		"- !t\n  # m\n\n  # n\n  |\n    x\n- b\n": {"/- head": "# m\n\n# n"},
-		"?\n  # m\n\n  # n\n  k\n: v\n":           {"/k? head": "# m\n\n# n"},
-		"!t\n# m\n\n# n\nv\n":                     {" head": "# m\n\n# n"},
-		"&a\n# m\n\n# n\n[v]\n":                   {" head": "# m\n\n# n"},
-		"!t\n# m\n\n# n\n---x\n":                  {" head": "# m\n\n# n"},
-		"!t\n# m\n\n# n\n ---\n":                  {" head": "# m\n\n# n"},
+		"-\n  # m\n\n  # n\n  v\n- b\n":           {"/- indicator": "\n# m\n\n# n"},
+		"-\n  # m\n\n  # n\n  [v]\n- b\n":         {"/- indicator": "\n# m\n\n# n"},
+		"-\n  # m\n\n  # n\n\n  # o\n  v\n":       {"/- indicator": "\n# m\n\n# n\n\n# o"},
+		"-\n  # m\n\n\n  # n\n  v\n":              {"/- indicator": "\n# m\n\n# n"},
+		"- !t\n  # m\n\n  # n\n  [v]\n- b\n":      {"/- properties": "\n# m\n\n# n"},
+		"- &a\n  # m\n\n  # n\n  v\n- b\n":        {"/- properties": "\n# m\n\n# n"},
+		"- !t\n  # m\n\n  # n\n  |\n    x\n- b\n": {"/- properties": "\n# m\n\n# n"},
+		"?\n  # m\n\n  # n\n  k\n: v\n":           {"/k? indicator": "\n# m\n\n# n"},
+		"!t\n# m\n\n# n\nv\n":                     {" properties": "\n# m\n\n# n"},
+		"&a\n# m\n\n# n\n[v]\n":                   {" properties": "\n# m\n\n# n"},
+		"!t\n# m\n\n# n\n---x\n":                  {" properties": "\n# m\n\n# n"},
+		"!t\n# m\n\n# n\n ---\n":                  {" properties": "\n# m\n\n# n"},
 		"[\n# m\n\n# n\nv]\n":                     {"/- head": "# m\n\n# n"},
 		"{\n# m\n\n# n\nk: v}\n":                  {"/k? head": "# m\n\n# n"},
 		"- [\n  # m\n\n  # n\n  v]\n":             {"/-/- head": "# m\n\n# n"},
-		"k: !t\n  # m\n\n  # n\n  v\nj: 1\n":      {"/k head": "# m\n\n# n"},
-		"k: &a\n  # m\n\n  # n\n  [v]\n":          {"/k head": "# m\n\n# n"},
-		"- -\n    # m\n\n    # n\n    v\n  - c\n": {"/-/- head": "# m\n\n# n"},
+		"k: !t\n  # m\n\n  # n\n  v\nj: 1\n":      {"/k properties": "\n# m\n\n# n"},
+		"k: &a\n  # m\n\n  # n\n  [v]\n":          {"/k properties": "\n# m\n\n# n"},
+		"- -\n    # m\n\n    # n\n    v\n  - c\n": {"/-/- indicator": "\n# m\n\n# n"},
 		// A comment at another column is one of them.
-		"-\n  # m\n\n# n\n  v\n- b\n":       {"/- head": "# m\n\n# n"},
-		"- -\n    # m\n# n\n    v\n  - c\n": {"/-/- head": "# m\n# n"},
-		"k: &a\n# m\n\n  # n\n  [v]\n":      {"/k head": "# m\n\n# n"},
+		"-\n  # m\n\n# n\n  v\n- b\n":       {"/- indicator": "\n# m\n\n# n"},
+		"- -\n    # m\n# n\n    v\n  - c\n": {"/-/- indicator": "\n# m\n# n"},
+		"k: &a\n# m\n\n  # n\n  [v]\n":      {"/k properties": "\n# m\n\n# n"},
 		"k:\n  # m\n\n# n\n  v\nj: 1\n":     {"/k head": "# m\n\n# n"},
 	} {
 		if got := headsAndFoots(t, in); !maps.Equal(got, want) {
@@ -124,18 +136,19 @@ func TestContractCommentsAfterANodeWithoutContentAreReadAsBefore(t *testing.T) {
 
 // TestContractCommentsBeforeAwaitedContentAreWritten: every comment is
 // kept, in the order of the text, in a form that is written the same
-// again.
+// again: under a dash, the question mark of a key, a tag or an anchor,
+// where it stands.
 func TestContractCommentsBeforeAwaitedContentAreWritten(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"-\n  # m\n\n  # n\n  v\n- b\n":      "# m\n\n# n\n- v\n- b\n",
-		"-\n  # m\n\n  # n\n  [v]\n- b\n":    "# m\n\n# n\n- [v]\n- b\n",
-		"-\n  # m\n\n  # n\n  [v]\n":         "# m\n\n# n\n- [v]\n",
-		"- !t\n  # m\n\n  # n\n  [v]\n- b\n": "# m\n\n# n\n- !t [v]\n- b\n",
-		"-\n  # m\n\n  v\n- b\n":             "# m\n- v\n- b\n",
-		"!t\n# m\n\n# n\nv\n":                "# m\n\n# n\n!t v\n",
-		"?\n  # m\n\n  # n\n  k\n: v\n":      "# m\n\n# n\nk: v\n",
+		"-\n  # m\n\n  # n\n  v\n- b\n":      "-\n  # m\n\n  # n\n  v\n- b\n",
+		"-\n  # m\n\n  # n\n  [v]\n- b\n":    "-\n  # m\n\n  # n\n  [v]\n- b\n",
+		"-\n  # m\n\n  # n\n  [v]\n":         "-\n  # m\n\n  # n\n  [v]\n",
+		"- !t\n  # m\n\n  # n\n  [v]\n- b\n": "- !t\n  # m\n\n  # n\n  [v]\n- b\n",
+		"-\n  # m\n\n  v\n- b\n":             "-\n  # m\n  v\n- b\n",
+		"!t\n# m\n\n# n\nv\n":                "!t\n# m\n\n# n\nv\n",
+		"?\n  # m\n\n  # n\n  k\n: v\n":      "?\n    # m\n\n    # n\n    k\n: v\n",
 	} {
 		got := rewritten(t, in)
 		if got != want {

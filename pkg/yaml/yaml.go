@@ -581,6 +581,73 @@ type Node struct {
 	// together with LineComment.
 	LineCommentColumn int
 
+	// IndicatorComment holds the comments between the indicator that
+	// introduces the node and the node, when the indicator's line holds
+	// nothing else and the node starts on a later line: the dash of a
+	// block sequence entry, the question mark of an explicit key, the
+	// value indicator that starts its line, after an explicit key.
+	//
+	// Its first line is the comment at the end of the indicator's line,
+	// and is empty when there is none. Each line after it is a comment on
+	// a line of its own between the indicator and the node's first token,
+	// written at the node's indent, an empty line between two of them
+	// kept as an empty one: "- #c", "  a" is read as "#c"; "-", "  #c",
+	// "  a" as "\n#c"; "- #c", "  #d", "  a" as "#c\n#d". So it is for
+	// every kind of node, a block collection included, with a tag or an
+	// anchor on a line of its own or with none: its first entry's
+	// HeadComment holds the comments past the collection's first token,
+	// unless that is its anchor or its tag, which has them as the
+	// collection's PropertiesComment, and those before a collection that
+	// has no such indicator, the value under its key's line or the root
+	// of a document.
+	//
+	// A node with one is written under its indicator's line: a key after
+	// a question mark, and a value after a value indicator that starts
+	// its line, its key after a question mark, with its HeadComment
+	// before that indicator. Where no indicator is written before the
+	// node, at the root of a document and in a flow collection, its lines
+	// are written before the node, after its HeadComment. A node that
+	// reads as nothing has no later line: the comment on its indicator's
+	// line is its LineComment, and before a value indicator that has one
+	// the comments are that node's HeadComment, written there. A value
+	// written as nothing that has a LineComment has it on the line of
+	// its value indicator, its key after a question mark: after a key
+	// written without one the comment is read as the key's.
+	IndicatorComment string
+
+	// PropertiesComment holds the comments between the node's properties,
+	// its anchor and its tag, and its content, when the content starts on
+	// a line after them.
+	//
+	// Its first line is the comment at the end of the properties' line,
+	// and is empty when there is none. Each line after it is a comment on
+	// a line of its own between the properties and the content, written
+	// at the node's indent: "- !t #c", "  a" is read as "#c"; "a: &x",
+	// "  #c", "  b" as "\n#c"; "- !t #c", "  #d", "  a" as "#c\n#d". The
+	// node may be of any kind: the comments between the properties of a
+	// block collection and its first entry are the collection's, and that
+	// entry has no HeadComment of them: "!t", "#c", "- a" is read as the
+	// sequence's "\n#c". An empty line under the comment of the
+	// properties' line, with comments after it, is one more line break
+	// after that comment, where empty lines are not retained: "- !t #c",
+	// "", "  #d", "  a" is read as "#c\n\n#d". When the anchor and the tag
+	// are on two lines, the comment of the first one's line, and those
+	// between the two, come first, and the comment of the second one's
+	// line takes a line of its own after them.
+	//
+	// A node with one is written as its properties, the comment, then its
+	// content on the line under the comment's last, and a key with one as
+	// an explicit key. A node written with no anchor and no tag has its
+	// lines written before it, after its HeadComment. A node that reads
+	// as nothing has no later line: the comment on its properties' line
+	// is its LineComment.
+	PropertiesComment string
+
+	// PropertiesCommentColumn holds the source column (0-based) of the
+	// '#' of the first line of PropertiesComment, as LineCommentColumn
+	// does for LineComment. Zero when unknown.
+	PropertiesCommentColumn int
+
 	// FootComment holds any comments following the node and before empty lines.
 	FootComment string
 
@@ -624,6 +691,9 @@ func (n *Node) IsZero() bool {
 		n.HeadComment == "" &&
 		n.LineComment == "" &&
 		n.LineCommentColumn == 0 &&
+		n.IndicatorComment == "" &&
+		n.PropertiesComment == "" &&
+		n.PropertiesCommentColumn == 0 &&
 		n.FootComment == "" &&
 		n.Line == 0 &&
 		n.Column == 0 &&

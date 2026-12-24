@@ -11,8 +11,9 @@ import (
 
 // TestContractACommentOverAPropertiesLineIsTheCollections: the comment over
 // the line a block collection's tag or anchor stands on is the collection's
-// head comment, as the comment over a collection with neither is under a
-// dash; it is not the first entry's, which is written under that line.
+// head comment; it is not the first entry's, which is written under that
+// line. Under a dash or a question mark that stands alone on its line it
+// is no head comment, which is written before that indicator.
 func TestContractACommentOverAPropertiesLineIsTheCollections(t *testing.T) {
 	t.Parallel()
 
@@ -20,10 +21,8 @@ func TestContractACommentOverAPropertiesLineIsTheCollections(t *testing.T) {
 		"# h\n!t\na: 1\n",
 		"# h\n&x\n- a\n",
 		"# h\n&x !t # l\n- a\n",
-		"- # h\n  !t\n  - a\n",
 		"k:\n  # h\n  !t\n  a: 1\n",
 		"k:\n  # h\n  !t\n- a\n",
-		"?\n  # h\n  !t\n  - a\n: v\n",
 	} {
 		var document yaml.Node
 

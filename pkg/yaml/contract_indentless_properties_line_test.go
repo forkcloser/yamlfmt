@@ -11,7 +11,8 @@ import (
 )
 
 // lineCommentsOf is the line comments of a document's nodes, in the order
-// of the nodes, each between brackets after the kind of its node.
+// of the nodes, each between brackets after the kind of its node, and
+// before a node's its properties comment, between parentheses.
 func lineCommentsOf(t *testing.T, text string) string {
 	t.Helper()
 
@@ -27,6 +28,10 @@ func lineCommentsOf(t *testing.T, text string) string {
 	)
 
 	walk = func(node *yaml.Node) {
+		if node.PropertiesComment != "" {
+			b.WriteString("(" + string(rune('0'+node.Kind)) + " " + node.PropertiesComment + ")")
+		}
+
 		if node.LineComment != "" {
 			b.WriteString("[" + string(rune('0'+node.Kind)) + " " + node.LineComment + "]")
 		}
@@ -42,36 +47,37 @@ func lineCommentsOf(t *testing.T, text string) string {
 }
 
 // TestContractAPropertiesLineCommentIsTheSequences: the comment on the
-// line of a block sequence's tag or anchor is the sequence's line comment
-// whether the dashes are indented under the key or stand at its column,
-// and the first item keeps its own.
+// line of a block sequence's tag or anchor is the sequence's properties
+// comment whether the dashes are indented under the key or stand at its
+// column, and the first item keeps its own.
 func TestContractAPropertiesLineCommentIsTheSequences(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"k: !!seq # k\n- a\n":           "[2 # k]",
-		"k: !!seq # k\n  - a\n":         "[2 # k]",
-		"k: &x # k\n- a\n- b\n":         "[2 # k]",
-		"k: &x !!seq # k\n- a\n":        "[2 # k]",
-		"k:\n  !!seq # k\n- a\n":        "[2 # k]",
-		"k: !!seq # k\n- a # l\n":       "[2 # k][8 # l]",
-		"k: !!seq # k\n- a\n- b # l\n":  "[2 # k][8 # l]",
-		"k: !!seq # k\n- - a # l\n":     "[2 # k][8 # l]",
-		"- k: !!seq # k\n  - a\n":       "[2 # k]",
-		"k: !!seq # k\n- [a, b] # l\n":  "[2 # k][2 # l]",
+		"k: !!seq # k\n- a\n":           "(2 # k)",
+		"k: !!seq # k\n  - a\n":         "(2 # k)",
+		"k: &x # k\n- a\n- b\n":         "(2 # k)",
+		"k: &x !!seq # k\n- a\n":        "(2 # k)",
+		"k:\n  !!seq # k\n- a\n":        "(2 # k)",
+		"k: !!seq # k\n- a # l\n":       "(2 # k)[8 # l]",
+		"k: !!seq # k\n- a\n- b # l\n":  "(2 # k)[8 # l]",
+		"k: !!seq # k\n- - a # l\n":     "(2 # k)[8 # l]",
+		"- k: !!seq # k\n  - a\n":       "(2 # k)",
+		"k: !!seq # k\n- [a, b] # l\n":  "(2 # k)[2 # l]",
 		"k: !!seq\n- a # l\n":           "[8 # l]",
 		"k: # k\n- a\n":                 "[8 # k]",
 		"k: # k\n- a # l\n":             "[8 # k][8 # l]",
-		"k: !!seq # k\n- a\nj: 1 # v\n": "[2 # k][8 # v]",
-		"k: !!map # k\n  a: 1 # l\n":    "[4 # k][8 # l]",
-		"k: !!seq # k\n  - a # l\n":     "[2 # k][8 # l]",
-		"k: !!seq # k\n-\n- a\n":        "[2 # k]",
+		"k: !!seq # k\n- a\nj: 1 # v\n": "(2 # k)[8 # v]",
+		"k: !!map # k\n  a: 1 # l\n":    "(4 # k)[8 # l]",
+		"k: !!seq # k\n  - a # l\n":     "(2 # k)[8 # l]",
+		"k: !!seq # k\n-\n- a\n":        "(2 # k)",
 		"k: !!seq [a] # k\n":            "[2 # k]",
-		"k: !!seq # k\n- a\n---\n- b\n": "[2 # k]",
-		// A tag and an anchor on a line each: the first line's.
-		"k: !!seq # t\n &x # k\n- a\n": "[2 # t]",
-		"k: !!seq # t\n &x\n- a\n":     "[2 # t]",
-		"k: !!seq\n &x # k\n- a\n":     "[2 # k]",
+		"k: !!seq # k\n- a\n---\n- b\n": "(2 # k)",
+		// A tag and an anchor on a line each: the first line's, and the
+		// second line's under it.
+		"k: !!seq # t\n &x # k\n- a\n": "(2 # t\n# k)",
+		"k: !!seq # t\n &x\n- a\n":     "(2 # t)",
+		"k: !!seq\n &x # k\n- a\n":     "(2 # k)",
 	} {
 		if got := lineCommentsOf(t, in); got != want {
 			t.Errorf("%q: the line comments are %q, want %q", in, got, want)

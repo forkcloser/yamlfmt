@@ -84,6 +84,21 @@ func placeBases() []string {
 		"?\n  ?\n    a\n  :\n    b\n:\n  c\n",
 		"---\n-\n  a\n- b\n",
 		"- [[\n    a]]\n- [{\n    b: c}]\n",
+		"? a\n:\n  |\n  b\n",
+		"? a\n:\n  b\nc: d\n",
+		"- k:\n    - a\n-\n  j: v\n",
+		"- - - a\n-\n  - v\n",
+		"? a\n:\n  [b]\n",
+		"- ? a\n  :\n    [b, [c]]\n- d\n",
+		"-\n  &x [a]\n- b\n",
+		"? a\n:\n  !t\n  b: c\nd: e\n",
+		"-\n  &x\n  - a\n- b\n",
+		"a:\n  -\n    &x\n    b: c\n",
+		"? [a, b]\n: |\n  c\nd: e\n",
+		"? [a]\n: b\nc: d\n",
+		"? a\n:\n  -\n    &x\n    b\n  - c\n",
+		"? |\n  a\n: &x\n  - v\n",
+		"? |\n  a\n:\n  &x\n  - v\nk: w\n",
 	}
 }
 
@@ -578,7 +593,8 @@ func knownPlaces(t *testing.T) map[string]struct{} {
 // to no token, and only one on a line of its own to its line. Where the formatter writes the document
 // without comments as it stands, and each comment is at the column of a
 // collection open at its place, it writes the document with them as it
-// stands too, but for empty lines.
+// stands too, but for empty lines. Under the race detector the documents
+// with one comment are run, and those with two are not.
 //
 //nolint:tparallel // the group is not run beside its parent: it must end before the list is compared
 func TestContractACommentStaysWhereItStands(t *testing.T) {
@@ -615,11 +631,14 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 
 					seen := map[string]struct{}{}
 
-					documents := slices.Concat(
-						withOneComment(base),
-						withTwoComments(base),
-						withACommentAtALineEnd(base),
-					)
+					documents := withOneComment(base)
+
+					// Those with two comments are nine in ten of the documents,
+					// and under the detector cost more than the package's time.
+					if !underDetector {
+						documents = slices.Concat(documents, withTwoComments(base), withACommentAtALineEnd(base))
+					}
+
 					for _, document := range documents {
 						if _, again := seen[document]; again {
 							continue
@@ -641,6 +660,10 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 	failing := listed(found, slices.Sorted(maps.Keys(configurations())))
 
 	if os.Getenv(updatePlaces) != "" {
+		if underDetector {
+			t.Fatal("the list is written without the race detector, which runs a part of the documents")
+		}
+
 		err := os.WriteFile(filepath.Join("testdata", knownPlacesFile), []byte(strings.Join(failing, "\n")+"\n"), 0o600)
 		if err != nil {
 			t.Fatal(err)
@@ -660,6 +683,11 @@ func TestContractACommentStaysWhereItStands(t *testing.T) {
 	}
 
 	for line := range known {
+		// A document with two comments is not run under the detector.
+		if underDetector && strings.Contains(line, "#zy") {
+			continue
+		}
+
 		if _, ok := slices.BinarySearch(failing, line); !ok {
 			mended = append(mended, line)
 		}

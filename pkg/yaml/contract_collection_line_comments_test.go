@@ -1,7 +1,6 @@
 // What the decoder and the encoder do with a collection that has a line
 // comment at its start and one at its end: a flow collection with one on
-// its opening line and one on its closing line, a block mapping key with
-// one on its properties line and one after its value indicator.
+// its opening line and one on its closing line.
 
 package yaml_test
 
@@ -14,9 +13,11 @@ import (
 
 // TestContractACollectionsTwoLineCommentsAreOne: the line comment at the
 // start of a collection that holds nothing, and the one at its end, are
-// both the collection's, the first before the second; so are the two of a
-// block mapping key. The one on the line of the bracket that opens a flow
-// collection with entries heads the first of them: it stands before it.
+// both the collection's, the first before the second. The one on the line
+// of the bracket that opens a flow collection with entries heads the first
+// of them: it stands before it. The one after the value indicator of a
+// block mapping key is none of the key's, and neither is the one on the
+// line of the key's tag, its PropertiesComment: the key has no line comment.
 func TestContractACollectionsTwoLineCommentsAreOne(t *testing.T) {
 	t.Parallel()
 
@@ -36,13 +37,13 @@ func TestContractACollectionsTwoLineCommentsAreOne(t *testing.T) {
 		"? [ # l\n  a] # t\n: v\n":               {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
 		"k: !t [ # l\n  a] # t\n":                {{seq, "", "", "# t", ""}, {scalar, "a", "# l", "", ""}},
 		"[ # l\n  a] # t\n# f\n":                 {{seq, "", "", "# t", "# f"}, {scalar, "a", "# l", "", ""}},
-		"? !t # k\n  x: 1\n: # v\n  c\n":         {{mapping, "", "", "# k # v", ""}},
-		"- ? !t # k\n    x: 1\n  : # v\n    c\n": {{mapping, "", "", "# k # v", ""}},
-		"? !t # k\n  x: 1\n: # v\n  - c\n":       {{mapping, "", "", "# k # v", ""}},
+		"? !t # k\n  x: 1\n: # v\n  c\n":         nil,
+		"- ? !t # k\n    x: 1\n  : # v\n    c\n": nil,
+		"? !t # k\n  x: 1\n: # v\n  - c\n":       nil,
 		// One alone.
 		"[ # l\n  a]\n":           {{scalar, "a", "# l", "", ""}},
 		"[a] # t\n":               {{seq, "", "", "# t", ""}},
-		"? !t # k\n  x: 1\n: c\n": {{mapping, "", "", "# k", ""}},
+		"? !t # k\n  x: 1\n: c\n": nil,
 	} {
 		if got := commentedNodes(t, in); !slices.Equal(got, want) {
 			t.Errorf("%q: the comments are %+v, want %+v", in, got, want)
@@ -52,7 +53,8 @@ func TestContractACollectionsTwoLineCommentsAreOne(t *testing.T) {
 
 // TestContractACollectionsTwoLineCommentsAreWritten: the two line comments
 // of a collection are written on one line, where either alone is; the one
-// that heads a flow collection's first entry is written over that entry.
+// that heads a flow collection's first entry is written over that entry;
+// the one after the value indicator of a block mapping key stays after it.
 // The text is written the same again.
 func TestContractACollectionsTwoLineCommentsAreWritten(t *testing.T) {
 	t.Parallel()
@@ -71,9 +73,9 @@ func TestContractACollectionsTwoLineCommentsAreWritten(t *testing.T) {
 		"? [ # l\n  a] # t\n: v\n":               "? [\n  # l\n  a] # t\n: v\n",
 		"k: !t [ # l\n  a] # t\n":                "k: !t [\n  # l\n  a] # t\n",
 		"[ # l\n  a] # t\n# f\n":                 "[\n  # l\n  a] # t\n# f\n",
-		"? !t # k\n  x: 1\n: # v\n  c\n":         "? !t # k # v\n  x: 1\n: c\n",
-		"- ? !t # k\n    x: 1\n  : # v\n    c\n": "- ? !t # k # v\n    x: 1\n  : c\n",
-		"? !t # k\n  x: 1\n: # v\n  - c\n":       "? !t # k # v\n  x: 1\n: - c\n",
+		"? !t # k\n  x: 1\n: # v\n  c\n":         "? !t # k\n  x: 1\n: # v\n  c\n",
+		"- ? !t # k\n    x: 1\n  : # v\n    c\n": "- ? !t # k\n    x: 1\n  : # v\n    c\n",
+		"? !t # k\n  x: 1\n: # v\n  - c\n":       "? !t # k\n  x: 1\n: # v\n  - c\n",
 		// One alone.
 		"[ # l\n  a]\n":           "[\n  # l\n  a]\n",
 		"[a] # t\n":               "[a] # t\n",
