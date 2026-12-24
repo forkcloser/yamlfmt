@@ -1,4 +1,3 @@
-line	"    #zy\n{\n  a: b,\n  ? #zz\n  : c\n}\n"	*
 line	"    #zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
 line	"    #zz\n...\n    #zy\n---\na: b\n"	*
 line	"    #zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
@@ -29,7 +28,6 @@ line	"    #zz\na\n...\n...\n#zy\n---\nb\n"	*
 line	"    #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"    #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"    #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
-line	"  #zy\n{\n  a: b,\n  ? #zz\n  : c\n}\n"	*
 line	"  #zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
 line	"  #zz\n...\n    #zy\n---\na: b\n"	*
 line	"  #zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
@@ -60,7 +58,6 @@ line	"  #zz\na\n...\n...\n#zy\n---\nb\n"	*
 line	"  #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"  #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"  #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
-line	"#zy\n{\n  a: b,\n  ? #zz\n  : c\n}\n"	*
 line	"#zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
 line	"#zz\n...\n    #zy\n---\na: b\n"	*
 line	"#zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
@@ -824,20 +821,3 @@ line	"a\n\n#zz\n...\n...\n#zy\n---\nb\n"	*
 line	"a\n\n#zz\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"a\n\n#zz\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"a\n\n#zz\n...\n...\n\n#zy\n---\nb\n"	*
-line	"{ #zz\n  a: b,\n  ? #zy\n  : c\n}\n"	*
-line	"{\n    #zy\n  a: b,\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  #zy\n  a: b,\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  a: b, #zz\n  ? #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n    #zy\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  #zy\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c #zy\n}\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c\n} #zy\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c\n}\n    #zy\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c\n}\n  #zy\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ? #zz\n  : c\n}\n#zy\n"	*
-line	"{\n  a: b,\n#zy\n  ? #zz\n  : c\n}\n"	*
-line	"{\n#zy\n  a: b,\n  ? #zz\n  : c\n}\n"	*

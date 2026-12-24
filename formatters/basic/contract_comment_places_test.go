@@ -231,6 +231,19 @@ var lexeme = regexp.MustCompile(
 	`#z[zy]|---|\.\.\.|[!&*][A-Za-z0-9!]*|[|>][-+0-9]*|[A-Za-z0-9%][A-Za-z0-9.]*|[-?:,\[\]{}]`,
 )
 
+// keyless is that the question mark before after has no key: no token but
+// comments and a null stands between it and its value indicator, a comma or
+// the end of its mapping.
+func keyless(after []string) bool {
+	for _, found := range after {
+		if !strings.HasPrefix(found, "#z") && found != "null" {
+			return found == ":" || found == "," || found == "}"
+		}
+	}
+
+	return true
+}
+
 // trailing is that the comma before after is a trailing one: no token but
 // comments stands between it and a closing bracket.
 func trailing(after []string) bool {
@@ -250,7 +263,10 @@ func trailing(after []string) bool {
 // since that word: the formatter drops a question mark or a marker, and
 // never a word. A comma or a value indicator is the token's it follows,
 // since "a ," is written "a," and "? a" is written "a:"; a null is none,
-// written as a word or as nothing. To a comment on a line of its own a
+// written as a word or as nothing, and so is the question mark of a key
+// that is one to the comment at the end of its line: "? #c", ": b" is
+// written "null: #c", "  b" as "? a #c", ": b" is written "a: #c", "  b",
+// the comment on its key's line. To a comment on a line of its own a
 // comma is a token all the same, but for a trailing one, which the
 // formatter writes or not: the comment stands before the comma or after
 // it, and a comma joins a line that ends in a comment, which keeps
@@ -283,6 +299,7 @@ func standing(text, comment string, braced bool) (bool, string) {
 		case own && found == "," && !trailing(lexemes[index+1:]):
 			since = append(since, found)
 		case strings.HasPrefix(found, "#z"), found == "null", found == ",", found == ":":
+		case !own && found == "?" && keyless(lexemes[index+1:]):
 		case braced && (found == "{" || found == "}"):
 		case found == "---", found == "...", strings.ContainsAny(found[:1], "-?[]{}!&*"):
 			since = append(since, found)
