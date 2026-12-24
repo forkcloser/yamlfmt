@@ -483,10 +483,6 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 			// finds open, the marker's or an empty one. A directive has
 			// ended the document already, and stands between the two.
 			if !first && len(event.directives) == 0 {
-				if emitter.foot_ends_document && !put_break(emitter) {
-					return false
-				}
-
 				if !yaml_emitter_write_indicator(emitter, []byte("..."), true, false, false) {
 					return false
 				}
@@ -494,8 +490,6 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 				if bytes.Contains(emitter.head_comment, []byte("\n\n")) && !put_break(emitter) {
 					return false
 				}
-
-				emitter.foot_ends_document = false
 			}
 
 			if !yaml_emitter_process_head_comment(emitter) {
@@ -512,10 +506,6 @@ func yaml_emitter_emit_document_start(emitter *yaml_emitter_t, event *yaml_event
 
 		if !implicit {
 			if !yaml_emitter_write_indent(emitter) {
-				return false
-			}
-
-			if emitter.foot_ends_document && !put_break(emitter) {
 				return false
 			}
 
@@ -617,9 +607,6 @@ func yaml_emitter_emit_document_end(emitter *yaml_emitter_t, event *yaml_event_t
 	// the document's, read back as either by what follows, and written
 	// alike, adjacent, it comes back the same; separated, it came back as
 	// the document's where the node's was written adjacent.
-	emitter.foot_ends_document = emitter.root_block_mapping && emitter.foot_indent == 0 &&
-		len(emitter.foot_comment) == 0
-
 	if !emitter.keep_chomped && (emitter.root_block_mapping || emitter.leaf_depth > 1) {
 		emitter.foot_indent = 0
 	}
@@ -972,13 +959,23 @@ func yaml_emitter_emit_flow_mapping_value(emitter *yaml_emitter_t, event *yaml_e
 // Expect a block item node.
 func yaml_emitter_emit_block_sequence_item(emitter *yaml_emitter_t, event *yaml_event_t, first bool) bool {
 	if first {
-		if !yaml_emitter_increase_indent(emitter, false, emitter.indentless_block_sequence) {
+		// The sequence that is an explicit key keeps its indent: at the
+		// key's, a comment after its last item is read as the value's.
+		indentless := emitter.indentless_block_sequence &&
+			emitter.states[len(emitter.states)-1] != yaml_EMIT_BLOCK_MAPPING_VALUE_STATE
+
+		if !yaml_emitter_increase_indent(emitter, false, indentless) {
 			return false
 		}
 	}
 
 	if event.typ == yaml_SEQUENCE_END_EVENT {
-		yaml_emitter_hold_ended_foot(emitter)
+		// A null item is no value written as nothing.
+		emitter.empty_value = false
+
+		if !yaml_emitter_hold_ended_foot(emitter) {
+			return false
+		}
 
 		emitter.indent = emitter.indents[len(emitter.indents)-1]
 		emitter.indents = emitter.indents[:len(emitter.indents)-1]
@@ -1039,46 +1036,39 @@ func yaml_emitter_emit_block_sequence_item(emitter *yaml_emitter_t, event *yaml_
 	return true
 }
 
-// yaml_emitter_hold_ended_foot sets aside, at the end of a block collection
-// below the root, the foot comment that came with that end: the
-// collection's own. Left pending, it was written with the foot of the
-// enclosing collection's next entry: after that entry, or after its dash
-// with the entry under it at the dash's column. At the root collection's
-// end what was set aside is pending again, for the document's end.
-func yaml_emitter_hold_ended_foot(emitter *yaml_emitter_t) {
+// yaml_emitter_hold_ended_foot writes, at the end of a block collection,
+// the foot comment set aside before it, the one of its last entry, at the
+// collection's indent, and sets aside the foot comment that came with the
+// end, the collection's own: it stands at the indent of the collection that
+// holds this one, and is written before that one's next entry or at its
+// end. The root collection's stays pending for the document's end.
+func yaml_emitter_hold_ended_foot(emitter *yaml_emitter_t) bool {
+	foot := append([]byte(nil), emitter.foot_comment...)
+	emitter.foot_comment = emitter.foot_comment[:0]
+
+	if !yaml_emitter_process_ended_foot(emitter) {
+		return false
+	}
+
 	if emitter.states[len(emitter.states)-1] == yaml_EMIT_DOCUMENT_END_STATE {
-		if len(emitter.ended_foot) > 0 {
-			// A block of its own before the root's foot, as two foot
-			// comments pending together are.
-			if len(emitter.foot_comment) > 0 {
-				emitter.ended_foot = append(bytes.TrimRight(emitter.ended_foot, "\n"), '\n')
-			}
-
-			emitter.foot_comment = yaml_emitter_join_comments(emitter.ended_foot, emitter.foot_comment)
-			emitter.ended_foot = nil
-		}
-
-		return
+		emitter.foot_comment = foot
+	} else {
+		emitter.ended_foot = foot
 	}
 
-	if len(emitter.foot_comment) > 0 {
-		emitter.ended_foot = yaml_emitter_join_comments(emitter.ended_foot, emitter.foot_comment)
-		emitter.foot_comment = emitter.foot_comment[:0]
-	}
+	return true
 }
 
-// yaml_emitter_process_ended_foot writes, before the next entry of a block
-// collection, the foot comment set aside at the end of a collection nested
-// in the entry before: at the indent of the last line written and next to
-// a foot comment written there, where it reads back as it is written.
+// yaml_emitter_process_ended_foot writes the foot comment set aside at the
+// end of a collection nested in the entry before, at the indent of the
+// collection the emitter is in.
 func yaml_emitter_process_ended_foot(emitter *yaml_emitter_t) bool {
 	if len(emitter.ended_foot) == 0 {
 		return true
 	}
 
-	indent, foot := emitter.indent, emitter.foot_comment
+	foot := emitter.foot_comment
 
-	emitter.indent = emitter.block_leaf_indent
 	emitter.foot_comment = emitter.ended_foot
 	emitter.ended_foot = nil
 	emitter.foot_indent = -1
@@ -1087,7 +1077,6 @@ func yaml_emitter_process_ended_foot(emitter *yaml_emitter_t) bool {
 		return false
 	}
 
-	emitter.indent = indent
 	emitter.foot_comment = foot
 
 	return true
@@ -1134,7 +1123,10 @@ func yaml_emitter_set_head_apart_from_nested(emitter *yaml_emitter_t) bool {
 
 	// After a block scalar with keep chomping the empty line would be the
 	// scalar's content, and the scalar ends with one of its own.
-	if !after_marker && (emitter.keep_chomped || emitter.leaf_depth <= len(emitter.indents)) {
+	// A foot written first stands between the two, with its own empty line
+	// after it.
+	if !after_marker &&
+		(emitter.keep_chomped || emitter.leaf_depth <= len(emitter.indents) || len(emitter.tail_comment) > 0) {
 		return true
 	}
 
@@ -1195,7 +1187,9 @@ func yaml_emitter_emit_block_mapping_key(emitter *yaml_emitter_t, event *yaml_ev
 	}
 
 	if event.typ == yaml_MAPPING_END_EVENT {
-		yaml_emitter_hold_ended_foot(emitter)
+		if !yaml_emitter_hold_ended_foot(emitter) {
+			return false
+		}
 	} else if !yaml_emitter_process_ended_foot(emitter) {
 		return false
 	}
@@ -1467,18 +1461,9 @@ func yaml_emitter_emit_node(emitter *yaml_emitter_t, event *yaml_event_t,
 	}
 }
 
-// yaml_emitter_note_block_leaf records the indent of the line a scalar, an
-// alias or a flow collection is written on in block context.
-func yaml_emitter_note_block_leaf(emitter *yaml_emitter_t) {
-	if emitter.flow_level == 0 {
-		emitter.block_leaf_indent = emitter.indent
-	}
-}
-
 // Expect ALIAS.
 func yaml_emitter_emit_alias(emitter *yaml_emitter_t) bool {
 	emitter.leaf_depth = len(emitter.indents)
-	yaml_emitter_note_block_leaf(emitter)
 	emitter.marker_written = false
 	emitter.explicit_value_open = false
 
@@ -1502,7 +1487,6 @@ func yaml_emitter_emit_alias(emitter *yaml_emitter_t) bool {
 // Expect SCALAR.
 func yaml_emitter_emit_scalar(emitter *yaml_emitter_t, event *yaml_event_t) bool {
 	emitter.leaf_depth = len(emitter.indents)
-	yaml_emitter_note_block_leaf(emitter)
 	emitter.marker_written = false
 	emitter.explicit_value_open = false
 
@@ -1558,8 +1542,6 @@ func yaml_emitter_emit_sequence_start(emitter *yaml_emitter_t, event *yaml_event
 	}
 
 	if !block {
-		yaml_emitter_note_block_leaf(emitter)
-
 		emitter.state = yaml_EMIT_FLOW_SEQUENCE_FIRST_ITEM_STATE
 	}
 
@@ -1624,8 +1606,6 @@ func yaml_emitter_emit_mapping_start(emitter *yaml_emitter_t, event *yaml_event_
 	}
 
 	if !block {
-		yaml_emitter_note_block_leaf(emitter)
-
 		emitter.state = yaml_EMIT_FLOW_MAPPING_FIRST_KEY_STATE
 	}
 
@@ -1925,6 +1905,14 @@ func yaml_emitter_write_scalar(emitter *yaml_emitter_t) bool {
 // Write a head comment.
 func yaml_emitter_process_head_comment(emitter *yaml_emitter_t) bool {
 	if len(emitter.tail_comment) > 0 {
+		// As a foot's inside a flow collection: its blocks are written
+		// with no empty line between.
+		if emitter.flow_level > 0 {
+			for bytes.Contains(emitter.tail_comment, []byte("\n\n")) {
+				emitter.tail_comment = bytes.ReplaceAll(emitter.tail_comment, []byte("\n\n"), []byte("\n"))
+			}
+		}
+
 		if !yaml_emitter_write_comment_indent(emitter, emitter.tail_comment) {
 			return false
 		}
@@ -2029,6 +2017,14 @@ func yaml_emitter_process_line_comment(emitter *yaml_emitter_t) bool {
 func yaml_emitter_process_foot_comment(emitter *yaml_emitter_t) bool {
 	if len(emitter.foot_comment) == 0 {
 		return true
+	}
+
+	// Inside a flow collection an empty line ends an entry's foot where
+	// one is read: the blocks of this one are written with none between.
+	if emitter.flow_level > 0 {
+		for bytes.Contains(emitter.foot_comment, []byte("\n\n")) {
+			emitter.foot_comment = bytes.ReplaceAll(emitter.foot_comment, []byte("\n\n"), []byte("\n"))
+		}
 	}
 
 	if !yaml_emitter_write_comment_indent(emitter, emitter.foot_comment) {

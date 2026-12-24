@@ -358,12 +358,6 @@ func endBefore(head string, empty bool) []string {
 func (f *BasicFormatter) writeEmptyDocument(e *yaml.Encoder, doc *yaml.Node, first bool) error {
 	var lines []string
 
-	// On the line right after a comment that ends the document before, the
-	// marker would make that comment this document's: a line apart.
-	if e.OutsideMarker() {
-		lines = append(lines, "")
-	}
-
 	if !first {
 		lines = append(lines, endBefore(doc.HeadComment, true)...)
 	}

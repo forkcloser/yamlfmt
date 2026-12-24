@@ -43,6 +43,10 @@ func yaml_insert_token(parser *yaml_parser_t, pos int, token *yaml_token_t) {
 	parser.tokens = append(parser.tokens, *token)
 
 	if pos < 0 {
+		if token.typ != yaml_TAG_TOKEN && token.typ != yaml_ANCHOR_TOKEN {
+			parser.indicator = token.typ
+		}
+
 		return
 	}
 

@@ -5,16 +5,19 @@ package basic_test
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+
+	"go.yaml.in/yaml/v4"
 )
 
 // knownPlacesFile lists the places that fail, one a line: the
@@ -45,6 +48,9 @@ func placeBases() []string {
 		"a:\n  !t\n  b: c\nd: e\n",
 		"a: !t\n  b: c\nd: e\n",
 		"? a\n: b\n? - c\n: d\n",
+		"? a: b\n: c\nd: e\n",
+		"- a\n-\n- b\n",
+		"a:\n  -\n  - b\nc: d\n",
 		"a:\nb: c\n",
 		"a: 'b'\nc: \"d\"\n",
 		"%YAML 1.2\n---\na: b\n",
@@ -168,7 +174,7 @@ func isContent(line string) bool {
 // column of a collection that is open there: under a key whose value
 // starts on a later line, the value's column; anywhere else, a column
 // from that of the content after it to that of the collection the content
-// before it is in.
+// before it is in, and no deeper than a comment between that content and it.
 func atALevel(document string) bool {
 	lines := strings.Split(strings.TrimSuffix(document, "\n"), "\n")
 
@@ -179,13 +185,28 @@ func atALevel(document string) bool {
 
 		low, high, underKey := 0, 0, false
 
+		// closed is the column of the comment before it that stands the
+		// least deep: the collections past it have ended.
+		closed := -1
+
 		for before := at - 1; before >= 0; before-- {
 			if isContent(lines[before]) {
 				high = levelOf(lines[before])
-				underKey = strings.HasSuffix(strings.TrimRight(lines[before], " "), ":")
+				underKey = strings.HasSuffix(
+					strings.TrimRight(properties.ReplaceAllString(lines[before], ""), " "),
+					":",
+				)
 
 				break
 			}
+
+			if isComment(lines[before]) && (closed < 0 || indentOf(lines[before]) < closed) {
+				closed = indentOf(lines[before])
+			}
+		}
+
+		if closed >= 0 {
+			high = min(high, closed)
 		}
 
 		if after := slices.IndexFunc(lines[at+1:], isContent); after >= 0 {
@@ -210,8 +231,14 @@ func atALevel(document string) bool {
 	return true
 }
 
-// withoutEmptyLines is the text's lines that are not empty.
+var padding = regexp.MustCompile(`(\S) +#z`)
+
+// withoutEmptyLines is the text's lines that are not empty, a comment at
+// the end of a line one space after the content: how far it is written is
+// an option's.
 func withoutEmptyLines(text string) []string {
+	text = padding.ReplaceAllString(text, "$1 #z")
+
 	return slices.DeleteFunc(strings.Split(text, "\n"), func(line string) bool {
 		return strings.TrimSpace(line) == ""
 	})
@@ -224,11 +251,60 @@ var (
 
 // words is the comments and the words of the content in the order they are
 // written, less quotes, tags and anchors: a tag or an anchor on a line of
-// its own is written on its key's line.
+// its own is written on its key's line. Less the nulls too: one written as
+// nothing in a block collection is a word in a flow one.
 func words(text string) []string {
 	text = strings.NewReplacer("'", "", `"`, "").Replace(text)
 
-	return word.FindAllString(properties.ReplaceAllString(text, ""), -1)
+	return slices.DeleteFunc(word.FindAllString(properties.ReplaceAllString(text, ""), -1), func(found string) bool {
+		return found == "null"
+	})
+}
+
+// oracleNodes is the oracle's reading of every document in the bytes as nodes,
+// each one's kind, tag, value and anchor, without its comments, its style
+// or its place: a key that is a collection is a node, and no Go value.
+func oracleNodes(data []byte) (string, error) {
+	var (
+		text  strings.Builder
+		write func(node *yaml.Node)
+	)
+
+	write = func(node *yaml.Node) {
+		text.WriteString(strconv.Itoa(int(node.Kind)))
+		text.WriteString(strconv.Quote(node.ShortTag()))
+
+		// A null is written as nothing, or as a word.
+		if node.ShortTag() != "!!null" {
+			text.WriteString(strconv.Quote(node.Value))
+		}
+
+		text.WriteString(strconv.Quote(node.Anchor))
+		text.WriteString("(")
+
+		for _, child := range node.Content {
+			write(child)
+		}
+
+		text.WriteString(")")
+	}
+
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+
+	for {
+		var document yaml.Node
+
+		err := dec.Decode(&document)
+		if errors.Is(err, io.EOF) {
+			return text.String(), nil
+		}
+
+		if err != nil {
+			return "", err
+		}
+
+		write(&document)
+	}
 }
 
 // placeFailures is what fails of the document, base with comments in it,
@@ -238,13 +314,13 @@ func placeFailures(f interface {
 	Format(input []byte) ([]byte, error)
 }, base, document string, fixed bool,
 ) []string {
-	want, err := decode([]byte(base))
+	want, err := oracleNodes([]byte(base))
 	if err != nil {
 		return nil
 	}
 
-	read, err := decode([]byte(document))
-	if err != nil || !reflect.DeepEqual(read, want) {
+	read, err := oracleNodes([]byte(document))
+	if err != nil || read != want {
 		return nil
 	}
 
@@ -255,8 +331,8 @@ func placeFailures(f interface {
 
 	var failures []string
 
-	read, err = decode(out)
-	if err != nil || !reflect.DeepEqual(read, want) {
+	read, err = oracleNodes(out)
+	if err != nil || read != want {
 		failures = append(failures, "value")
 	}
 

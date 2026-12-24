@@ -25,13 +25,13 @@ func TestContractALaterDocumentsHeadCommentStaysIts(t *testing.T) {
 		"a: |+\n    t\n\n...\n# c\n---\nb: 1\n",
 		// A comment of the first document's last key, and of the document,
 		// before the end marker.
-		"a: 1\n# f\n\n...\n# c\n---\nb: 1\n",
+		"a: 1\n# f\n...\n# c\n---\nb: 1\n",
 		"a: 1\n\n# f\n...\n# c\n---\nb: 1\n",
 		// What comes before an empty line in a comment that starts right
 		// after the end marker is the first document's foot too: an
 		// empty line after the marker keeps the comment whole.
 		"a: 1\n...\n\n# c\n\n# d\n---\nb: 1\n",
-		"a: 1\n# f\n\n...\n\n# c\n\n# d\n---\nb: 1\n",
+		"a: 1\n# f\n...\n\n# c\n\n# d\n---\nb: 1\n",
 		// A directive ends the first document, and stands before the
 		// comment: no second end marker.
 		"a: 1\n...\n%YAML 1.2\n# c\n---\nb: 1\n",
@@ -50,8 +50,10 @@ func TestContractALaterDocumentsHeadCommentStaysIts(t *testing.T) {
 
 	// An empty line before or after a comment with none in it is not kept.
 	for in, want := range map[string]string{
-		"a: 1\n...\n\n# c\n---\nb: 1\n":   "a: 1\n...\n# c\n---\nb: 1\n",
-		"a: 1\n...\n\n# c\n\n---\nb: 1\n": "a: 1\n...\n# c\n---\nb: 1\n",
+		"a: 1\n...\n\n# c\n---\nb: 1\n": "a: 1\n...\n# c\n---\nb: 1\n",
+		// Nor is the one between the last key's comment and the marker.
+		"a: 1\n# f\n\n...\n# c\n---\nb: 1\n": "a: 1\n# f\n...\n# c\n---\nb: 1\n",
+		"a: 1\n...\n\n# c\n\n---\nb: 1\n":    "a: 1\n...\n# c\n---\nb: 1\n",
 	} {
 		if got := rewritten(t, in); got != want {
 			t.Errorf("%q was written as %q, want %q", in, got, want)

@@ -259,10 +259,10 @@ func TestContractRetainLineBreaksKeepsTheEmptyLinesBetweenTokens(t *testing.T) {
 		{"a: 1\n---\n\n---\nb: 2\n", "a: 1\n---\n\n---\nb: 2\n", "a: 1\n---\n\n---\nb: 2\n"},
 		{"---\n\n\n---\n\n\nb: 1\n", "---\n\n\n---\n\n\nb: 1\n", "---\n\n---\n\nb: 1\n"},
 		{"a: 1\n\n...\n\n---\nb: 2\n", "a: 1\n\n...\n\n---\nb: 2\n", "a: 1\n\n...\n\n---\nb: 2\n"},
-		{"---\n\n---\n\n", "---\n\n\n---\n", "---\n\n---\n"},
+		{"---\n\n---\n\n", "---\n\n---\n\n", "---\n\n---\n\n"},
 		{"--- # c\n\n\na: 1\n", "# c\n\n\na: 1\n", "# c\n\na: 1\n"},
 		{"a: 1\n--- # c\n\nb: 2\n", "a: 1\n---\n# c\n\nb: 2\n", "a: 1\n---\n# c\n\nb: 2\n"},
-		{"a: 1\n\n---\n\n", "a: 1\n\n\n---\n", "a: 1\n\n---\n"},
+		{"a: 1\n\n---\n\n", "a: 1\n\n---\n\n", "a: 1\n\n---\n\n"},
 		// A line of blanks, and the other breaks.
 		{"a: 1\n  \n \t\nb: 2\n", "a: 1\n\n\nb: 2\n", "a: 1\n\nb: 2\n"},
 		{"a: 1\r\n\r\n\r\nb: 2\r\n", "a: 1\n\n\nb: 2\n", "a: 1\n\nb: 2\n"},
@@ -559,8 +559,10 @@ func TestContractRetainLineBreaksLeavesACommentSetApartAtItsColumn(t *testing.T)
 }
 
 // TestContractRetainLineBreaksMovesNoCommentWhereNoLineIsEmpty: a document
-// with no empty line is written as it is without the options: retaining
-// lines moves no comment that no empty line sets apart.
+// with no empty line is written as it is without the options, less the
+// empty line that sets a comment apart from a nested block there: retaining
+// lines moves no comment that no empty line sets apart, and writes no empty
+// line that was not read.
 func TestContractRetainLineBreaksMovesNoCommentWhereNoLineIsEmpty(t *testing.T) {
 	t.Parallel()
 
@@ -576,9 +578,11 @@ func TestContractRetainLineBreaksMovesNoCommentWhereNoLineIsEmpty(t *testing.T) 
 		"a:\n  - b: 1\n# x\n  - c\n",
 	} {
 		want, err := plain.Format([]byte(in))
-		if err != nil || bytes.Contains(want, []byte("\n\n")) {
+		if err != nil {
 			t.Fatalf("%q was written as %q (%v)", in, want, err)
 		}
+
+		want = bytes.ReplaceAll(want, []byte("\n\n"), []byte("\n"))
 
 		for _, option := range []string{"retain_line_breaks", "retain_line_breaks_single"} {
 			out, err := formatter(t, map[string]any{option: true}).Format([]byte(in))

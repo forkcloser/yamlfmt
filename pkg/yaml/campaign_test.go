@@ -81,9 +81,9 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"nested empty value after a value, its comment, then a sibling", "a:\n  b: 1\n  c:\n  # d\ne: 2\n", false, "a:\n    b: 1\n    c:\n    # d\ne: 2\n"},
 		{"nested explicit null key, its comment, then a sibling", "a:\n  ?\n  # c\nd: 1\n", false, "a:\n    null:\n    # c\nd: 1\n"},
 		{"inline value's head comment in a nested mapping, then a sibling", "a:\n  0: #\n  #\n   0\nd: 1\n", false, "a:\n    0: #\n        #\n        0\nd: 1\n"},
-		// The same with nothing after the mapping, and after the key's own
-		// foot: the head stays over its value, and the foot follows it.
-		{"inline value's head after the key's foot in a nested mapping", "- 0: \n#\n #\n  >\n", false, "- 0:\n    #\n    \"\"\n  #\n"},
+		// The same with nothing after the mapping, and two comments at two
+		// columns before the value: both stay over it, in their order.
+		{"inline value's two head comments at two columns in a nested mapping", "- 0: \n#\n #\n  >\n", false, "- 0:\n    #\n    #\n    \"\"\n"},
 		// A head of several blocks stays whole over its value.
 		{"inline value's two head blocks in a nested mapping", "- 0: \n\n#\n\n#\n  >\n", false, "- 0:\n    #\n\n    #\n    \"\"\n"},
 		// A comment on a bare dash with no entry after it in its sequence
@@ -94,19 +94,20 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"comment on a bare dash ending a nested sequence under a key", "k:\n  - a\n  - # c\n", false, "k:\n    - a\n    # c\n    -\n"},
 		{"comment on a bare dash ending a root sequence", "- a\n- # c\n", false, "- a\n# c\n-\n"},
 		// A comment after an item whose mapping's last value is a nested
-		// block goes down to that block's last leaf, written at its indent,
-		// as the next pass reads a comment adjacent to the leaf.
-		{"comment at the key's column after an indentless null item", "- 0:\n  -\n #\n-\n", false, "- 0:\n    -\n  #\n-\n"},
-		{"comment below the key after an indentless item", "- 0:\n  - 0\n#\n\n-\n", false, "- 0:\n    - 0\n    #\n-\n"},
+		// block stands in the collection that starts at or before its
+		// column, here the outer sequence: it heads the next item, or with
+		// an empty line after it follows the item before.
+		{"comment before the key's column after an indentless null item", "- 0:\n  -\n #\n-\n", false, "- 0:\n    -\n\n#\n-\n"},
+		{"comment at no indent after an indentless item, then an empty line", "- 0:\n  - 0\n#\n\n-\n", false, "- 0:\n    - 0\n#\n\n-\n"},
 		// A comment at a key's column after its nested sequence, before a
 		// sibling key, is the key's foot, set apart from the block.
 		{"comment at the key's column after a nested item", "k:\n  - a\n# c\nj: 1\n", false, "k:\n    - a\n\n# c\nj: 1\n"},
-		// A block after an empty line is no foot of the data before it,
-		// even dedented: it heads what follows, set apart from the block.
-		// Glued to the data it was the nested key's or item's foot.
-		{"block after an empty line, dedented, before a sibling key", "a:\n  b: 1\n\n  # c\nd: 2\n", false, "a:\n    b: 1\n\n# c\nd: 2\n"},
-		{"block after an empty line, dedented, before a sibling key of a sequence", "k:\n  - a\n\n  # c\nj: 1\n", false, "k:\n    - a\n\n# c\nj: 1\n"},
-		{"block after an empty line, dedented, before a sibling item", "- 0:\n    - 1\n\n  # c\n- 2\n", false, "- 0:\n    - 1\n\n# c\n- 2\n"},
+		// A block after an empty line stands where its column puts it, as
+		// one with no empty line before it: at the column of the nested
+		// collection, it closes with that collection.
+		{"block after an empty line, at the nested column, before a sibling key", "a:\n  b: 1\n\n  # c\nd: 2\n", false, "a:\n    b: 1\n    # c\nd: 2\n"},
+		{"block after an empty line, at the nested column, before a sibling key of a sequence", "k:\n  - a\n\n  # c\nj: 1\n", false, "k:\n    - a\n    # c\nj: 1\n"},
+		{"block after an empty line, at the nested column, before a sibling item", "- 0:\n    - 1\n\n  # c\n- 2\n", false, "- 0:\n    - 1\n  # c\n- 2\n"},
 		// A flow mapping's own foot comment is written after the closing
 		// brace and takes no comma, where a comma put a comment inside the
 		// mapping on a line of its own.
@@ -145,7 +146,7 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		// A comment at the items' indent after an item that is a mapping
 		// heads the next item, set apart from the mapping by an empty line.
 		{"comment between two single-key items", "- 0:\n#\n- 0:\n", false, "- 0:\n\n#\n- 0:\n"},
-		{"foot after a last item that is a mapping", "- a: 1\n#\n", false, "- a: 1\n  #\n"},
+		{"foot after a last item that is a mapping", "- a: 1\n#\n", false, "- a: 1\n#\n"},
 		// The same in an indentless sequence, whose null items took no
 		// comments and lost them with the enclosing mapping's end.
 		{"comment between two null items in an indentless sequence", "k:\n-\n#1\n-\n", false, "k:\n    -\n    #1\n    -\n"},
