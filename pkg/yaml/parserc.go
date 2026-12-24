@@ -1800,14 +1800,21 @@ func yaml_parser_parse_node_content(parser *yaml_parser_t, event *yaml_event_t, 
 		// head became the document's foot and the line comment the
 		// enclosing mapping's, which is not written.
 		yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
-		yaml_parser_take_properties_line_comment(parser, event, true, start_mark.line)
+
+		if !yaml_parser_closes_on(token, start_mark.line) {
+			yaml_parser_take_properties_line_comment(parser, event, true, start_mark.line)
+		}
 
 		// Properties on two lines are written back on one, which carries
 		// one comment: the second line's follows the first line's on it.
-		if len(event.line_comment) == 0 {
+		switch {
+		case yaml_parser_closes_on(token, properties_line):
+		case len(event.line_comment) == 0:
 			yaml_parser_take_properties_line_comment(parser, event, true, properties_line)
-		} else if second, _ := yaml_parser_take_first_line_comment(parser, properties_line); len(second) > 0 {
-			event.line_comment = append(append(event.line_comment, ' '), second...)
+		default:
+			if second, _ := yaml_parser_take_first_line_comment(parser, properties_line); len(second) > 0 {
+				event.line_comment = append(append(event.line_comment, ' '), second...)
+			}
 		}
 
 		if !block {
@@ -2392,9 +2399,20 @@ func yaml_parser_process_empty_flow_key(
 	}
 
 	yaml_parser_take_prior_head_comment(parser, event, prior_head_len)
-	yaml_parser_take_properties_line_comment(parser, event, true, parser.key_line)
+
+	if !yaml_parser_closes_on(token, parser.key_line) {
+		yaml_parser_take_properties_line_comment(parser, event, true, parser.key_line)
+	}
 
 	return true
+}
+
+// yaml_parser_closes_on is whether token, the one after an empty node, is
+// a closing bracket on line: the comment at the end of that line stands
+// after the bracket and is the collection's, not the node's.
+func yaml_parser_closes_on(token *yaml_token_t, line int) bool {
+	return (token.typ == yaml_FLOW_SEQUENCE_END_TOKEN || token.typ == yaml_FLOW_MAPPING_END_TOKEN) &&
+		token.start_mark.line == line
 }
 
 // Parse the productions:
