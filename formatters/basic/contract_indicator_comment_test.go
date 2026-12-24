@@ -31,7 +31,10 @@ import (
 // of its own before the entry, after the entry's head comment and before
 // the comments that were under it. The comment of the line of a block
 // sequence's anchor or tag, which has no line in the flow form, follows
-// them.
+// them. In a flow mapping the value indicator is written on its key's
+// line, and the comment of its line stays at the end of it, unless the key
+// has a comment of its own there, one stood before the indicator, or the
+// key is written after a question mark, whose line is the key's.
 func TestContractACommentOnAnIndicatorsLineStaysOnIt(t *testing.T) {
 	t.Parallel()
 
@@ -246,6 +249,13 @@ func TestContractACommentOnAnIndicatorsLineStaysOnIt(t *testing.T) {
 		{flow, "? a\n#h\n: #c\nb: c\n", "? a\n#h\n: #c\nb: c\n"},
 		{flow, "k:\n  ? a\n  #h\n  : #c\n", "k:\n  ? a\n  #h\n  : #c\n"},
 		{flow, "- ? a\n  #h\n  : #c\n- b\n", "[{a:\n    #h\n    null, #c\n  }, b]\n"},
+		{flow, "- ? k\n  : #c\n    v\n", "[{k: #c\n    v}]\n"},
+		{flow, "- ? k\n  : #c\n    #d\n    v\n", "[{k: #c\n    #d\n    v}]\n"},
+		{flow, "- ? k\n  : #c\n    [v]\n", "[{k: #c\n    [v]}]\n"},
+		{flow, "- ? k\n  :\n    #d\n    v\n", "[{k:\n    #d\n    v}]\n"},
+		{flow, "- ? k\n  #h\n  : #c\n    v\n", "[{k:\n    #h\n    #c\n    v}]\n"},
+		{flow, "- ? k #k\n  : #c\n    v\n", "[{k: #k\n    #c\n    v}]\n"},
+		{flow, "- ? [a]\n  : #c\n    v\n", "[{? [a] :\n    #c\n    v}]\n"},
 
 		{block, "- #c\n  a\n- b\n", "- #c\n  a\n- b\n"},
 		{block, "- #c\n  [a]\n", "- #c\n  - a\n"},

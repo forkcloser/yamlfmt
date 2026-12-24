@@ -41,6 +41,10 @@ func headsAndFoots(t *testing.T, in string) map[string]string {
 			found[path+" properties"] = node.PropertiesComment
 		}
 
+		if node.OpenComment != "" {
+			found[path+" open"] = node.OpenComment
+		}
+
 		if node.FootComment != "" {
 			found[path+" foot"] = node.FootComment
 		}
@@ -69,9 +73,11 @@ func headsAndFoots(t *testing.T, in string) map[string]string {
 // whatever their columns, and nothing's foot: its head comment, or under a
 // dash or the question mark of a key the lines of its IndicatorComment
 // after the first, or under a tag or an anchor the lines of its
-// PropertiesComment after the first. The first of two blocks was the content's foot, read
-// after the block that followed it, and before a flow collection or after
-// an opening bracket it was on no node.
+// PropertiesComment after the first, or under the opening bracket of a
+// flow collection the lines of the collection's OpenComment after the
+// first. The first of two blocks was the content's foot, read after the
+// block that followed it, and before a flow collection or after an opening
+// bracket it was on no node.
 func TestContractCommentsBeforeAwaitedContentAreItsHead(t *testing.T) {
 	t.Parallel()
 
@@ -88,9 +94,9 @@ func TestContractCommentsBeforeAwaitedContentAreItsHead(t *testing.T) {
 		"&a\n# m\n\n# n\n[v]\n":                   {" properties": "\n# m\n\n# n"},
 		"!t\n# m\n\n# n\n---x\n":                  {" properties": "\n# m\n\n# n"},
 		"!t\n# m\n\n# n\n ---\n":                  {" properties": "\n# m\n\n# n"},
-		"[\n# m\n\n# n\nv]\n":                     {"/- head": "# m\n\n# n"},
-		"{\n# m\n\n# n\nk: v}\n":                  {"/k? head": "# m\n\n# n"},
-		"- [\n  # m\n\n  # n\n  v]\n":             {"/-/- head": "# m\n\n# n"},
+		"[\n# m\n\n# n\nv]\n":                     {" open": "\n# m\n\n# n"},
+		"{\n# m\n\n# n\nk: v}\n":                  {" open": "\n# m\n\n# n"},
+		"- [\n  # m\n\n  # n\n  v]\n":             {"/- open": "\n# m\n\n# n"},
 		"k: !t\n  # m\n\n  # n\n  v\nj: 1\n":      {"/k properties": "\n# m\n\n# n"},
 		"k: &a\n  # m\n\n  # n\n  [v]\n":          {"/k properties": "\n# m\n\n# n"},
 		"- -\n    # m\n\n    # n\n    v\n  - c\n": {"/-/- indicator": "\n# m\n\n# n"},

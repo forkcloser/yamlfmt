@@ -648,6 +648,39 @@ type Node struct {
 	// does for LineComment. Zero when unknown.
 	PropertiesCommentColumn int
 
+	// OpenComment holds the comments between the bracket that opens a flow
+	// collection, a sequence's or a mapping's, and what follows it: the
+	// collection's first entry, or its closing bracket.
+	//
+	// Its first line is the comment at the end of the opening bracket's
+	// line, and is empty when there is none. Each line after it is a
+	// comment on a line of its own between the bracket and what follows
+	// it, written at the indent of the entries: "[ #c", "  a ]" is read as
+	// "#c"; "[", "  #c", "]" as "\n#c"; "[ #c", "  #d", "  a ]" as
+	// "#c\n#d". They are the collection's whether it has entries or not:
+	// its first entry has a HeadComment only when it is given one. An
+	// empty line between two of the comments is one more line break,
+	// where empty lines are not retained: "[ #c", "", "  #d", "  a ]" is
+	// read as "#c\n\n#d".
+	//
+	// A collection with one is written as its opening bracket, the
+	// comment, then its entries from the line under the comment's last,
+	// or with no entry its closing bracket on that line; one that is a
+	// key is written as an explicit key. What its first entry has before
+	// it, a HeadComment and the comments written with it, stands between
+	// the bracket and that entry: it is written as more lines of this
+	// comment, after its own, and is read back as this comment. A
+	// collection written in block style has no bracket: its lines are
+	// written before its first entry, each on a line of its own, with
+	// that entry's HeadComment and before it. Those of a node that is no
+	// collection are written before the node, after its HeadComment.
+	OpenComment string
+
+	// OpenCommentColumn holds the source column (0-based) of the '#' of the
+	// first line of OpenComment, as LineCommentColumn does for LineComment.
+	// Zero when unknown.
+	OpenCommentColumn int
+
 	// FootComment holds any comments following the node and before empty lines.
 	FootComment string
 
@@ -694,6 +727,8 @@ func (n *Node) IsZero() bool {
 		n.IndicatorComment == "" &&
 		n.PropertiesComment == "" &&
 		n.PropertiesCommentColumn == 0 &&
+		n.OpenComment == "" &&
+		n.OpenCommentColumn == 0 &&
 		n.FootComment == "" &&
 		n.Line == 0 &&
 		n.Column == 0 &&

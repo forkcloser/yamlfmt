@@ -263,6 +263,15 @@ type yaml_token_t struct {
 
 	// The version directive major/minor (for yaml_VERSION_DIRECTIVE_TOKEN).
 	major, minor int8
+
+	// open_comment is the comments between the bracket that opens a flow
+	// collection and the token after it (for yaml_FLOW_SEQUENCE_START_TOKEN
+	// and yaml_FLOW_MAPPING_START_TOKEN): its first line the one at the end
+	// of the bracket's line, empty when there is none, the others those on
+	// lines of their own under it. open_comment_column is the source column
+	// of the '#' of that first line.
+	open_comment        []byte
+	open_comment_column int
 }
 
 // Whether the token is a directive's.
@@ -350,6 +359,15 @@ type yaml_event_t struct {
 	// of that first line, as line_comment_column is of line_comment.
 	properties_comment        []byte
 	properties_comment_column int
+
+	// open_comment is the comments between the bracket that opens the flow
+	// collection the event starts and the token after it: its first line
+	// the one at the end of the bracket's line, empty when there is none,
+	// the others those on lines of their own under it. open_comment_column
+	// is the source column of the '#' of that first line, as
+	// line_comment_column is of line_comment.
+	open_comment        []byte
+	open_comment_column int
 
 	// line_comment_column is the source column of the '#' of line_comment,
 	// carried so the emitter can restore manual comment alignment (see
@@ -906,6 +924,12 @@ type yaml_emitter_t struct {
 	// the source column of its first line.
 	properties_comment        []byte
 	properties_comment_column int
+
+	// open_comment is the comments after the opening bracket of the flow
+	// collection that starts, until its first item's state writes that
+	// bracket, and open_comment_column the source column of its first line.
+	open_comment        []byte
+	open_comment_column int
 
 	// explicit_key_comments holds the line comment of each explicit key
 	// being written, the innermost last: a key that is a collection has

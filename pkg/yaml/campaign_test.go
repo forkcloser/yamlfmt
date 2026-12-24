@@ -164,7 +164,9 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		{"empty mapping key with a line comment", "{}: #", false, "{}: #\n"},
 		{"empty sequence key with a line comment", "[]: #x", false, "[]: #x\n"},
 		{"explicit empty sequence key with a line comment", "? []  #", false, "[]: #\n"},
-		{"comment inside an empty sequence that is a flow key", "{[#\n]}", false, "{[]: #\n    null}\n"},
+		// Inside the brackets it stays inside them, and the key takes a
+		// question mark: a simple key is on one line.
+		{"comment inside an empty sequence that is a flow key", "{[#\n]}", false, "{? [ #\n    ] : null}\n"},
 		// The `?` line's comment stays on it, over a key whose node starts
 		// on the next line; joined to the node's own line comment it came
 		// back as a foot.

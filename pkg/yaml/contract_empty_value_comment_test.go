@@ -31,7 +31,7 @@ func TestContractACommentBeforeAnEmptyValueIsItsEntrysFoot(t *testing.T) {
 		"?\n# m\n\n# o\n:\nb: 2\n":          "[8  # m\n# o]",
 		"? a\n\n# m\n\n# o\n:\nb: 2\n":      "[8 a # m\n# o]",
 		"{a\n\n# m\n\n# o\n:}\n":            "[8 a # m\n# o]",
-		"{\n\n# m\n\n# o\n:}\n":             "[8  # m\n# o]",
+		"{\n\n# m\n\n# o\n:}\n":             "",
 		// A value with content, and a comment after the indicator.
 		"? a\n# m\n: 1\n":   "",
 		"{a\n# m\n: 1}\n":   "",
@@ -76,7 +76,7 @@ func TestContractACommentBeforeAnEmptyValueIsWritten(t *testing.T) {
 		"? a\n\n# m\n\n# o\n:\nb: 2\n":             "a:\n# m\n# o\n\nb: 2\n",
 		"- ? a\n\n  # m\n\n  # o\n  :\n- x\n":      "- a:\n  # m\n  # o\n- x\n",
 		"k:\n  ? a\n\n  # m\n\n  # o\n  :\nb: 2\n": "k:\n  a:\n  # m\n  # o\nb: 2\n",
-		"{\n\n# m\n\n# o\n:}\n":                    "{null: null,\n  # m\n  # o\n}\n",
+		"{\n\n# m\n\n# o\n:}\n":                    "{\n  # m\n\n  # o\n  null: null}\n",
 		"[{a\n\n# m\n\n# o\n:}, b]\n":              "[{a: null,\n    # m\n    # o\n  }, b]\n",
 		"? a\n# m\n: 1\n":                          "a:\n  # m\n  1\n",
 		"a:\n# n\nb: 1\n":                          "a:\n# n\nb: 1\n",

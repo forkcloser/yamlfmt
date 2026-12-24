@@ -609,6 +609,12 @@ func yaml_emitter_emit_document_content(emitter *yaml_emitter_t, event *yaml_eve
 			!yaml_emitter_check_empty_mapping(emitter)
 	plain := len(event.anchor) == 0 && (len(event.tag) == 0 || event.implicit)
 
+	// Those after the bracket the collection is written without stand
+	// there too, after its head comment.
+	if block {
+		yaml_emitter_head_open_comment(emitter, event)
+	}
+
 	// So is the collection's own head comment: written here it stood at
 	// no indent over entries that are indented, and read back as theirs.
 	if block && plain && len(emitter.head_comment) > 0 {
@@ -772,6 +778,10 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 		}
 
 		emitter.flow_level++
+
+		if !yaml_emitter_process_open_comment(emitter, event) {
+			return false
+		}
 	}
 
 	if event.typ == yaml_SEQUENCE_END_EVENT {
@@ -877,6 +887,10 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		}
 
 		emitter.flow_level++
+
+		if !yaml_emitter_process_open_comment(emitter, event) {
+			return false
+		}
 	}
 
 	if event.typ == yaml_MAPPING_END_EVENT {
@@ -1531,6 +1545,10 @@ func yaml_emitter_process_indicator_comment(emitter *yaml_emitter_t, event *yaml
 	// indicator's stand where that entry's head comment does, and are
 	// written with it, by its writer.
 	if block && len(emitter.anchor_data.anchor)+len(emitter.tag_data.handle)+len(emitter.tag_data.suffix) == 0 {
+		// Those after the bracket the collection is written without
+		// follow them.
+		yaml_emitter_head_open_comment(emitter, event)
+
 		line, under, _ := bytes.Cut(comment, []byte{'\n'})
 
 		if rest := bytes.TrimLeft(under, "\n"); len(rest) > 0 {
@@ -1910,6 +1928,25 @@ func yaml_emitter_emit_scalar(emitter *yaml_emitter_t, event *yaml_event_t) bool
 
 	emitter.empty_value = len(event.value) == 0 && emitter.scalar_data.style == yaml_PLAIN_SCALAR_STYLE
 
+	// A key's properties comment of more than one line, which no line
+	// comment holds, stands between its properties and its content: written
+	// as nothing, the key would have no content after it. A null is written
+	// as the word, any other value in quotes.
+	if emitter.empty_value && len(emitter.properties_comment) > 0 {
+		emitter.empty_value = false
+
+		if len(emitter.tag_data.handle)+len(emitter.tag_data.suffix) == 0 {
+			if !yaml_emitter_analyze_scalar(emitter, []byte("null")) {
+				return false
+			}
+		} else {
+			emitter.scalar_data.style = yaml_SINGLE_QUOTED_SCALAR_STYLE
+			if emitter.quote_style == yaml_DOUBLE_QUOTED_SCALAR_STYLE {
+				emitter.scalar_data.style = yaml_DOUBLE_QUOTED_SCALAR_STYLE
+			}
+		}
+	}
+
 	if !yaml_emitter_process_anchor(emitter) {
 		return false
 	}
@@ -1959,6 +1996,8 @@ func yaml_emitter_emit_sequence_start(emitter *yaml_emitter_t, event *yaml_event
 		return false
 	}
 
+	yaml_emitter_take_open_comment(emitter, event, block)
+
 	if !yaml_emitter_process_properties_comment(emitter, block, false) {
 		return false
 	}
@@ -1969,6 +2008,82 @@ func yaml_emitter_emit_sequence_start(emitter *yaml_emitter_t, event *yaml_event
 	}
 
 	return true
+}
+
+// yaml_emitter_take_open_comment keeps the comments after the opening
+// bracket of the collection event starts for the state that writes the
+// bracket. A block collection has no bracket: its first entry heads them.
+func yaml_emitter_take_open_comment(emitter *yaml_emitter_t, event *yaml_event_t, block bool) {
+	emitter.open_comment, emitter.open_comment_column = nil, 0
+
+	if block {
+		yaml_emitter_head_open_comment(emitter, event)
+
+		return
+	}
+
+	emitter.open_comment, emitter.open_comment_column = event.open_comment, event.open_comment_column
+}
+
+// yaml_emitter_head_open_comment gives the first entry of the block
+// collection event starts the comments after the collection's opening
+// bracket, which is not written: they stand where that entry's head comment
+// does, before it, each on a line of its own, and are written with it, by
+// its writer. Once: the lines of the collection's other comments that stand
+// there go before them, and are added after this.
+func yaml_emitter_head_open_comment(emitter *yaml_emitter_t, event *yaml_event_t) {
+	lines := bytes.Trim(event.open_comment, "\n")
+	event.open_comment = nil
+
+	if len(lines) == 0 {
+		return
+	}
+
+	entry := &emitter.events[emitter.events_head+1]
+	entry.head_comment = yaml_emitter_join_comments(append([]byte{}, lines...), entry.head_comment)
+}
+
+// yaml_emitter_process_open_comment writes the comments after the opening
+// bracket just written, before event: the first line at the end of the
+// bracket's line, the others under it at the indent of the entries, which
+// start on the line under the last, as the closing bracket does when there
+// is no entry. The lines between the bracket and the first entry have this
+// one writer: the comments pending for that entry are written here, after
+// the collection's own, and so are those a mapping with no entry writes
+// before its closing brace.
+func yaml_emitter_process_open_comment(emitter *yaml_emitter_t, event *yaml_event_t) bool {
+	comment, column := emitter.open_comment, emitter.open_comment_column
+	emitter.open_comment, emitter.open_comment_column = nil, 0
+
+	// No empty line is read back after a line with no comment, nor before
+	// what follows the comments.
+	comment = bytes.TrimRight(comment, "\n")
+	for bytes.HasPrefix(comment, []byte("\n\n")) {
+		comment = comment[1:]
+	}
+
+	if len(emitter.head_comment) > 0 && event.typ != yaml_SEQUENCE_END_EVENT {
+		comment = append(append(append([]byte{}, comment...), '\n'), emitter.head_comment...)
+		emitter.head_comment = nil
+	}
+
+	if len(comment) == 0 {
+		return true
+	}
+
+	if comment[0] != '\n' {
+		// The bracket counts as white space, for the entry written next
+		// to it.
+		emitter.whitespace = false
+
+		if !yaml_emitter_pad_line_comment(emitter, column) {
+			return false
+		}
+	}
+
+	emitter.whitespace = true
+
+	return yaml_emitter_write_comment(emitter, comment)
 }
 
 // yaml_emitter_indent_properties_line indents a block collection's anchor
@@ -2105,6 +2220,17 @@ func yaml_emitter_process_properties_comment(emitter *yaml_emitter_t, block, not
 	return true
 }
 
+// yaml_emitter_explicit_key_comment is whether event, a block mapping's key,
+// has a properties comment of more than one line: the line of a simple key
+// ends with its value indicator, and holds one.
+func yaml_emitter_explicit_key_comment(emitter *yaml_emitter_t, event *yaml_event_t) bool {
+	if emitter.state != yaml_EMIT_BLOCK_MAPPING_FIRST_KEY_STATE && emitter.state != yaml_EMIT_BLOCK_MAPPING_KEY_STATE {
+		return false
+	}
+
+	return bytes.Contains(bytes.Trim(event.properties_comment, "\n"), []byte{'\n'})
+}
+
 // yaml_emitter_join_properties_comment_to_line makes comment, that of the
 // properties of a node with no content to write under them, one with the
 // node's line comment: its first line and the line comment share the line,
@@ -2158,6 +2284,8 @@ func yaml_emitter_emit_mapping_start(emitter *yaml_emitter_t, event *yaml_event_
 		return false
 	}
 
+	yaml_emitter_take_open_comment(emitter, event, block)
+
 	if !yaml_emitter_process_properties_comment(emitter, block, false) {
 		return false
 	}
@@ -2200,6 +2328,13 @@ func yaml_emitter_check_simple_key(emitter *yaml_emitter_t) bool {
 	// A comment between a key's properties and its content ends their
 	// line, and a simple key is on one line.
 	if len(emitter.properties_comment) > 0 {
+		return false
+	}
+
+	// So does one after a collection's opening bracket: a node that is no
+	// collection has none written there.
+	if key := &emitter.events[emitter.events_head]; len(bytes.Trim(key.open_comment, "\n")) > 0 &&
+		(key.typ == yaml_SEQUENCE_START_EVENT || key.typ == yaml_MAPPING_START_EVENT) {
 		return false
 	}
 
@@ -3043,6 +3178,25 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 			yaml_EMIT_BLOCK_MAPPING_FIRST_KEY_STATE, yaml_EMIT_BLOCK_MAPPING_KEY_STATE,
 			yaml_EMIT_BLOCK_MAPPING_SIMPLE_VALUE_STATE, yaml_EMIT_BLOCK_MAPPING_VALUE_STATE:
 			emitter.indicator_comment = event.indicator_comment
+		case yaml_EMIT_FLOW_MAPPING_SIMPLE_VALUE_STATE:
+			// The end of a simple key's line, which holds its value
+			// indicator, is the key's line comment's place in a flow
+			// mapping, where the reader puts what stands there: the first
+			// line goes there when the key has none, and is written by that
+			// comment's writer. A comment before the value stood before the
+			// indicator, and is written before the line's. After a key
+			// written with a question mark that place is the key's own,
+			// before the indicator.
+			comment := event.indicator_comment
+			if comment[0] != '\n' && len(emitter.key_line_comment)+len(emitter.head_comment) == 0 {
+				line, rest, _ := bytes.Cut(comment, []byte{'\n'})
+				emitter.key_line_comment, emitter.key_line_comment_column = line, 0
+				comment = rest
+			}
+
+			emitter.head_comment = yaml_emitter_join_comments(
+				emitter.head_comment, bytes.TrimPrefix(comment, []byte{'\n'}),
+			)
 		default:
 			// No indicator's line is written for the node: the comments
 			// take lines of their own before it, after those before it.
@@ -3114,13 +3268,21 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 			emitter.head_comment, bytes.Trim(event.properties_comment, "\n"),
 		)
 	case event.typ == yaml_SCALAR_EVENT && emitter.flow_level == 0 && len(event.value) == 0 &&
-		event.scalar_style() == yaml_PLAIN_SCALAR_STYLE:
+		event.scalar_style() == yaml_PLAIN_SCALAR_STYLE && !yaml_emitter_explicit_key_comment(emitter, event):
 		// Written as nothing, or in quotes as a simple key, which is on
 		// one line: said here, before the key is judged.
 		yaml_emitter_join_properties_comment_to_line(emitter, event.properties_comment, event.properties_comment_column)
 	default:
 		emitter.properties_comment = event.properties_comment
 		emitter.properties_comment_column = event.properties_comment_column
+	}
+
+	if len(event.open_comment) > 0 && (event.typ == yaml_SCALAR_EVENT || event.typ == yaml_ALIAS_EVENT) {
+		// No bracket is written for the node: the comments take lines of
+		// their own before it, after those before it.
+		emitter.head_comment = yaml_emitter_join_comments(
+			emitter.head_comment, bytes.Trim(event.open_comment, "\n"),
+		)
 	}
 
 	return true
