@@ -12,11 +12,11 @@ import (
 )
 
 // TestContractAPlaceIsWrittenTheSameWhicheverNodeHeldItsComment: the line
-// of a value indicator that starts its line holds the line comment of a
-// key that is a block collection, then the first line of the value's
-// IndicatorComment, and the lines under it hold the value's head comment,
-// then the other lines of its IndicatorComment; a value that has all of
-// them in its IndicatorComment is written the same. The lines between an
+// comment of a key that is a block collection is written under the key's
+// last line, at the column of its entries, as the foot of its last entry
+// is, and no comment crosses the value indicator: the value's
+// IndicatorHeadComment stands before it, its IndicatorComment and its head
+// comment after it. The lines between an
 // indicator and the first entry of a block collection hold the lines of
 // the collection's IndicatorComment past the first, then the head comment
 // of that entry, at the column the entry takes: the key's when the dashes
@@ -71,6 +71,13 @@ func TestContractAPlaceIsWrittenTheSameWhicheverNodeHeldItsComment(t *testing.T)
 		return node
 	}
 
+	// before gives a value the comments before its value indicator.
+	before := func(node *yaml.Node, text string) *yaml.Node {
+		node.IndicatorHeadComment = text
+
+		return node
+	}
+
 	encode := func(name, option string, node *yaml.Node) string {
 		var out bytes.Buffer
 
@@ -99,41 +106,49 @@ func TestContractAPlaceIsWrittenTheSameWhicheverNodeHeldItsComment(t *testing.T)
 			"a key's line comment", "",
 			[]*yaml.Node{
 				mapping(with(sequence(scalar("a")), "", "#c", "", ""), scalar("b")),
-				mapping(sequence(scalar("a")), with(scalar("b"), "", "", "#c", "")),
+				mapping(sequence(footed(scalar("a"), "#c")), scalar("b")),
 			},
-			"? - a\n: #c\n  b\n",
+			"? - a\n  #c\n: b\n",
 		},
 		{
 			"a key's line comment and the value's own", "",
 			[]*yaml.Node{
 				mapping(with(sequence(scalar("a")), "", "#c", "", ""), with(scalar("b"), "", "", "#d\n#e", "")),
-				mapping(sequence(scalar("a")), with(scalar("b"), "", "", "#c #d\n#e", "")),
+				mapping(sequence(footed(scalar("a"), "#c")), with(scalar("b"), "", "", "#d\n#e", "")),
 			},
-			"? - a\n: #c #d\n  #e\n  b\n",
+			"? - a\n  #c\n: #d\n  #e\n  b\n",
 		},
 		{
 			"a key's line comment and the value's head", "",
 			[]*yaml.Node{
 				mapping(with(sequence(scalar("a")), "", "#c", "", ""), with(scalar("b"), "#h", "", "", "")),
-				mapping(sequence(scalar("a")), with(scalar("b"), "", "", "#c\n#h", "")),
+				mapping(sequence(footed(scalar("a"), "#c")), with(scalar("b"), "#h", "", "", "")),
 			},
-			"? - a\n: #c\n  #h\n  b\n",
+			"? - a\n  #c\n:\n  #h\n  b\n",
+		},
+		{
+			"a key's line comment and the comments before the value indicator", "",
+			[]*yaml.Node{
+				mapping(with(sequence(scalar("a")), "", "#c", "", ""), before(scalar("b"), "#h")),
+				mapping(sequence(footed(scalar("a"), "#c")), before(scalar("b"), "#h")),
+			},
+			"? - a\n  #c\n#h\n: b\n",
 		},
 		{
 			"a key's line comment before a sequence", "",
 			[]*yaml.Node{
 				mapping(with(sequence(scalar("a")), "", "#c", "", ""), sequence(scalar("b"))),
-				mapping(sequence(scalar("a")), with(sequence(scalar("b")), "", "", "#c", "")),
+				mapping(sequence(footed(scalar("a"), "#c")), sequence(scalar("b"))),
 			},
-			"? - a\n: #c\n  - b\n",
+			"? - a\n  #c\n: - b\n",
 		},
 		{
 			"a key's line comment before nothing", "",
 			[]*yaml.Node{
 				mapping(with(sequence(scalar("a")), "", "#c", "", ""), null()),
-				mapping(sequence(scalar("a")), with(null(), "", "#c", "", "")),
+				mapping(sequence(footed(scalar("a"), "#c")), null()),
 			},
-			"? - a\n: #c\n",
+			"? - a\n  #c\n:\n",
 		},
 		{
 			"over a sequence's first dash", "",
@@ -205,12 +220,12 @@ func TestContractAPlaceIsWrittenTheSameWhicheverNodeHeldItsComment(t *testing.T)
 		},
 		{
 			"before the indicator of a value written as nothing, a line comment", "",
-			[]*yaml.Node{mapping(scalar("k"), with(null(), "#c\n\n#d", "#L", "", ""), scalar("y"), scalar("z"))},
+			[]*yaml.Node{mapping(scalar("k"), before(with(null(), "", "#L", "", ""), "#c\n\n#d"), scalar("y"), scalar("z"))},
 			"? k\n#c\n\n#d\n: #L\ny: z\n",
 		},
 		{
 			"before the indicator of a value written as nothing, an indicator comment", "",
-			[]*yaml.Node{mapping(scalar("k"), with(null(), "#c\n\n#d", "", "#I", ""), scalar("y"), scalar("z"))},
+			[]*yaml.Node{mapping(scalar("k"), before(with(null(), "", "", "#I", ""), "#c\n\n#d"), scalar("y"), scalar("z"))},
 			"? k\n#c\n\n#d\n: #I\ny: z\n",
 		},
 	} {

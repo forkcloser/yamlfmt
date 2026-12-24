@@ -53,6 +53,25 @@ func formatter(t *testing.T, config map[string]any) yamlfmt.Formatter {
 	return f
 }
 
+// writtenTwice holds in, formatted under config, to want, and want,
+// formatted again, to itself.
+func writtenTwice(t *testing.T, config map[string]any, in, want string) {
+	t.Helper()
+
+	f := formatter(t, config)
+
+	out, err := f.Format([]byte(in))
+	if err != nil || string(out) != want {
+		t.Errorf("%v: %q was written as %q (%v), want %q", config, in, out, err, want)
+
+		return
+	}
+
+	if again, err := f.Format(out); err != nil || string(again) != want {
+		t.Errorf("%v: %q was written as %q, and that as %q (%v)", config, in, out, again, err)
+	}
+}
+
 // corpus is the inputs every configuration is held on: the YAML shapes a
 // formatter meets.
 func corpus() map[string]string {

@@ -102,8 +102,8 @@ func TestContractACommentAroundAFlowCommaStaysWhereItStands(t *testing.T) {
 // lines of their own between an entry and its comma, and the comment on
 // the comma's line, keep their order when the comma is written on a line
 // of its own and when the collection is written in block style with no
-// comma at all. A value indicator whose line has no comment ends the line
-// of a key written after a question mark, the comments under it.
+// comma at all. A value indicator after a key written with a question
+// mark, with comments around it, takes a line of its own between them.
 func TestContractTheCommentsOfACommaFollowTheFootBeforeIt(t *testing.T) {
 	t.Parallel()
 
@@ -121,12 +121,12 @@ func TestContractTheCommentsOfACommaFollowTheFootBeforeIt(t *testing.T) {
 		{
 			map[string]any{"force_array_style": "flow"},
 			"- ? [a, b]\n  #zx\n  :\n    #zy\n    c\n",
-			"[{? [a, b] :\n    #zx\n    #zy\n    c}]\n",
+			"[{? [a, b]\n    #zx\n    :\n    #zy\n    c}]\n",
 		},
 		{
 			map[string]any{"force_array_style": "flow"},
 			"- ? |\n    a\n  :\n    #zy\n    c\n",
-			"[{? \"a\\n\" :\n    #zy\n    c}]\n",
+			"[{? \"a\\n\"\n    :\n    #zy\n    c}]\n",
 		},
 	} {
 		f := formatter(t, row.config)
@@ -210,13 +210,13 @@ func TestContractTheCommentsOfAnEmptyKeyAndValueStayInsideTheBrackets(t *testing
 		"{\n  ? #k1\n  : #v1\n  , a: b\n}\n":                             "{null: #k1\n  null, #v1\n  a: b}\n",
 		"{\n  ? #k1\n  : #v1\n  , #y1\n  a: b\n}\n":                      "{null: #k1\n  null #v1\n  , #y1\n  a: b}\n",
 		"[\n  [\n    ? #k1\n    : #v1\n    , #y1\n  ]\n]\n":              "[[{null: #k1\n      null #v1\n      , #y1\n    }]]\n",
-		"{\n  ? #k1\n  #k2\n  : #v1\n  #v2\n  , #y1\n  #y2\n  a: b\n}\n": "{null: #k1\n  #k2\n  null #v1\n  #v2\n  , #y1\n  #y2\n  a: b}\n",
+		"{\n  ? #k1\n  #k2\n  : #v1\n  #v2\n  , #y1\n  #y2\n  a: b\n}\n": "{? null #k1\n  #k2\n  : null #v1\n  #v2\n  , #y1\n  #y2\n  a: b}\n",
 		"{? #k\n} #v\n":                                                      "{null: #k\n  null} #v\n",
 		"{? #k\n: #m\n} #v\n":                                                "{null: #k\n  null, #m\n} #v\n",
 		"{\n  a1: b1,\n  #z1\n  ? #z0\n  :}\n":                               "{a1: b1,\n  #z1\n  null: #z0\n  null}\n",
 		"{\n  a1: b1,\n  #z1\n  ?\n  : v}\n":                                 "{a1: b1,\n  #z1\n  null: v}\n",
 		"k: {\n  a1: b1,\n  #z1\n  ?\n  : v}\n":                              "k: {a1: b1,\n  #z1\n  null: v}\n",
-		"{\n  a1: b1,\n  #z1\n  ? #z0\n  #z2\n  : v #z3\n  , #z4\n  c: d}\n": "{a1: b1,\n  #z1\n  null: #z0\n  #z2\n  v #z3\n  , #z4\n  c: d}\n",
+		"{\n  a1: b1,\n  #z1\n  ? #z0\n  #z2\n  : v #z3\n  , #z4\n  c: d}\n": "{a1: b1,\n  #z1\n  ? null #z0\n  #z2\n  : v #z3\n  , #z4\n  c: d}\n",
 		"[a,\n  #z1\n  ? #z0\n  :]\n":                                        "[a,\n  #z1\n  {null: #z0\n    null}]\n",
 	} {
 		out, err := f.Format([]byte(in))
@@ -249,16 +249,16 @@ func TestContractCommentsBeforeALoneIndicatorStayBeforeItsCommasComment(t *testi
 		f := formatter(t, config)
 
 		for in, want := range map[string]string{
-			"{\n  ?\n  #za\n  :, #zb\n}\n":         "{null:\n  #za\n  null, #zb\n}\n",
-			"{\n  ? a\n  #za\n  : , #zb\n}\n":      "{a:\n  #za\n  null, #zb\n}\n",
-			"{\n  a\n  #za\n  :, #zb\n}\n":         "{a:\n  #za\n  null, #zb\n}\n",
-			"[\n  ?\n  #za\n  :, #zb\n]\n":         "[{null:\n    #za\n    null, #zb\n  }]\n",
-			"{\n  ?\n  #za\n  :, #zb\n  c: d\n}\n": "{null:\n  #za\n  null, #zb\n  c: d}\n",
-			"{\n  ?\n  #za\n  #zc\n  :, #zb\n}\n":  "{null:\n  #za\n  #zc\n  null, #zb\n}\n",
-			"{\n  ?\n  #za\n  :\n  , #zb\n}\n":     "{null: null\n  #za\n  , #zb\n}\n",
-			"{\n  ?\n  #za\n  : v, #zb\n}\n":       "{null:\n  #za\n  v, #zb\n}\n",
-			"{\n  ?\n  #za\n  :,\n  #zb\n}\n":      "{null: null,\n  #za\n  #zb\n}\n",
-			"k: {\n  ?\n  #za\n  :, #zb\n}\n":      "k: {null:\n  #za\n  null, #zb\n  }\n",
+			"{\n  ?\n  #za\n  :, #zb\n}\n":         "{? null\n  #za\n  : null, #zb\n}\n",
+			"{\n  ? a\n  #za\n  : , #zb\n}\n":      "{? a\n  #za\n  : null, #zb\n}\n",
+			"{\n  a\n  #za\n  :, #zb\n}\n":         "{? a\n  #za\n  : null, #zb\n}\n",
+			"[\n  ?\n  #za\n  :, #zb\n]\n":         "[{? null\n    #za\n    : null, #zb\n  }]\n",
+			"{\n  ?\n  #za\n  :, #zb\n  c: d\n}\n": "{? null\n  #za\n  : null, #zb\n  c: d}\n",
+			"{\n  ?\n  #za\n  #zc\n  :, #zb\n}\n":  "{? null\n  #za\n  #zc\n  : null, #zb\n}\n",
+			"{\n  ?\n  #za\n  :\n  , #zb\n}\n":     "{? null\n  #za\n  : null, #zb\n}\n",
+			"{\n  ?\n  #za\n  : v, #zb\n}\n":       "{? null\n  #za\n  : v, #zb\n}\n",
+			"{\n  ?\n  #za\n  :,\n  #zb\n}\n":      "{? null\n  #za\n  : null,\n  #zb\n}\n",
+			"k: {\n  ?\n  #za\n  :, #zb\n}\n":      "k: {? null\n  #za\n  : null, #zb\n  }\n",
 		} {
 			out, err := f.Format([]byte(in))
 			if err != nil || string(out) != want {

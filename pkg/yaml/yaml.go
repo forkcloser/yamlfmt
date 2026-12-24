@@ -628,16 +628,33 @@ type Node struct {
 	// A node with one is written under its indicator's line: a key after
 	// a question mark, and a value after a value indicator that starts
 	// its line, its key after a question mark, with its HeadComment
-	// before that indicator. Where no indicator is written before the
-	// node, at the root of a document and in a flow collection, its lines
-	// are written before the node, after its HeadComment. A node that
-	// reads as nothing has no later line: the comment on its indicator's
-	// line is its LineComment, and before a value indicator that has one
-	// the comments are that node's HeadComment, written there. A value
-	// written as nothing that has a LineComment has it on the line of
-	// its value indicator, its key after a question mark: after a key
-	// written without one the comment is read as the key's.
+	// under them. Where no indicator is written before the node, at the
+	// root of a document and in a flow collection, its lines are written
+	// before the node, after its HeadComment. A node that reads as
+	// nothing has no later line: the comment on its indicator's line is
+	// its LineComment. A value written as nothing that has a LineComment
+	// has it on the line of its value indicator, its key after a question
+	// mark: after a key written without one the comment is read as the
+	// key's.
 	IndicatorComment string
+
+	// IndicatorHeadComment holds the comments on lines of their own
+	// between a mapping's key and the value indicator that introduces the
+	// node, its value, when that indicator starts its line: "? k", "#c",
+	// ": v" is read as "#c" on "v", and so is "{k", "#c", ": v}". So it is
+	// whatever the value, a block collection and a node that reads as
+	// nothing included, an empty line between two of them kept as an
+	// empty one. The comments after the indicator are the node's
+	// IndicatorComment, and no HeadComment of its.
+	//
+	// A node with one is written after a value indicator that starts its
+	// line, its key after a question mark, whatever the key: the comments
+	// before the indicator, at its column. The form without a question
+	// mark has no such place. Where no value indicator is written before
+	// the node, at the root of a document, on an entry of a sequence and
+	// on a key, its lines are written before the node, before its
+	// HeadComment.
+	IndicatorHeadComment string
 
 	// PropertiesComment holds the comments between the node's properties,
 	// its anchor and its tag, and its content, when the content starts on
@@ -816,6 +833,7 @@ func (n *Node) IsZero() bool {
 		n.LineComment == "" &&
 		n.LineCommentColumn == 0 &&
 		n.IndicatorComment == "" &&
+		n.IndicatorHeadComment == "" &&
 		n.PropertiesComment == "" &&
 		n.PropertiesCommentColumn == 0 &&
 		n.OpenComment == "" &&

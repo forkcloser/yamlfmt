@@ -456,7 +456,7 @@ func TestContractANodeWithAPropertiesCommentIsWrittenUnderItsProperties(t *testi
 		{
 			"mapping key with a line comment",
 			mapping(with(tagged(mapping(scalar("a"), scalar("1")), "#c"), "", "#l", ""), scalar("v")),
-			"? !t #c\n  a: 1\n: #l\n  v\n",
+			"? !t #c\n  a: 1\n  #l\n: v\n",
 		},
 		// An empty line under the comment of the properties' line.
 		{"lines set apart", sequence(tagged(scalar("a"), "#c\n\n#d")), "- !t #c\n\n  #d\n  a\n"},

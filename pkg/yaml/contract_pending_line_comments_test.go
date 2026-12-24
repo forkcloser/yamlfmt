@@ -34,10 +34,12 @@ func TestContractTwoLineCommentsOfOneNodeAreOne(t *testing.T) {
 		"{? # k\n} # v\n":                    {{mapping, "", "", "# v", ""}, {scalar, "", "", "# k", ""}},
 		"{? # k\n: # m\n} # v\n":             {{mapping, "", "", "# v", ""}, {scalar, "", "", "# k", ""}, {scalar, "", "", "# m", ""}},
 		// One alone, and one on the value's own line.
-		"? a # k\n: 1\n":        {{scalar, "a", "", "# k", ""}},
-		"a: # v\n  1\n":         {{scalar, "a", "", "# v", ""}},
-		"? a # k\n: 1 # v\n":    {{scalar, "a", "", "# k", ""}, {scalar, "1", "", "# v", ""}},
-		"? a # k\n  # m\n: 1\n": {{scalar, "a", "", "# k", ""}, {scalar, "1", "# m", "", ""}},
+		"? a # k\n: 1\n":     {{scalar, "a", "", "# k", ""}},
+		"a: # v\n  1\n":      {{scalar, "a", "", "# v", ""}},
+		"? a # k\n: 1 # v\n": {{scalar, "a", "", "# k", ""}, {scalar, "1", "", "# v", ""}},
+		// The one under the key's line stands before the value indicator,
+		// and is no comment of the key's line.
+		"? a # k\n  # m\n: 1\n": {{scalar, "a", "", "# k", ""}},
 	} {
 		if got := commentedNodes(t, in); !slices.Equal(got, want) {
 			t.Errorf("%q: the comments are %+v, want %+v", in, got, want)
@@ -69,7 +71,7 @@ func TestContractTwoLineCommentsOfOneNodeAreWritten(t *testing.T) {
 		"? a # k\n: 1\n":        "a: # k\n  1\n",
 		"a: # v\n  1\n":         "a: # v\n  1\n",
 		"? a # k\n: 1 # v\n":    "a: # k\n  1 # v\n",
-		"? a # k\n  # m\n: 1\n": "a: # k\n  # m\n  1\n",
+		"? a # k\n  # m\n: 1\n": "? a # k\n# m\n: 1\n",
 	} {
 		out := written(t, in, asRead)
 		if out != want {

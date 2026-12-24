@@ -29,12 +29,6 @@ line	"    #zz\na\n...\n...\n#zy\n---\nb\n"	*
 line	"    #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"    #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"    #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
-line	"    #zz\n{\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"    #zz\n{\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"    #zz\n{\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"    #zz\n{\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"    #zz\n{\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"    #zz\n{\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"  #zy\n{\n  a: b,\n  ? #zz\n  : c\n}\n"	*
 line	"  #zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
 line	"  #zz\n...\n    #zy\n---\na: b\n"	*
@@ -66,12 +60,6 @@ line	"  #zz\na\n...\n...\n#zy\n---\nb\n"	*
 line	"  #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"  #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"  #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
-line	"  #zz\n{\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"  #zz\n{\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"  #zz\n{\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"  #zz\n{\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"  #zz\n{\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"  #zz\n{\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"#zy\n{\n  a: b,\n  ? #zz\n  : c\n}\n"	*
 line	"#zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
 line	"#zz\n...\n    #zy\n---\na: b\n"	*
@@ -103,12 +91,6 @@ line	"#zz\na\n...\n...\n#zy\n---\nb\n"	*
 line	"#zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"#zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"#zz\na\n...\n...\n\n#zy\n---\nb\n"	*
-line	"#zz\n{\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"#zz\n{\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"#zz\n{\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"#zz\n{\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"#zz\n{\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"#zz\n{\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"... #zz\n    #zy\n- a\n...\n...\n"	include_document_start
 line	"... #zz\n  #zy\n- a\n...\n...\n"	include_document_start
 line	"... #zz\n#zy\n- a\n...\n...\n"	include_document_start
@@ -617,12 +599,6 @@ line	"\n    #zz\na\n...\n...\n#zy\n---\nb\n"	*
 line	"\n    #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"\n    #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"\n    #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
-line	"\n    #zz\n{\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"\n    #zz\n{\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"\n    #zz\n{\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"\n    #zz\n{\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"\n    #zz\n{\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"\n    #zz\n{\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"\n  #zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
 line	"\n  #zz\n...\n    #zy\n---\na: b\n"	*
 line	"\n  #zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
@@ -653,12 +629,6 @@ line	"\n  #zz\na\n...\n...\n#zy\n---\nb\n"	*
 line	"\n  #zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"\n  #zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"\n  #zz\na\n...\n...\n\n#zy\n---\nb\n"	*
-line	"\n  #zz\n{\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"\n  #zz\n{\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"\n  #zz\n{\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"\n  #zz\n{\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"\n  #zz\n{\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"\n  #zz\n{\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"\n#zz\n...\n    #zy\n- a\n...\n...\n"	*,force_array_style flow
 line	"\n#zz\n...\n    #zy\n---\na: b\n"	*
 line	"\n#zz\n...\n  #zy\n- a\n...\n...\n"	*,force_array_style flow
@@ -689,12 +659,6 @@ line	"\n#zz\na\n...\n...\n#zy\n---\nb\n"	*
 line	"\n#zz\na\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"\n#zz\na\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"\n#zz\na\n...\n...\n\n#zy\n---\nb\n"	*
-line	"\n#zz\n{\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"\n#zz\n{\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"\n#zz\n{\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"\n#zz\n{\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"\n#zz\n{\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"\n#zz\n{\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"a #zz\n...\n...\n    #zy\n---\nb\n"	*
 line	"a #zz\n...\n...\n  #zy\n---\nb\n"	*
 line	"a #zz\n...\n...\n#zy\n---\nb\n"	*
@@ -861,43 +825,11 @@ line	"a\n\n#zz\n...\n...\n\n    #zy\n---\nb\n"	*
 line	"a\n\n#zz\n...\n...\n\n  #zy\n---\nb\n"	*
 line	"a\n\n#zz\n...\n...\n\n#zy\n---\nb\n"	*
 line	"{ #zz\n  a: b,\n  ? #zy\n  : c\n}\n"	*
-line	"{ #zz\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{ #zz\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{ #zz\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
 line	"{\n    #zy\n  a: b,\n  ? #zz\n  : c\n}\n"	*
-line	"{\n    #zz\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n    #zz\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n    #zz\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n    #zz\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n    #zz\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n    #zz\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"{\n  #zy\n  a: b,\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  #zz\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n  #zz\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n  #zz\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n  #zz\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  #zz\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  #zz\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"{\n  a: b, #zz\n  ? #zy\n  : c\n}\n"	*
-line	"{\n  a: b, #zz\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b, #zz\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b, #zz\n  ?\n#zy\n  : c\n}\n"	*
 line	"{\n  a: b,\n    #zy\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n    #zz\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n    #zz\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n    #zz\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n    #zz\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n    #zz\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n    #zz\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"{\n  a: b,\n  #zy\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  #zz\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  #zz\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  #zz\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  #zz\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  #zz\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  #zz\n  ?\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ? #zz\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ? #zz\n  #zy\n  : c\n}\n"	*
 line	"{\n  a: b,\n  ? #zz\n  : c #zy\n}\n"	*
 line	"{\n  a: b,\n  ? #zz\n  : c\n    #zy\n}\n"	*
 line	"{\n  a: b,\n  ? #zz\n  : c\n  #zy\n}\n"	*
@@ -907,294 +839,5 @@ line	"{\n  a: b,\n  ? #zz\n  : c\n}\n    #zy\n"	*
 line	"{\n  a: b,\n  ? #zz\n  : c\n}\n  #zy\n"	*
 line	"{\n  a: b,\n  ? #zz\n  : c\n}\n"	*
 line	"{\n  a: b,\n  ? #zz\n  : c\n}\n#zy\n"	*
-line	"{\n  a: b,\n  ? #zz\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zy\n  : c #zz\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zy\n  : c\n} #zz\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n}\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n}\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n}\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n}\n\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n}\n\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n  : c\n}\n\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n    #zz\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zy\n  : c #zz\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zy\n  : c\n} #zz\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n}\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n}\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n}\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n}\n\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n}\n\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n  : c\n}\n\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n  #zz\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zy\n  : c #zz\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zy\n  : c\n} #zz\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n}\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n}\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n}\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n}\n\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n}\n\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n  : c\n}\n\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n#zz\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n}\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n}\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n}\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n}\n\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n}\n\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n  : c\n}\n\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n    #zz\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n}\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n}\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n}\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n}\n\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n}\n\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n  : c\n}\n\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n  #zz\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n\n    #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n\n  #zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n\n#zy\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n}\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n}\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n}\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n}\n\n    #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n}\n\n  #zy\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n  : c\n}\n\n#zy\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n\n  : c\n}\n"	*
-line	"{\n  a: b,\n  ?\n\n#zz\n\n#zy\n  : c\n}\n"	*
 line	"{\n  a: b,\n#zy\n  ? #zz\n  : c\n}\n"	*
-line	"{\n  a: b,\n#zz\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n#zz\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n#zz\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n#zz\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n#zz\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n#zz\n  ?\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n    #zz\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n    #zz\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n    #zz\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n    #zz\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n    #zz\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n    #zz\n  ?\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n  #zz\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n  #zz\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n  #zz\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n  #zz\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n  #zz\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n  #zz\n  ?\n\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n#zz\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n#zz\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n#zz\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n#zz\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n#zz\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n  a: b,\n\n#zz\n  ?\n\n#zy\n  : c\n}\n"	*
 line	"{\n#zy\n  a: b,\n  ? #zz\n  : c\n}\n"	*
-line	"{\n#zz\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n#zz\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n#zz\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n#zz\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n#zz\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n#zz\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
-line	"{\n\n    #zz\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n\n    #zz\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n\n    #zz\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n\n    #zz\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n\n    #zz\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n\n    #zz\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
-line	"{\n\n  #zz\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n\n  #zz\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n\n  #zz\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n\n  #zz\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n\n  #zz\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n\n  #zz\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
-line	"{\n\n#zz\n  a: b,\n  ?\n    #zy\n  : c\n}\n"	*
-line	"{\n\n#zz\n  a: b,\n  ?\n  #zy\n  : c\n}\n"	*
-line	"{\n\n#zz\n  a: b,\n  ?\n#zy\n  : c\n}\n"	*
-line	"{\n\n#zz\n  a: b,\n  ?\n\n    #zy\n  : c\n}\n"	*
-line	"{\n\n#zz\n  a: b,\n  ?\n\n  #zy\n  : c\n}\n"	*
-line	"{\n\n#zz\n  a: b,\n  ?\n\n#zy\n  : c\n}\n"	*
-moved	"#zz\n? [a, b]\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"#zz\n? [a, b]\n\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"#zz\n? [a]\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"#zz\n? [a]\n\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"#zz\n? a: b\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"#zz\n? a: b\n\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"#zz\n? |\n  a\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"#zz\n? |\n  a\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"#zz\n? |\n  a\n\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"#zz\n? |\n  a\n\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b] #zz\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zy\n: | #zz\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zy\n: |\n  c\nd: e #zz\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zz\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zz\n: |\n  c\n#zy\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zz\n: |\n  c\n\n#zy\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zz\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zz\n: |\n  c\nd: e\n#zy\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zz\n: |\n  c\nd: e\n\n#zy\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zz\n\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n#zz\n\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n\n#zz\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n\n#zz\n: |\n  c\n#zy\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n\n#zz\n: |\n  c\n\n#zy\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n\n#zz\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n\n#zz\n: |\n  c\nd: e\n#zy\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n\n#zz\n: |\n  c\nd: e\n\n#zy\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n\n#zz\n\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a, b]\n\n#zz\n\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"? [a] #zz\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zy\n: b #zz\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zy\n: b\nc: d #zz\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zz\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zz\n: b\n#zy\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zz\n: b\n\n#zy\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zz\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zz\n: b\nc: d\n#zy\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zz\n: b\nc: d\n\n#zy\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zz\n\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n#zz\n\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n\n#zz\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n\n#zz\n: b\n#zy\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n\n#zz\n: b\n\n#zy\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n\n#zz\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n\n#zz\n: b\nc: d\n#zy\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n\n#zz\n: b\nc: d\n\n#zy\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n\n#zz\n\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? [a]\n\n#zz\n\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"? a: b #zz\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zy\n: c #zz\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zy\n: c\nd: e #zz\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zz\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zz\n: c\n#zy\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zz\n: c\n\n#zy\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zz\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zz\n: c\nd: e\n#zy\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zz\n: c\nd: e\n\n#zy\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zz\n\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n#zz\n\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n\n#zz\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n\n#zz\n: c\n#zy\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n\n#zz\n: c\n\n#zy\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n\n#zz\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n\n#zz\n: c\nd: e\n#zy\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n\n#zz\n: c\nd: e\n\n#zy\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n\n#zz\n\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? a: b\n\n#zz\n\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? | #zz\n  a\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? | #zz\n  a\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n#zy\n: &x #zz\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zy\n: &x\n  - v #zz\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zy\n: b #zz\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n#zz\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n#zz\n: &x\n  #zy\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n: &x\n  - v\n  #zy\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n: &x\n  - v\n#zy\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n: &x\n  - v\n\n  #zy\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n: &x\n  - v\n\n#zy\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n: &x\n\n  #zy\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n#zz\n: b\n#zy\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n#zz\n: b\n\n#zy\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n#zz\n\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n#zz\n\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n#zz\n\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n\n#zz\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: &x\n  #zy\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: &x\n  - v\n  #zy\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: &x\n  - v\n#zy\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: &x\n  - v\n\n  #zy\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: &x\n  - v\n\n#zy\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: &x\n\n  #zy\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: b\n#zy\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n\n#zz\n: b\n\n#zy\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n\n#zz\n\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"? |\n  a\n\n#zz\n\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"? |\n  a\n\n#zz\n\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"\n#zz\n? [a, b]\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"\n#zz\n? [a, b]\n\n#zy\n: |\n  c\nd: e\n"	*,force_array_style block,include_document_start,indent 4,line_ending crlf
-moved	"\n#zz\n? [a]\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"\n#zz\n? [a]\n\n#zy\n: b\nc: d\n"	*,force_array_style block,include_document_start,line_ending crlf
-moved	"\n#zz\n? a: b\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"\n#zz\n? a: b\n\n#zy\n: c\nd: e\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"\n#zz\n? |\n  a\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"\n#zz\n? |\n  a\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf
-moved	"\n#zz\n? |\n  a\n\n#zy\n: &x\n  - v\n"	*,force_array_style flow,include_document_start,indent 4,indentless_arrays,line_ending crlf
-moved	"\n#zz\n? |\n  a\n\n#zy\n: b\n"	*,include_document_start,indent 4,line_ending crlf

@@ -64,7 +64,7 @@ func TestContractACommentAfterAValueIndicatorAloneInAFlowMappingIsItsOwn(t *test
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"{\n  a\n  #zy\n  : #zz\n  b\n  ,\n  c: d\n}\n": `"b" H="#zy" I="#zz"`,
+		"{\n  a\n  #zy\n  : #zz\n  b\n  ,\n  c: d\n}\n": `"b" B="#zy" I="#zz"`,
 		"{? a\n  : #zz\n  b}\n":                         `"b" I="#zz"`,
 		"{a\n  : #zz\n  , c: d}\n":                      `null L="#zz"`,
 	} {

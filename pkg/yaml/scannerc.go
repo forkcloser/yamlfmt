@@ -784,10 +784,14 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 	alone := parser.newlines > 0 && buf[pos] == ':' && len(parser.tokens) > 0 && (is_blankz(buf, pos+1) ||
 		parser.flow_level > 0 && !yaml_parser_colon_starts_a_flow_scalar(parser))
 	parser.value_alone = alone && parser.flow_level == 0
+	parser.flow_value_alone = alone && parser.flow_level > 0
 
 	// A comma that starts its line: the comment on it may be no comment of
 	// the entry before, which has its own.
 	comma := parser.flow_level > 0 && buf[pos] == ',' && parser.newlines > 0
+
+	// A value indicator, which the token fetched may be.
+	colon := buf[pos] == ':'
 
 	defer func() {
 		if !ok {
@@ -820,9 +824,15 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 			return
 		}
 
+		// So does the comment of a flow value indicator on the line of a
+		// complex key, which is no comment of the key's: it stands after
+		// the indicator.
+		complex := colon && parser.flow_level > 0 && parser.value_complex &&
+			parser.tokens[len(parser.tokens)-1].typ == yaml_VALUE_TOKEN
+
 		// It waits for the token after the indicator: the key is read
 		// before it.
-		if alone && len(parser.comments) == queued+1 {
+		if (alone || complex) && len(parser.comments) == queued+1 {
 			comment := &parser.comments[queued]
 			comment.indicator, comment.line, comment.indicated = comment.line, nil, true
 			comment.token_mark = parser.tokens[len(parser.tokens)-1].end_mark
@@ -1527,8 +1537,10 @@ func yaml_parser_fetch_value(parser *yaml_parser_t) bool {
 
 		// A simple key cannot follow another simple key.
 		parser.simple_key_allowed = false
+		parser.value_complex = false
 	} else {
 		// The ':' indicator follows a complex key.
+		parser.value_complex = true
 
 		// In the block context, extra checks are required.
 		if parser.flow_level == 0 {
@@ -4127,6 +4139,20 @@ func yaml_parser_scan_flow_comments(parser *yaml_parser_t, scan_mark yaml_mark_t
 	comma := next == ',' && !opens && token.typ != yaml_FLOW_ENTRY_TOKEN
 
 	if next != ']' && next != '}' && !comma {
+		// After a value indicator that starts its line they stand between
+		// it and the value, after it: the first one marks the place, as in
+		// a block mapping. After one on its key's line they head the value.
+		if first := slices.IndexFunc(
+			lines,
+			func(line yaml_comment_line_t) bool { return line.text != nil },
+		); first >= 0 && (first > 0 || !beside) && token.typ == yaml_VALUE_TOKEN && parser.flow_value_alone {
+			parser.comments = append(parser.comments, yaml_comment_t{
+				token_mark: lines[first].mark,
+				start_mark: lines[first].mark,
+				indicated:  true,
+			})
+		}
+
 		yaml_parser_add_comment(parser, scan_mark, lines, false, 0)
 
 		return true

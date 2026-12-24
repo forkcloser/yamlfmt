@@ -351,6 +351,10 @@ type yaml_event_t struct {
 	// there is none, the others those on lines of their own under it.
 	indicator_comment []byte
 
+	// indicator_head_comment is the comments on lines of their own between
+	// the node's key and its value indicator, which starts its line.
+	indicator_head_comment []byte
+
 	// properties_comment is the comments between the node's properties,
 	// its anchor and its tag, and its content, which starts on a later
 	// line: its first line the one at the end of the properties' line,
@@ -635,8 +639,15 @@ type yaml_parser_t struct {
 	indicator_head    []byte
 
 	// value_alone is whether the last token is a value indicator that
-	// starts its line.
-	value_alone bool
+	// starts its line, in a block mapping; flow_value_alone, in a flow
+	// collection.
+	value_alone      bool
+	flow_value_alone bool
+
+	// value_complex is whether the last value indicator scanned follows a
+	// complex key: one after a question mark, or one that a later line's
+	// indicator ends.
+	value_complex bool
 
 	// comma_comment is the comments of the comma that ends the entry being
 	// parsed, read with the entry's last token and taken by the event that
@@ -807,10 +818,13 @@ const (
 	yaml_EMIT_END_STATE                        // Expect nothing.
 )
 
-// yaml_key_comment_t is a key's line comment and the column it was read at.
+// yaml_key_comment_t is the line comment of a key that is a block
+// collection, the column it was read at, and the indent of the key's
+// entries, which it is written at.
 type yaml_key_comment_t struct {
 	text   []byte
 	column int
+	indent int
 }
 
 // The emitter structure.
