@@ -5,8 +5,6 @@ package basic_test
 
 import (
 	"bytes"
-	"errors"
-	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -16,8 +14,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"go.yaml.in/yaml/v4"
 )
 
 // knownPlacesFile lists the places that fail, one a line: what fails, the
@@ -468,51 +464,10 @@ func words(text string) []string {
 }
 
 // oracleNodes is the oracle's reading of every document in the bytes, less
-// their %YAML directives, as nodes,
-// each one's kind, tag, value and anchor, without its comments, its style
-// or its place: a key that is a collection is a node, and no Go value.
+// their %YAML directives, as nodes: the oracle refuses a document that says
+// it is YAML 1.2.
 func oracleNodes(data []byte) (string, error) {
-	var (
-		text  strings.Builder
-		write func(node *yaml.Node)
-	)
-
-	write = func(node *yaml.Node) {
-		text.WriteString(strconv.Itoa(int(node.Kind)))
-		text.WriteString(strconv.Quote(node.ShortTag()))
-
-		// A null is written as nothing, or as a word.
-		if node.ShortTag() != "!!null" {
-			text.WriteString(strconv.Quote(node.Value))
-		}
-
-		text.WriteString(strconv.Quote(node.Anchor))
-		text.WriteString("(")
-
-		for _, child := range node.Content {
-			write(child)
-		}
-
-		text.WriteString(")")
-	}
-
-	// The oracle refuses a document that says it is YAML 1.2.
-	dec := yaml.NewDecoder(bytes.NewReader(versionDirective.ReplaceAll(data, nil)))
-
-	for {
-		var document yaml.Node
-
-		err := dec.Decode(&document)
-		if errors.Is(err, io.EOF) {
-			return text.String(), nil
-		}
-
-		if err != nil {
-			return "", err
-		}
-
-		write(&document)
-	}
+	return readAsNodes(versionDirective.ReplaceAll(data, nil))
 }
 
 // placeFailures is what fails of the document, base with comments in it,

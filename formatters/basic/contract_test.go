@@ -5,6 +5,9 @@ package basic_test
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -39,6 +42,116 @@ func decode(data []byte) ([]any, error) {
 		}
 
 		docs = append(docs, v)
+	}
+}
+
+// readAsNodes is the oracle's reading of every document in the bytes, as nodes,
+// each one's kind, tag, value and anchor, an alias by the anchor it names,
+// without its comments, its style or its place: a key that is a collection
+// is a node, and no Go value, which the oracle refuses as a key.
+func readAsNodes(data []byte) (string, error) {
+	var (
+		text  strings.Builder
+		write func(node *yaml.Node)
+	)
+
+	write = func(node *yaml.Node) {
+		text.WriteString(strconv.Itoa(int(node.Kind)))
+		text.WriteString(strconv.Quote(node.ShortTag()))
+
+		// A null is written as nothing, or as a word.
+		if node.ShortTag() != "!!null" {
+			text.WriteString(strconv.Quote(node.Value))
+		}
+
+		text.WriteString(strconv.Quote(node.Anchor))
+		text.WriteString("(")
+
+		for _, child := range node.Content {
+			write(child)
+		}
+
+		text.WriteString(")")
+	}
+
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+
+	for {
+		var document yaml.Node
+
+		err := dec.Decode(&document)
+		if errors.Is(err, io.EOF) {
+			return text.String(), nil
+		}
+
+		if err != nil {
+			return "", err
+		}
+
+		write(&document)
+	}
+}
+
+// sameValues holds the output to the Go values the oracle reads from the
+// input, where it reads any: it has none for a key that is a collection.
+// Reading into Go values is what refuses a key that a mapping repeats,
+// which the nodes do not show. The oracle tells two keys apart by their
+// spelling, though, and takes a mapping with an empty key and a `null`
+// key, one key twice: that is no document (YAML 1.2.2, 3.2.1.1), and is
+// held to nothing here. What is returned says what fails, and is empty
+// when nothing does.
+func sameValues(input, out []byte) string {
+	before, refusal := decode(input)
+	if refusal != nil || repeatsANullKey(input) {
+		return ""
+	}
+
+	after, err := decode(out)
+	if err != nil {
+		return fmt.Sprintf("the output does not load: %v", err)
+	}
+
+	if !reflect.DeepEqual(before, after) {
+		return fmt.Sprintf("the values changed\nbefore %#v\nafter  %#v", before, after)
+	}
+
+	return ""
+}
+
+// repeatsANullKey is whether a mapping in the bytes has two null keys,
+// however each is spelled.
+func repeatsANullKey(data []byte) bool {
+	var repeats func(node *yaml.Node) bool
+
+	repeats = func(node *yaml.Node) bool {
+		nulls := 0
+
+		for index, child := range node.Content {
+			if node.Kind == yaml.MappingNode && index%2 == 0 &&
+				child.Kind == yaml.ScalarNode && child.ShortTag() == "!!null" {
+				nulls++
+			}
+
+			if repeats(child) {
+				return true
+			}
+		}
+
+		return nulls > 1
+	}
+
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+
+	for {
+		var document yaml.Node
+
+		if err := dec.Decode(&document); err != nil {
+			return false
+		}
+
+		if repeats(&document) {
+			return true
+		}
 	}
 }
 
@@ -148,7 +261,7 @@ func TestContractFormatPreservesTheDocument(t *testing.T) {
 			f := formatter(t, config)
 
 			for iname, input := range corpus() {
-				before, err := decode([]byte(input))
+				before, err := readAsNodes([]byte(input))
 				if err != nil {
 					continue // not the oracle's YAML: the fuzzer's territory
 				}
@@ -160,22 +273,26 @@ func TestContractFormatPreservesTheDocument(t *testing.T) {
 					continue
 				}
 
-				after, err := decode(out)
+				after, err := readAsNodes(out)
 				if err != nil {
 					t.Errorf("%s: the output does not parse: %v\n%s", iname, err, out)
 
 					continue
 				}
 
-				if !reflect.DeepEqual(before, after) {
+				if before != after {
 					t.Errorf(
-						"%s: the documents changed\ninput:\n%s\noutput:\n%s\nbefore %#v\nafter  %#v",
+						"%s: the documents changed\ninput:\n%s\noutput:\n%s\nbefore %s\nafter  %s",
 						iname,
 						input,
 						out,
 						before,
 						after,
 					)
+				}
+
+				if problem := sameValues([]byte(input), out); problem != "" {
+					t.Errorf("%s: %s\ninput:\n%s\noutput:\n%s", iname, problem, input, out)
 				}
 
 				again, err := f.Format(out)
@@ -197,11 +314,6 @@ func seedsTheOracleRefuses() map[string]string {
 		"fuzz-comment-inside-a-flow-mapping-and-after": "found a comment without preceding whitespace",
 		// `&0\n--- *0`: an alias reaches no anchor of another document (7.1).
 		"fuzz-anchored-empty-node-referenced-from-the-next-document": "unknown anchor",
-		// `{}: #`, `[]: #x`, `? []  #`: a collection is a key the oracle
-		// has no Go value for.
-		"fuzz-empty-mapping-key-with-a-line-comment":           "as a map key",
-		"fuzz-empty-sequence-key-with-a-line-comment":          "as a map key",
-		"fuzz-explicit-empty-sequence-key-with-a-line-comment": "as a map key",
 		// `{[#\n]}`: a comment is set off by white space (6.6).
 		"fuzz-comment-inside-an-empty-sequence-that-is-a-flow-key": "found a comment without preceding whitespace",
 	}
@@ -247,7 +359,7 @@ func TestContractSeedsStayFixed(t *testing.T) {
 				t.Fatalf("Format: %v", err)
 			}
 
-			before, err := decode(input)
+			before, err := readAsNodes(input)
 
 			refusal, refused := seedsTheOracleRefuses()[filepath.Base(seed)]
 
@@ -259,14 +371,20 @@ func TestContractSeedsStayFixed(t *testing.T) {
 			}
 
 			if !refused {
-				after, aerr := decode(out)
+				after, aerr := readAsNodes(out)
 				if aerr != nil {
 					t.Fatalf("the output does not parse: %v\noutput: %q", aerr, out)
 				}
 
 				_, misread := seedsTheOracleMisreads()[filepath.Base(seed)]
-				if same := reflect.DeepEqual(before, after); same == misread {
+				if same := before == after; same == misread {
 					t.Fatalf("the oracle's readings are the same: %t, expected otherwise\noutput: %q", same, out)
+				}
+
+				if !misread {
+					if problem := sameValues(input, out); problem != "" {
+						t.Fatalf("%s\noutput: %q", problem, out)
+					}
 				}
 			}
 
@@ -350,7 +468,7 @@ func FuzzFormat(f *testing.F) {
 		f.Add([]byte(in))
 	}
 
-	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n", "\xef\xbb\xbf\xef\xbb\xbfa: 1\nbc: 2\n", "\xfe\xff\xfe\xff\xfe\xff", "\xef\xbb\xbfa: 1\n", "\xff\xfea\x00:\x00 \x001\x00\n\x00", "a: \"\xef\xbb\xbfx\"\n"} {
+	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n", "\xef\xbb\xbf\xef\xbb\xbfa: 1\nbc: 2\n", "\xfe\xff\xfe\xff\xfe\xff", "\xef\xbb\xbfa: 1\n", "\xff\xfea\x00:\x00 \x001\x00\n\x00", "a: \"\xef\xbb\xbfx\"\n", "? \n: a\nnull: b\n", "{: a, null: b}\n"} {
 		f.Add([]byte(in))
 	}
 
@@ -369,19 +487,23 @@ func FuzzFormat(f *testing.F) {
 			return
 		}
 
-		before, oerr := decode(input)
+		before, oerr := readAsNodes(input)
 		if oerr != nil {
 			// The oracle cannot parse it: nothing to compare.
 			return
 		}
 
-		after, err := decode(out)
+		after, err := readAsNodes(out)
 		if err != nil {
 			t.Fatalf("the output does not parse: %v\ninput: %q\noutput: %q", err, input, out)
 		}
 
-		if !reflect.DeepEqual(before, after) {
+		if before != after {
 			t.Fatalf("the documents changed\ninput: %q\noutput: %q", input, out)
+		}
+
+		if problem := sameValues(input, out); problem != "" {
+			t.Fatalf("%s\ninput: %q\noutput: %q", problem, input, out)
 		}
 
 		if os.Getenv("YAMLFMT_FUZZ_SKIP_IDEMPOTENCE") != "" {
