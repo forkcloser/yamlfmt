@@ -89,17 +89,17 @@ func TestContractATabAfterTheIndentationIsWhiteSpace(t *testing.T) {
 	}
 }
 
-// TestContractATabThatIndentsIsRefused: a tab before content at the start
-// of a line of the block context is indentation, which a tab may not be.
-// So is a line of a plain scalar after a line of blanks with a tab before
+// TestContractATabThatIndentsIsRefused: a tab before a key, or an entry of
+// a block collection, at the start of its line is indentation, which a tab
+// may not be. So is a line of a plain scalar after a line of blanks with a tab before
 // the scalar's indent: an empty line of a scalar starts with the indent's
 // spaces or holds nothing (l-empty), and a comment line ends the scalar.
 func TestContractATabThatIndentsIsRefused(t *testing.T) {
 	t.Parallel()
 
 	const (
+		first    = "line 1: found a tab character that violates indentation"
 		violates = "line 2: found a tab character that violates indentation"
-		noToken  = "found character that cannot start any token"
 	)
 
 	rows := []struct{ in, problem string }{
@@ -111,11 +111,11 @@ func TestContractATabThatIndentsIsRefused(t *testing.T) {
 		{"a: x\n\t\n  y\n", "line 3: found a tab character that violates indentation"},
 		{"a: x\n\t \t\n \t\n  y\n", "line 4: found a tab character that violates indentation"},
 		{"k: [a\n\t\n   b]\n", "line 3: found a tab character that violates indentation"},
-		{"\ta: 1\n", noToken},
-		{"\t \ta: 1\n", noToken},
-		{"a:\n\tb: 1\n", "line 2: " + noToken},
-		{"a: \"x\"\n\tb: 1\n", "line 2: " + noToken},
-		{"# c\n\t- a\n", "line 2: " + noToken},
+		{"\ta: 1\n", first},
+		{"\t \ta: 1\n", first},
+		{"a:\n\tb: 1\n", violates},
+		{"a: \"x\"\n\tb: 1\n", violates},
+		{"# c\n\t- a\n", violates},
 	}
 
 	for _, row := range rows {

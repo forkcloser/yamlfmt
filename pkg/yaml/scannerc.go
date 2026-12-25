@@ -1436,14 +1436,25 @@ func yaml_parser_fetch_flow_entry(parser *yaml_parser_t) bool {
 	return true
 }
 
+// yaml_parser_set_context_error refuses a token the block context does not
+// allow where it stands. After a tab that separates the content of its line
+// from the indentation, the tab is what bars it.
+func yaml_parser_set_context_error(parser *yaml_parser_t, problem string) bool {
+	if parser.tabbed && parser.tab_mark.line == parser.mark.line {
+		return yaml_parser_set_scanner_error(parser, "", parser.tab_mark,
+			"found a tab character that violates indentation")
+	}
+
+	return yaml_parser_set_scanner_error(parser, "", parser.mark, problem)
+}
+
 // Produce the BLOCK-ENTRY token.
 func yaml_parser_fetch_block_entry(parser *yaml_parser_t) bool {
 	// Check if the scanner is in the block context.
 	if parser.flow_level == 0 {
 		// Check if we are allowed to start a new entry.
 		if !parser.simple_key_allowed {
-			return yaml_parser_set_scanner_error(parser, "", parser.mark,
-				"block sequence entries are not allowed in this context")
+			return yaml_parser_set_context_error(parser, "block sequence entries are not allowed in this context")
 		}
 		// Add the BLOCK-SEQUENCE-START token if needed.
 		if !yaml_parser_roll_indent(parser, parser.mark.column, -1, yaml_BLOCK_SEQUENCE_START_TOKEN, parser.mark) {
@@ -1483,8 +1494,7 @@ func yaml_parser_fetch_key(parser *yaml_parser_t) bool {
 	if parser.flow_level == 0 {
 		// Check if we are allowed to start a new key (not nessesary simple).
 		if !parser.simple_key_allowed {
-			return yaml_parser_set_scanner_error(parser, "", parser.mark,
-				"mapping keys are not allowed in this context")
+			return yaml_parser_set_context_error(parser, "mapping keys are not allowed in this context")
 		}
 		// Add the BLOCK-MAPPING-START token if needed.
 		if !yaml_parser_roll_indent(parser, parser.mark.column, -1, yaml_BLOCK_MAPPING_START_TOKEN, parser.mark) {
@@ -1554,8 +1564,7 @@ func yaml_parser_fetch_value(parser *yaml_parser_t) bool {
 		if parser.flow_level == 0 {
 			// Check if we are allowed to start a complex value.
 			if !parser.simple_key_allowed {
-				return yaml_parser_set_scanner_error(parser, "", parser.mark,
-					"mapping values are not allowed in this context")
+				return yaml_parser_set_context_error(parser, "mapping values are not allowed in this context")
 			}
 
 			// Add the BLOCK-MAPPING-START token if needed.
@@ -1741,8 +1750,11 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 			}
 		}
 
-		// A tab indents nothing, and a line of blanks alone, or of blanks
-		// and a comment, holds nothing to indent: it is a comment line.
+		// A tab separates and indents nothing. A line of blanks alone, or of
+		// blanks and a comment, holds nothing to indent. Before a token the
+		// spaces ahead of the tab are the whole indentation, and the token
+		// is no key and no entry of a block collection, which only spaces
+		// indent.
 		if parser.buffer[parser.buffer_pos] == '\t' {
 			tab_mark := parser.mark
 
@@ -1755,9 +1767,14 @@ func yaml_parser_scan_to_next_token(parser *yaml_parser_t) bool {
 			}
 
 			if !is_breakz(parser.buffer, parser.buffer_pos) && parser.buffer[parser.buffer_pos] != '#' {
-				return yaml_parser_set_scanner_error(parser,
-					"while scanning for the next token", tab_mark,
-					"found character that cannot start any token")
+				if tab_mark.column <= parser.indent {
+					return yaml_parser_set_scanner_error(parser,
+						"while scanning for the next token", tab_mark,
+						"found a tab character that violates indentation")
+				}
+
+				parser.simple_key_allowed = false
+				parser.tabbed, parser.tab_mark = true, tab_mark
 			}
 		}
 
@@ -2839,8 +2856,15 @@ func yaml_parser_scan_block_scalar_breaks(
 			max_indent = parser.mark.column
 		}
 
-		// Check for a tab character messing the indentation.
-		if (*detect || parser.mark.column < *indent) && is_tab(parser.buffer, parser.buffer_pos) {
+		// Check for a tab character messing the indentation. With the level
+		// to detect, the spaces ahead of a tab are the level, and the tab is
+		// the text's, unless they are too few to indent it at all.
+		short := parser.mark.column < *indent
+		if *detect {
+			short = parser.mark.column <= parser.indent
+		}
+
+		if short && is_tab(parser.buffer, parser.buffer_pos) {
 			return yaml_parser_set_scanner_error(parser, "while scanning a block scalar",
 				start_mark, "found a tab character where an indentation space is expected")
 		}
@@ -3681,11 +3705,12 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 	yaml_parser_mark_properties_apart(parser, lines)
 
 	if !ended {
-		// A tab indents nothing.
-		if run.tabbed && eaten {
+		// A tab indents nothing: the spaces ahead of it are the whole
+		// indentation of the content after it.
+		if run.tabbed && eaten && run.tab_mark.column <= parser.indent {
 			return yaml_parser_set_scanner_error(parser,
 				"while scanning for the next token", run.tab_mark,
-				"found character that cannot start any token")
+				"found a tab character that violates indentation")
 		}
 
 		next = parser.mark.column
@@ -3701,9 +3726,14 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 		}
 	}
 
-	// A line has ended: the next one may start a simple key.
+	// A line has ended: the next one may start a simple key, unless a tab
+	// stands before its content, which then indents no block collection.
 	if eaten {
-		parser.simple_key_allowed = true
+		parser.simple_key_allowed = !run.tabbed
+
+		if run.tabbed && !ended {
+			parser.tabbed, parser.tab_mark = true, run.tab_mark
+		}
 	}
 
 	parser.newlines = 1
