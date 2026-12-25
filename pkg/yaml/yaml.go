@@ -632,9 +632,10 @@ type Node struct {
 	// under them. So is a key of a flow mapping, which has one when its
 	// question mark's line has a comment: with none on that line the
 	// comments under it are the key's HeadComment. Where no indicator is
-	// written before the node, at the root of a document and for an entry
-	// of a flow sequence, its lines are written before the node, after
-	// its HeadComment. A node that reads as nothing has no later line:
+	// written before the node, at the root of a document, for an entry of
+	// a flow sequence and for a key of a flow mapping whose comment has
+	// no first line, its lines are written before the node, after its
+	// HeadComment. A node that reads as nothing has no later line:
 	// the comment on its indicator's line is its LineComment. A value
 	// written as nothing that has a LineComment has it on the line of its
 	// value indicator, its key after a question mark: after a key written
