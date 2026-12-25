@@ -675,6 +675,19 @@ type yaml_parser_t struct {
 	brackets    int
 	bracketed   []bool
 
+	// taken_line and taken_foot_line are the lines of the last line comment
+	// and of the first foot the event being made took from the pending
+	// ones, or -1, and taken_foot_offset where that foot starts in the
+	// event's. pair_line_comment and pair_foot_comment are those of them
+	// that stand after the comma that ends a pair without braces in a flow
+	// sequence, held for the event that ends the pair's mapping.
+	taken_line               int
+	taken_foot_line          int
+	taken_foot_offset        int
+	pair_line_comment        []byte
+	pair_line_comment_column int
+	pair_foot_comment        []byte
+
 	comments      []yaml_comment_t // The folded comments for all parsed tokens
 	comments_head int
 	comments_run  int // The first of the comments the scan for the next token read.

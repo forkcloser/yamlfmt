@@ -82,7 +82,7 @@ func TestContractACommentAroundAFlowCommaStaysWhereItStands(t *testing.T) {
 			"{\n  a\n  #zy\n  : #zz\n  b\n  ,\n  c: d\n}\n": "{? a\n  #zy\n  : #zz\n  b, c: d}\n",
 			"{w1:, #z1\n  w2: w3}\n":                        "{w1: null, #z1\n  w2: w3}\n",
 			"{w1:, #z1\n  } #z2\n":                          "{w1: null, #z1\n} #z2\n",
-			"[w1:, #z1\n  w2]\n":                            "[{w1: null, #z1\n  }, w2]\n",
+			"[w1:, #z1\n  w2]\n":                            "[{w1: null}, #z1\n  w2]\n",
 		} {
 			out, err := f.Format([]byte(in))
 			if err != nil || string(out) != want {
@@ -150,7 +150,8 @@ func TestContractTheCommentsOfACommaFollowTheFootBeforeIt(t *testing.T) {
 // however many collections end before the comma: a pair without braces, a
 // pair with no value, a key alone or after a question mark inside the
 // entry do not take it. It is written after the entry and its comments,
-// never inside the entry, and a key's foot before it.
+// never inside the entry, after the braces a pair is written in, and a
+// key's foot before it.
 func TestContractACommasCommentIsTheEntrysOfItsCollection(t *testing.T) {
 	t.Parallel()
 
@@ -159,7 +160,7 @@ func TestContractACommasCommentIsTheEntrysOfItsCollection(t *testing.T) {
 	for in, want := range map[string]string{
 		"{? a\n  #zx\n  , #zy\n  b: c}\n":       "{a: null\n  #zx\n  , #zy\n  b: c}\n",
 		"{? a\n  #zx\n  , #zy\n}\n":             "{a: null\n  #zx\n  , #zy\n}\n",
-		"[? a\n  #zx\n  , #zy\n  b]\n":          "[{a: null\n    #zx\n    , #zy\n  }, b]\n",
+		"[? a\n  #zx\n  , #zy\n  b]\n":          "[{a: null,\n    #zx\n  }, #zy\n  b]\n",
 		"[[a: b] #zx\n  , #zy\n  c]\n":          "[[{a: b}] #zx\n  , #zy\n  c]\n",
 		"[[a: b]\n  , #zy\n  c]\n":              "[[{a: b}], #zy\n  c]\n",
 		"[{a:}\n  #zx\n  , #zy\n  c]\n":         "[{a: null}\n  #zx\n  , #zy\n  c]\n",
@@ -201,7 +202,7 @@ func TestContractTheCommentsOfAnEmptyKeyAndValueStayInsideTheBrackets(t *testing
 		"{\n  ? #k1\n  : #v1\n  , #y1\n}\n":                              "{null: #k1\n  null #v1\n  , #y1\n}\n",
 		"{\n  ? #k1\n  , #y1\n}\n":                                       "{null: #k1\n  null, #y1\n}\n",
 		"{\n  ? #k1\n  :\n  , #y1\n}\n":                                  "{null: #k1\n  null, #y1\n}\n",
-		"[\n  ? #k1\n  : #v1\n  , #y1\n]\n":                              "[{null: #k1\n    null #v1\n    , #y1\n  }]\n",
+		"[\n  ? #k1\n  : #v1\n  , #y1\n]\n":                              "[{null: #k1\n    null, #v1\n  }, #y1\n]\n",
 		"k:\n  {\n    ? #k1\n    : #v1\n    , #y1\n  }\n":                "k: {null: #k1\n  null #v1\n  , #y1\n  }\n",
 		"- {\n    ? #k1\n    : #v1\n    , #y1\n  }\n":                    "- {null: #k1\n  null #v1\n  , #y1\n  }\n",
 		"{\n  ? a #k1\n  : #v1\n  , #y1\n}\n":                            "{a: #k1\n  null #v1\n  , #y1\n}\n",
@@ -209,7 +210,7 @@ func TestContractTheCommentsOfAnEmptyKeyAndValueStayInsideTheBrackets(t *testing
 		"{\n  ? #k1\n  : #v1\n  ,\n}\n":                                  "{null: #k1\n  null, #v1\n}\n",
 		"{\n  ? #k1\n  : #v1\n  , a: b\n}\n":                             "{null: #k1\n  null, #v1\n  a: b}\n",
 		"{\n  ? #k1\n  : #v1\n  , #y1\n  a: b\n}\n":                      "{null: #k1\n  null #v1\n  , #y1\n  a: b}\n",
-		"[\n  [\n    ? #k1\n    : #v1\n    , #y1\n  ]\n]\n":              "[[{null: #k1\n      null #v1\n      , #y1\n    }]]\n",
+		"[\n  [\n    ? #k1\n    : #v1\n    , #y1\n  ]\n]\n":              "[[{null: #k1\n      null, #v1\n    }, #y1\n  ]]\n",
 		"{\n  ? #k1\n  #k2\n  : #v1\n  #v2\n  , #y1\n  #y2\n  a: b\n}\n": "{? null #k1\n  #k2\n  : null #v1\n  #v2\n  , #y1\n  #y2\n  a: b}\n",
 		"{? #k\n} #v\n":                                                      "{null: #k\n  null} #v\n",
 		"{? #k\n: #m\n} #v\n":                                                "{null: #k\n  null, #m\n} #v\n",
@@ -218,6 +219,43 @@ func TestContractTheCommentsOfAnEmptyKeyAndValueStayInsideTheBrackets(t *testing
 		"k: {\n  a1: b1,\n  #z1\n  ?\n  : v}\n":                              "k: {a1: b1,\n  #z1\n  null: v}\n",
 		"{\n  a1: b1,\n  #z1\n  ? #z0\n  #z2\n  : v #z3\n  , #z4\n  c: d}\n": "{a1: b1,\n  #z1\n  ? null #z0\n  #z2\n  : v #z3\n  , #z4\n  c: d}\n",
 		"[a,\n  #z1\n  ? #z0\n  :]\n":                                        "[a,\n  #z1\n  {null: #z0\n    null}]\n",
+	} {
+		out, err := f.Format([]byte(in))
+		if err != nil || string(out) != want {
+			t.Errorf("%q was written as %q (%v), want %q", in, out, err, want)
+
+			continue
+		}
+
+		if again, err := f.Format(out); err != nil || string(again) != want {
+			t.Errorf("%q was written as %q, and that as %q (%v)", in, out, again, err)
+		}
+	}
+}
+
+// TestContractACommentAfterTheCommaOfAnEmptyKeysEntryStaysAfterIt: in a
+// flow mapping, an empty key, after its ? or of properties alone, whose
+// value indicator and the comma that ends its entry stand on its line,
+// takes no comment: the one at the end of that line is written after the
+// comma, as after a key with a text, never before the value. The key
+// keeps the comment of its own line when the value indicator stands on a
+// later one.
+func TestContractACommentAfterTheCommaOfAnEmptyKeysEntryStaysAfterIt(t *testing.T) {
+	t.Parallel()
+
+	f := formatter(t, nil)
+
+	for in, want := range map[string]string{
+		"{ ? a :, #z0\n  b: c }\n":        "{a: null, #z0\n  b: c}\n",
+		"{ ? :, #z0\n  b: c }\n":          "{null: null, #z0\n  b: c}\n",
+		"{ ? :, #z0\n  #z1\n}\n":          "{null: null, #z0\n  #z1\n}\n",
+		"{ !t :, #z0\n  b: c }\n":         "{!t '': null, #z0\n  b: c}\n",
+		"{ &x :, #z0\n  b: c }\n":         "{&x null: null, #z0\n  b: c}\n",
+		"{ ? !t :, #z0\n  b: c }\n":       "{!t '': null, #z0\n  b: c}\n",
+		"{ ? &x\n  !t :, #z0\n  b: c }\n": "{&x !t '': null, #z0\n  b: c}\n",
+		"[ { ? :, #z0\n  b: c } ]\n":      "[{null: null, #z0\n    b: c}]\n",
+		"{ ? #z0\n  :, #z1\n  b: c }\n":   "{null: #z0\n  null, #z1\n  b: c}\n",
+		"{ ? : #z0\n  v, b: c }\n":        "{null: #z0\n  v, b: c}\n",
 	} {
 		out, err := f.Format([]byte(in))
 		if err != nil || string(out) != want {
@@ -252,7 +290,7 @@ func TestContractCommentsBeforeALoneIndicatorStayBeforeItsCommasComment(t *testi
 			"{\n  ?\n  #za\n  :, #zb\n}\n":         "{? null\n  #za\n  : null, #zb\n}\n",
 			"{\n  ? a\n  #za\n  : , #zb\n}\n":      "{? a\n  #za\n  : null, #zb\n}\n",
 			"{\n  a\n  #za\n  :, #zb\n}\n":         "{? a\n  #za\n  : null, #zb\n}\n",
-			"[\n  ?\n  #za\n  :, #zb\n]\n":         "[{? null\n    #za\n    : null, #zb\n  }]\n",
+			"[\n  ?\n  #za\n  :, #zb\n]\n":         "[{? null\n    #za\n    : null}, #zb\n]\n",
 			"{\n  ?\n  #za\n  :, #zb\n  c: d\n}\n": "{? null\n  #za\n  : null, #zb\n  c: d}\n",
 			"{\n  ?\n  #za\n  #zc\n  :, #zb\n}\n":  "{? null\n  #za\n  #zc\n  : null, #zb\n}\n",
 			"{\n  ?\n  #za\n  :\n  , #zb\n}\n":     "{? null\n  #za\n  : null, #zb\n}\n",
