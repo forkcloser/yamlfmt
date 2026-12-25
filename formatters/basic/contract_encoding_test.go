@@ -148,18 +148,24 @@ func TestContractAFileWithNoDocumentIsWrittenInUTF8(t *testing.T) {
 
 // TestContractAFileThatIsNotTextInItsEncodingIsRefused: after a UTF-16 mark,
 // half a unit or half a pair is refused with the parser's error, whatever
-// the configuration: no option reads it first.
+// the configuration: no option reads it first. So are the bytes of a UTF-16
+// mark after a UTF-8 mark, which are no UTF-8: what follows them is not
+// read as UTF-16.
 func TestContractAFileThatIsNotTextInItsEncodingIsRefused(t *testing.T) {
 	t.Parallel()
 
 	refused := map[string]string{
-		"\xff\xfea":                "incomplete UTF-16 character",
-		"\xfe\xff\x00a\x00":        "incomplete UTF-16 character",
-		"\xff\xfea\x00\n":          "incomplete UTF-16 character",
-		"\xfe\xff\xdc\x00":         "unexpected low surrogate area",
-		"\xfe\xff\xd8\x00":         "incomplete UTF-16 surrogate pair",
-		"\xfe\xff\xd8\x00\x00a":    "expected low surrogate area",
-		"\xff\xfe\x00\xd8\x00\xd8": "expected low surrogate area",
+		"\xff\xfea":                   "incomplete UTF-16 character",
+		"\xfe\xff\x00a\x00":           "incomplete UTF-16 character",
+		"\xff\xfea\x00\n":             "incomplete UTF-16 character",
+		"\xfe\xff\xdc\x00":            "unexpected low surrogate area",
+		"\xfe\xff\xd8\x00":            "incomplete UTF-16 surrogate pair",
+		"\xfe\xff\xd8\x00\x00a":       "expected low surrogate area",
+		"\xff\xfe\x00\xd8\x00\xd8":    "expected low surrogate area",
+		"\xef\xbb\xbf\xfe\xff":        "invalid leading UTF-8 octet",
+		"\xef\xbb\xbf\xff\xfe":        "invalid leading UTF-8 octet",
+		"\xef\xbb\xbf\xfe\xff\x00a":   "invalid leading UTF-8 octet",
+		"\xef\xbb\xbf\xff\xfea\x00\n": "invalid leading UTF-8 octet",
 	}
 
 	for cname, config := range configurations() {
