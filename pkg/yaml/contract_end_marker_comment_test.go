@@ -21,7 +21,9 @@ import (
 // another document, the comments that start on the line under the last
 // marker, up to an empty line, are lines of it, and it ends with a line
 // break when a head comment of that document follows the empty line;
-// with no empty line under them they are that document's head.
+// with no empty line under them they are that document's head. So it ends
+// when the empty line stands right under a marker more with no comment on
+// its line.
 func TestContractCommentsAroundAnEndMarkerAreTheDocumentsFootAndEnd(t *testing.T) {
 	t.Parallel()
 
@@ -57,6 +59,23 @@ func TestContractCommentsAroundAnEndMarkerAreTheDocumentsFootAndEnd(t *testing.T
 			[]string{"", ""},
 		},
 		{"a\n... # z1\n\n# z2\n---\n", []string{"", ""}, []string{"# z1\n", ""}, []string{"", "# z2"}},
+		{"a\n... # z1\n...\n\n# z2\n---\n", []string{"", ""}, []string{"# z1\n\x00...\n", ""}, []string{"", "# z2"}},
+		{
+			"a\n... # z1\n...\n\n# z2\n\n---\n",
+			[]string{"", ""},
+			[]string{"# z1\n\x00...\n", ""},
+			[]string{"", "# z2\n"},
+		},
+		{
+			"a\n... # z1\n...\n...\n\n# z2\n---\nb\n",
+			[]string{"", ""},
+			[]string{"# z1\n\x00...\n\x00...\n", ""},
+			[]string{"", "# z2"},
+		},
+		{"a\n... # z1\n...\n# z2\n\n---\n", []string{"", ""}, []string{"# z1\n\x00...\n# z2", ""}, []string{"", ""}},
+		{"a\n... # z1\n...\n# z2\n---\n", []string{"", ""}, []string{"# z1\n\x00...", ""}, []string{"", "# z2"}},
+		{"a\n... # z1\n...\n\n---\n", []string{"", ""}, []string{"# z1\n\x00...", ""}, []string{"", ""}},
+		{"a\n... # z1\n...\n\n# z2\n", []string{""}, []string{"# z1\n\x00...\n\n# z2"}, []string{""}},
 		{
 			"a\n... # on\n\n# head\n---\nb\n...\n\n# last\n",
 			[]string{"", ""},

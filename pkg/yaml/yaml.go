@@ -785,7 +785,11 @@ type Node struct {
 	// "b" reads "#c" as the head of "b"'s document. So "a", "...", "#c",
 	// "", "#h", "---", "b" reads this as "\n#c\n" and the head as "#h", and
 	// "a", "...", "#c", "", "---", "b" reads this as "\n#c", written with
-	// no empty line under it, after which it reads as the head.
+	// no empty line under it, after which it reads as the head. It ends
+	// with that line break too when the empty line stands right under
+	// its last line, the comment of the marker's line or a marker more:
+	// "a", "... #e", "...", "", "#h", "---" reads this as "#e\n\x00...\n"
+	// and the head as "#h".
 	//
 	// A document with one is written with its end marker, the first line
 	// on the marker's line, padded as a line comment, and the others under
