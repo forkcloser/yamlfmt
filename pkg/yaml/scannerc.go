@@ -1024,6 +1024,14 @@ func yaml_simple_key_is_valid(parser *yaml_parser_t, simple_key *yaml_simple_key
 
 		simple_key.possible = false
 
+		// Its entry is of no use, and would stay for the whole stream. The
+		// one at its token number is another level's when this one never
+		// had a key of its own.
+		if level, held := parser.simple_keys_by_tok[simple_key.token_number]; held &&
+			&parser.simple_keys[level] == simple_key {
+			delete(parser.simple_keys_by_tok, simple_key.token_number)
+		}
+
 		return false, true
 	}
 
