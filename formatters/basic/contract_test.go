@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -131,14 +132,12 @@ func readAsOwnNodes(data []byte) (string, error) {
 // sameValues holds the output to the Go values the oracle reads from the
 // input, where it reads any: it has none for a key that is a collection.
 // Reading into Go values is what refuses a key that a mapping repeats,
-// which the nodes do not show. The oracle tells two keys apart by their
-// spelling, though, and takes a mapping with an empty key and a `null`
-// key, one key twice: that is no document (YAML 1.2.2, 3.2.1.1), and is
-// held to nothing here. What is returned says what fails, and is empty
-// when nothing does.
+// which the nodes do not show. An input whose null keys collide is held to
+// nothing here. What is returned says what fails, and is empty when
+// nothing does.
 func sameValues(input, out []byte) string {
 	before, refusal := decode(input)
-	if refusal != nil || repeatsANullKey(input) {
+	if refusal != nil || nullKeysCollide(input) {
 		return ""
 	}
 
@@ -147,33 +146,100 @@ func sameValues(input, out []byte) string {
 		return fmt.Sprintf("the output does not load: %v", err)
 	}
 
-	if !reflect.DeepEqual(before, after) {
+	if !reflect.DeepEqual(numbered(before), numbered(after)) {
 		return fmt.Sprintf("the values changed\nbefore %#v\nafter  %#v", before, after)
 	}
 
 	return ""
 }
 
-// repeatsANullKey is whether a mapping in the bytes has two null keys,
-// however each is spelled.
-func repeatsANullKey(data []byte) bool {
-	var repeats func(node *yaml.Node) bool
+// notANumber stands for a NaN, which is equal to nothing, itself included.
+type notANumber struct{}
 
-	repeats = func(node *yaml.Node) bool {
-		nulls := 0
+// numbered is the value with every NaN in it replaced by notANumber, so
+// that two readings of one NaN compare equal.
+func numbered(value any) any {
+	switch value := value.(type) {
+	case float64:
+		if value != value {
+			return notANumber{}
+		}
+	case []any:
+		list := make([]any, len(value))
+		for index, element := range value {
+			list[index] = numbered(element)
+		}
 
-		for index, child := range node.Content {
-			if node.Kind == yaml.MappingNode && index%2 == 0 &&
-				child.Kind == yaml.ScalarNode && child.ShortTag() == "!!null" {
-				nulls++
+		return list
+	case map[string]any:
+		pairs := make(map[string]any, len(value))
+		for key, element := range value {
+			pairs[key] = numbered(element)
+		}
+
+		return pairs
+	case map[any]any:
+		// Two NaN keys are two entries: their values are kept as a list,
+		// in an order of its own, under the one key that stands for them.
+		var (
+			pairs = make(map[any]any, len(value))
+			nans  []string
+		)
+
+		for key, element := range value {
+			if number, is := key.(float64); is && number != number {
+				nans = append(nans, fmt.Sprintf("%#v", numbered(element)))
+
+				continue
 			}
 
-			if repeats(child) {
+			pairs[key] = numbered(element)
+		}
+
+		if len(nans) > 0 {
+			slices.Sort(nans)
+			pairs[notANumber{}] = nans
+		}
+
+		return pairs
+	}
+
+	return value
+}
+
+// nullKeysCollide is whether a mapping in the bytes has keys the oracle's
+// Go reading cannot be held to. It tells two keys apart by their spelling
+// alone, and the formatter writes an empty key as the word null. Two null
+// keys, however spelled, are one key twice, which the oracle takes when
+// the spellings differ: no document (YAML 1.2.2, 3.2.1.1). An empty key
+// beside a string spelled null is two keys, which the oracle takes for
+// one once the empty key is written as the word.
+func nullKeysCollide(data []byte) bool {
+	var collide func(node *yaml.Node) bool
+
+	collide = func(node *yaml.Node) bool {
+		var (
+			nulls       int
+			empty, word bool
+		)
+
+		for index, child := range node.Content {
+			if node.Kind == yaml.MappingNode && index%2 == 0 && child.Kind == yaml.ScalarNode {
+				null := child.ShortTag() == "!!null"
+				if null {
+					nulls++
+				}
+
+				empty = empty || null && child.Value == ""
+				word = word || !null && child.Value == "null"
+			}
+
+			if collide(child) {
 				return true
 			}
 		}
 
-		return nulls > 1
+		return nulls > 1 || empty && word
 	}
 
 	dec := yaml.NewDecoder(bytes.NewReader(data))
@@ -185,7 +251,7 @@ func repeatsANullKey(data []byte) bool {
 			return false
 		}
 
-		if repeats(&document) {
+		if collide(&document) {
 			return true
 		}
 	}
@@ -513,7 +579,7 @@ func FuzzFormat(f *testing.F) {
 		f.Add([]byte(in))
 	}
 
-	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n", "\xef\xbb\xbf\xef\xbb\xbfa: 1\nbc: 2\n", "\xfe\xff\xfe\xff\xfe\xff", "\xef\xbb\xbfa: 1\n", "\xff\xfea\x00:\x00 \x001\x00\n\x00", "a: \"\xef\xbb\xbfx\"\n", "? \n: a\nnull: b\n", "{: a, null: b}\n"} {
+	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n", "\xef\xbb\xbf\xef\xbb\xbfa: 1\nbc: 2\n", "\xfe\xff\xfe\xff\xfe\xff", "\xef\xbb\xbfa: 1\n", "\xff\xfea\x00:\x00 \x001\x00\n\x00", "a: \"\xef\xbb\xbfx\"\n", "? \n: a\nnull: b\n", "{: a, null: b}\n", "- .nan\n", "a: .NaN\n", ".nan: 1\n", ".nan: 1\n.NaN: 2\n", "? \n: a\n\"null\": b\n", "{: a, 'null': b}\n"} {
 		f.Add([]byte(in))
 	}
 
