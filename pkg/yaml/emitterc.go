@@ -1170,8 +1170,8 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 	// a place the other form has none of.
 	//
 	// And the key with a comment on its question mark's line, before it.
-	comment := emitter.indicator_comment
-	emitter.indicator_comment = nil
+	comment, column := emitter.indicator_comment, emitter.indicator_comment_column
+	emitter.indicator_comment, emitter.indicator_comment_column = nil, 0
 
 	explicit := len(comment) > 0
 	if value := yaml_emitter_value_event(emitter); value != nil {
@@ -1193,7 +1193,7 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 
 	// The key starts the line under the comments of its indicator's.
 	if len(comment) > 0 {
-		if !yaml_emitter_pad_line_comment(emitter, 0) || !yaml_emitter_write_comment(emitter, comment) ||
+		if !yaml_emitter_pad_line_comment(emitter, column) || !yaml_emitter_write_comment(emitter, comment) ||
 			!yaml_emitter_write_indent(emitter) {
 			return false
 		}
@@ -3525,6 +3525,7 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 			// the key needs no indicator.
 			if event.indicator_comment[0] != '\n' {
 				emitter.indicator_comment = event.indicator_comment
+				emitter.indicator_comment_column = event.indicator_comment_column
 
 				break
 			}

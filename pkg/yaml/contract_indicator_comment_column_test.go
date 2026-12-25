@@ -25,6 +25,9 @@ func TestContractAnIndicatorCommentHasItsColumn(t *testing.T) {
 		"? a\n:      # c\n  b\n":      7,
 		"?    # c\n  a\n: b\n":        5,
 		"{? a\n  :      # c\n  b}\n":  9,
+		"{?    # c\n  a\n  : b}\n":    6,
+		"[ ?     # c\n    a\n]\n":     8,
+		"{x: 1, ?   # c\n  a: b}\n":   11,
 		"-\n  # c\n  a: 1\n":          0,
 		"- - -      # c\n      a\n":   11,
 		"-      # c\n  # d\n  a: 1\n": 7,
@@ -103,6 +106,49 @@ func TestContractAHandBuiltIndicatorCommentIsWrittenAtItsColumn(t *testing.T) {
 		if got := buffer.String(); got != row.want {
 			t.Errorf("column %d, preserve %v: the tree is written %q, want %q",
 				row.entry.IndicatorCommentColumn, row.preserve, got, row.want)
+		}
+	}
+}
+
+// TestContractAHandBuiltFlowKeysIndicatorCommentIsWrittenAtItsColumn: the
+// IndicatorCommentColumn of a key of a flow mapping built by hand is
+// honoured under SetPreserveCommentIndents, after the key's question
+// mark; at zero, or left of where the indicator ends, the comment is
+// written after the pad.
+func TestContractAHandBuiltFlowKeysIndicatorCommentIsWrittenAtItsColumn(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct {
+		column   int
+		preserve bool
+		want     string
+	}{
+		{7, true, "{?     # c\n  a : b}\n"},
+		{7, false, "{? # c\n  a : b}\n"},
+		{0, true, "{? # c\n  a : b}\n"},
+		{1, true, "{? # c\n  a : b}\n"},
+	} {
+		node := &yaml.Node{
+			Kind:  yaml.MappingNode,
+			Style: yaml.FlowStyle,
+			Content: []*yaml.Node{
+				{Kind: yaml.ScalarNode, Value: "a", IndicatorComment: "# c", IndicatorCommentColumn: row.column},
+				{Kind: yaml.ScalarNode, Value: "b"},
+			},
+		}
+
+		var buffer bytes.Buffer
+
+		encoder := yaml.NewEncoder(&buffer)
+		encoder.SetIndent(2)
+		encoder.SetPreserveCommentIndents(row.preserve)
+
+		if err := encoder.Encode(node); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := buffer.String(); got != row.want {
+			t.Errorf("column %d, preserve %v: the tree is written %q, want %q", row.column, row.preserve, got, row.want)
 		}
 	}
 }
