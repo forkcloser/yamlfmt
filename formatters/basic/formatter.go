@@ -198,6 +198,12 @@ func trimNodeComments(node *yaml.Node) {
 // starts with its mark, may hold half a unit or half a pair.
 func utf8Text(input []byte) ([]byte, bool) {
 	if text, marked := bytes.CutPrefix(input, []byte(utf8Mark)); marked {
+		// Bytes that are a UTF-16 mark are no UTF-8, and first, with the
+		// mark before them cut, they would have the rest read as UTF-16.
+		if bytes.HasPrefix(text, []byte("\xff\xfe")) || bytes.HasPrefix(text, []byte("\xfe\xff")) {
+			return nil, false
+		}
+
 		return text, true
 	}
 
