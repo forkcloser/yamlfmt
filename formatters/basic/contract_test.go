@@ -535,6 +535,9 @@ var documentBlockScalar = regexp.MustCompile(
 	`(?m)^[ \t]*(---[ \t]+)?([!&][^ \t\r\n]*[ \t]+)*[|>][-+0-9]*[ \t]*(#[^\r\n]*)?$`,
 )
 
+// A line break of YAML 1.1.
+var lineBreak = regexp.MustCompile("\r\n|[\r\u0085\u2028\u2029]")
+
 // A document marker at the start of a line.
 var documentMarker = regexp.MustCompile(`(?m)^(---|\.{3})([ \t]|$)`)
 
@@ -543,8 +546,9 @@ var documentMarker = regexp.MustCompile(`(?m)^(---|\.{3})([ \t]|$)`)
 func oracleMisreads(input []byte) bool {
 	// A marker after a document's own block scalar whose content is at
 	// column 0: the oracle takes the marker as content, where it ends the
-	// document (YAML 1.2.2, 9.1.2).
-	normal := bytes.ReplaceAll(bytes.ReplaceAll(input, []byte("\r\n"), []byte("\n")), []byte("\r"), []byte("\n"))
+	// document (YAML 1.2.2, 9.1.2). Both end a line where YAML 1.1 does,
+	// at a next line, a line separator or a paragraph separator too.
+	normal := lineBreak.ReplaceAll(input, []byte("\n"))
 
 	header := documentBlockScalar.FindIndex(normal)
 	if len(header) == 2 && documentMarker.Match(normal[header[1]:]) {
@@ -579,7 +583,7 @@ func FuzzFormat(f *testing.F) {
 		f.Add([]byte(in))
 	}
 
-	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n", "\xef\xbb\xbf\xef\xbb\xbfa: 1\nbc: 2\n", "\xfe\xff\xfe\xff\xfe\xff", "\xef\xbb\xbfa: 1\n", "\xff\xfea\x00:\x00 \x001\x00\n\x00", "a: \"\xef\xbb\xbfx\"\n", "? \n: a\nnull: b\n", "{: a, null: b}\n", "- .nan\n", "a: .NaN\n", ".nan: 1\n", ".nan: 1\n.NaN: 2\n", "? \n: a\n\"null\": b\n", "{: a, 'null': b}\n"} {
+	for _, in := range []string{"", "\n", "---\n", "...\n", "- \n", "a: [\n", "a: {", "&a *a\n", "!!binary x\n", "%YAML 1.2\n---\na: 1\n", "%TAG ! !l-\n%TAG !! tag:e,1:\n%TAG !e! !l-e\n--- !e!x\n- !a b\n- !!c d\n- !<!e> f\n", "a: |\n", "\t\ta: 1\n", "a: 1\x00\n", "\xef\xbb\xbf\xef\xbb\xbfa: 1\nbc: 2\n", "\xfe\xff\xfe\xff\xfe\xff", "\xef\xbb\xbfa: 1\n", "\xff\xfea\x00:\x00 \x001\x00\n\x00", "a: \"\xef\xbb\xbfx\"\n", "? \n: a\nnull: b\n", "{: a, null: b}\n", "- .nan\n", "a: .NaN\n", ".nan: 1\n", ".nan: 1\n.NaN: 2\n", ">\u2028...", ">\u0085...", "|\u2029---\n", "? \n: a\n\"null\": b\n", "{: a, 'null': b}\n"} {
 		f.Add([]byte(in))
 	}
 
