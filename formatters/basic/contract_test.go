@@ -20,6 +20,7 @@ import (
 
 	"github.com/forkcloser/yamlfmt"
 	"github.com/forkcloser/yamlfmt/formatters/basic"
+	own "github.com/forkcloser/yamlfmt/pkg/yaml"
 )
 
 // decode is the oracle's reading of every document in the bytes, as
@@ -45,41 +46,59 @@ func decode(data []byte) ([]any, error) {
 	}
 }
 
-// readAsNodes is the oracle's reading of every document in the bytes, as nodes,
-// each one's kind, tag, value and anchor, an alias by the anchor it names,
-// without its comments, its style or its place: a key that is a collection
-// is a node, and no Go value, which the oracle refuses as a key.
-func readAsNodes(data []byte) (string, error) {
-	var (
-		text  strings.Builder
-		write func(node *yaml.Node)
-	)
+// plain is a node less its comments, its style and its place: its kind,
+// tag, value and anchor, an alias by the anchor it names.
+type plain struct {
+	kind               int
+	tag, value, anchor string
+	content            []plain
+}
 
-	write = func(node *yaml.Node) {
-		text.WriteString(strconv.Itoa(int(node.Kind)))
-		text.WriteString(strconv.Quote(node.ShortTag()))
+func (node plain) write(text *strings.Builder) {
+	text.WriteString(strconv.Itoa(node.kind))
+	text.WriteString(strconv.Quote(node.tag))
 
-		// A null is written as nothing, or as a word.
-		if node.ShortTag() != "!!null" {
-			text.WriteString(strconv.Quote(node.Value))
-		}
-
-		text.WriteString(strconv.Quote(node.Anchor))
-		text.WriteString("(")
-
-		for _, child := range node.Content {
-			write(child)
-		}
-
-		text.WriteString(")")
+	// A null is written as nothing, or as a word.
+	if node.tag != "!!null" {
+		text.WriteString(strconv.Quote(node.value))
 	}
 
-	dec := yaml.NewDecoder(bytes.NewReader(data))
+	text.WriteString(strconv.Quote(node.anchor))
+	text.WriteString("(")
+
+	for _, child := range node.content {
+		child.write(text)
+	}
+
+	text.WriteString(")")
+}
+
+func oraclePlain(node *yaml.Node) plain {
+	content := make([]plain, len(node.Content))
+	for index, child := range node.Content {
+		content[index] = oraclePlain(child)
+	}
+
+	return plain{int(node.Kind), node.ShortTag(), node.Value, node.Anchor, content}
+}
+
+func ownPlain(node *own.Node) plain {
+	content := make([]plain, len(node.Content))
+	for index, child := range node.Content {
+		content[index] = ownPlain(child)
+	}
+
+	return plain{int(node.Kind), node.ShortTag(), node.Value, node.Anchor, content}
+}
+
+// everyDocument is every document that next reads, as plain nodes in a text.
+func everyDocument[N any](next func(*N) error, plainOf func(*N) plain) (string, error) {
+	var text strings.Builder
 
 	for {
-		var document yaml.Node
+		var document N
 
-		err := dec.Decode(&document)
+		err := next(&document)
 		if errors.Is(err, io.EOF) {
 			return text.String(), nil
 		}
@@ -88,8 +107,25 @@ func readAsNodes(data []byte) (string, error) {
 			return "", err
 		}
 
-		write(&document)
+		plainOf(&document).write(&text)
 	}
+}
+
+// readAsNodes is the oracle's reading of every document in the bytes, as
+// plain nodes: a key that is a collection is a node, and no Go value, which
+// the oracle refuses as a key.
+func readAsNodes(data []byte) (string, error) {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+
+	return everyDocument(func(node *yaml.Node) error { return dec.Decode(node) }, oraclePlain)
+}
+
+// readAsOwnNodes is the reading of the formatter's own decoder, as plain
+// nodes: the one reading there is of a document the oracle refuses.
+func readAsOwnNodes(data []byte) (string, error) {
+	dec := own.NewDecoder(bytes.NewReader(data))
+
+	return everyDocument(func(node *own.Node) error { return dec.Decode(node) }, ownPlain)
 }
 
 // sameValues holds the output to the Go values the oracle reads from the
@@ -334,7 +370,8 @@ func seedsTheOracleMisreads() map[string]struct{} {
 // shape the formatter once wrote wrong and now writes right; each is judged
 // whole here, decode equality and idempotence, with none of the holds the
 // fuzz target keeps for generated input. The seeds the oracle cannot judge
-// are named, with the reason, and a name the oracle no longer needs fails.
+// are named, with the reason, and held to the formatter's own decoder; a
+// name the oracle no longer needs fails.
 func TestContractSeedsStayFixed(t *testing.T) {
 	t.Parallel()
 
@@ -385,6 +422,13 @@ func TestContractSeedsStayFixed(t *testing.T) {
 					if problem := sameValues(input, out); problem != "" {
 						t.Fatalf("%s\noutput: %q", problem, out)
 					}
+				}
+			} else {
+				read, rerr := readAsOwnNodes(input)
+
+				written, werr := readAsOwnNodes(out)
+				if rerr != nil || werr != nil || read != written {
+					t.Fatalf("the formatter's decoder reads the output otherwise: %v, %v\noutput: %q", rerr, werr, out)
 				}
 			}
 
@@ -461,8 +505,9 @@ func oracleMisreads(input []byte) bool {
 }
 
 // FuzzFormat: whatever the bytes, Format returns or errs and never
-// panics; when the oracle parses the input and Format succeeds, the
-// output parses and means the same; Format is idempotent on its output.
+// panics; when Format succeeds, the output parses and means the same, by
+// the oracle where it parses the input and by the formatter's own decoder
+// where it does not; Format is idempotent on its output.
 func FuzzFormat(f *testing.F) {
 	for _, in := range corpus() {
 		f.Add([]byte(in))
@@ -487,13 +532,20 @@ func FuzzFormat(f *testing.F) {
 			return
 		}
 
-		before, oerr := readAsNodes(input)
-		if oerr != nil {
-			// The oracle cannot parse it: nothing to compare.
-			return
+		// What the oracle refuses and the formatter reads is held to the
+		// formatter's own decoder: it reads what is written as it read the
+		// input.
+		read := readAsNodes
+		if _, refusal := readAsNodes(input); refusal != nil {
+			read = readAsOwnNodes
 		}
 
-		after, err := readAsNodes(out)
+		before, err := read(input)
+		if err != nil {
+			t.Fatalf("the input is formatted and does not parse: %v\ninput: %q\noutput: %q", err, input, out)
+		}
+
+		after, err := read(out)
 		if err != nil {
 			t.Fatalf("the output does not parse: %v\ninput: %q\noutput: %q", err, input, out)
 		}
