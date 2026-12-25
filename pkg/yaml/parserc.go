@@ -1432,6 +1432,11 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 	indicated, indicator, before := parser.indicated, parser.indicator_comment, parser.indicator_head
 	parser.indicated, parser.indicator_comment, parser.indicator_head = false, nil, nil
 
+	column := 0
+	if len(indicator) > 0 {
+		column = parser.indicator_column
+	}
+
 	// The comments before the node's first token: those before the
 	// indicator, then those under its line.
 	pending := append([]byte(nil), parser.head_comment...)
@@ -1444,7 +1449,7 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 		return true
 	}
 
-	event.indicator_comment = indicator
+	event.indicator_comment, event.indicator_comment_column = indicator, column
 
 	// The comments under the indicator's line stand between it and the
 	// node: written as a head comment they would stand before the

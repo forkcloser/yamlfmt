@@ -44,10 +44,12 @@ type encoder struct {
 	// emitter quotes an empty scalar, so a null there is written as "null".
 	keyNext   bool
 	flowDepth int
-	// indicator is the IndicatorComment of the scalar node being written,
-	// indicatorHead its IndicatorHeadComment, properties its
-	// PropertiesComment and propertiesColumn the column of that one.
+	// indicator is the IndicatorComment of the scalar node being written
+	// and indicatorColumn its column, indicatorHead its
+	// IndicatorHeadComment, properties its PropertiesComment and
+	// propertiesColumn the column of that one.
 	indicator        []byte
+	indicatorColumn  int
 	indicatorHead    []byte
 	properties       []byte
 	propertiesColumn int
@@ -542,6 +544,7 @@ func (e *encoder) emitScalar(
 	e.event.foot_comment = foot
 	e.event.tail_comment = tail
 	e.event.indicator_comment, e.indicator = e.indicator, nil
+	e.event.indicator_comment_column, e.indicatorColumn = e.indicatorColumn, 0
 	e.event.indicator_head_comment, e.indicatorHead = e.indicatorHead, nil
 	e.event.properties_comment, e.properties = e.properties, nil
 	e.event.properties_comment_column, e.propertiesColumn = e.propertiesColumn, 0
@@ -674,6 +677,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
 		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.indicator_comment_column = node.IndicatorCommentColumn
 		e.event.indicator_head_comment = []byte(node.IndicatorHeadComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.properties_comment_column = node.PropertiesCommentColumn
@@ -737,6 +741,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.tail_comment = []byte(tail)
 		e.event.head_comment = []byte(node.HeadComment)
 		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.indicator_comment_column = node.IndicatorCommentColumn
 		e.event.indicator_head_comment = []byte(node.IndicatorHeadComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.properties_comment_column = node.PropertiesCommentColumn
@@ -837,6 +842,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.line_comment_column = node.LineCommentColumn
 		e.event.foot_comment = []byte(node.FootComment)
 		e.event.indicator_comment = []byte(node.IndicatorComment)
+		e.event.indicator_comment_column = node.IndicatorCommentColumn
 		e.event.indicator_head_comment = []byte(node.IndicatorHeadComment)
 		e.event.properties_comment = []byte(node.PropertiesComment)
 		e.event.open_comment = []byte(node.OpenComment)
@@ -885,7 +891,7 @@ func (e *encoder) node(node *Node, tail string) {
 			style = yaml_DOUBLE_QUOTED_SCALAR_STYLE
 		}
 
-		e.indicator = []byte(node.IndicatorComment)
+		e.indicator, e.indicatorColumn = []byte(node.IndicatorComment), node.IndicatorCommentColumn
 		e.indicatorHead = []byte(node.IndicatorHeadComment)
 		e.properties = []byte(node.PropertiesComment)
 		e.propertiesColumn = node.PropertiesCommentColumn

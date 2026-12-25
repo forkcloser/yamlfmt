@@ -349,7 +349,10 @@ type yaml_event_t struct {
 	// introduces the node and the node, which starts on a later line: its
 	// first line the one at the end of the indicator's line, empty when
 	// there is none, the others those on lines of their own under it.
-	indicator_comment []byte
+	// indicator_comment_column is the source column of the '#' of that
+	// first line, as line_comment_column is for line_comment.
+	indicator_comment        []byte
+	indicator_comment_column int
 
 	// indicator_head_comment is the comments on lines of their own between
 	// the node's key and its value indicator, which starts its line.
@@ -1012,8 +1015,10 @@ type yaml_emitter_t struct {
 	key_line_comment []byte
 
 	// indicator_comment is the comments between the indicator that
-	// introduces the node being written and the node.
-	indicator_comment []byte
+	// introduces the node being written and the node, and
+	// indicator_comment_column the source column of its first line.
+	indicator_comment        []byte
+	indicator_comment_column int
 
 	// properties_comment is the comments between the properties of the
 	// node being written and its content, and properties_comment_column

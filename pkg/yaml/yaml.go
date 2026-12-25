@@ -419,7 +419,8 @@ func (e *Encoder) SetPadLineComments(padLineComments int) {
 }
 
 // SetPreserveCommentIndents controls whether each line comment is kept at the
-// column it had in the source (Node.LineCommentColumn), padding to reach it so
+// column it had in the source (Node.LineCommentColumn, and for the comment on
+// an indicator's line Node.IndicatorCommentColumn), padding to reach it so
 // manually aligned comments stay so. When the reformatted content reaches,
 // passes, or comes within SetPadLineComments of that column, the comment can't
 // sit there without colliding, so it falls back to the SetPadLineComments spacing.
@@ -637,6 +638,10 @@ type Node struct {
 	// mark: after a key written without one the comment is read as the
 	// key's.
 	IndicatorComment string
+	// IndicatorCommentColumn holds the source column (0-based) of the '#'
+	// of the first line of IndicatorComment, as LineCommentColumn does for
+	// LineComment. Zero when unknown.
+	IndicatorCommentColumn int
 
 	// IndicatorHeadComment holds the comments on lines of their own
 	// between a mapping's key and the value indicator that introduces the
@@ -833,6 +838,7 @@ func (n *Node) IsZero() bool {
 		n.LineComment == "" &&
 		n.LineCommentColumn == 0 &&
 		n.IndicatorComment == "" &&
+		n.IndicatorCommentColumn == 0 &&
 		n.IndicatorHeadComment == "" &&
 		n.PropertiesComment == "" &&
 		n.PropertiesCommentColumn == 0 &&
