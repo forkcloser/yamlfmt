@@ -711,6 +711,8 @@ type yaml_parser_t struct {
 	indents []int // The indentation levels stack.
 
 	simple_key_allowed bool                // May a simple key occur at the current position?
+	tabbed             bool                // Did a tab separate the content of a line of the block context from its indentation?
+	tab_mark           yaml_mark_t         // The last such tab.
 	simple_keys        []yaml_simple_key_t // The stack of simple keys.
 	simple_keys_by_tok map[int]int         // possible simple_key indexes indexed by token_number
 
