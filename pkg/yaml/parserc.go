@@ -151,7 +151,23 @@ func yaml_parser_unfold_comments(parser *yaml_parser_t, token *yaml_token_t) {
 		*comment = yaml_comment_t{}
 		parser.comments_head++
 	}
+
+	// The comments unfolded are dropped, or the queue holds one for each
+	// comment of the stream. The scanner still looks at the last one
+	// queued, unfolded or not, and at those of the run it read last.
+	drop := min(parser.comments_head, parser.comments_run, len(parser.comments)-1)
+	if drop >= yaml_COMMENTS_DROPPED && drop >= len(parser.comments)/2 {
+		kept := copy(parser.comments, parser.comments[drop:])
+		clear(parser.comments[kept:])
+		parser.comments = parser.comments[:kept]
+		parser.comments_head -= drop
+		parser.comments_run -= drop
+	}
 }
+
+// yaml_COMMENTS_DROPPED is how many unfolded comments the queue holds before
+// it drops them.
+const yaml_COMMENTS_DROPPED = 32
 
 // Remove the next token from the queue (must be called after peek_token).
 func skip_token(parser *yaml_parser_t) {
