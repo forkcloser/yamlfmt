@@ -60,7 +60,7 @@ func TestContractACommentBeforeAnEmptyValueIsWritten(t *testing.T) {
 	for in, want := range map[string]string{
 		"? a\n# m\n:\n":       "? a\n# m\n:\n",
 		"? a\n# m\n:\nb: 2\n": "? a\n# m\n:\nb: 2\n",
-		"? a\n# m\n:\n# n\n":  "? a\n# m\n:\n\n# n\n",
+		"? a\n# m\n:\n# n\n":  "? a\n# m\n:\n# n\n",
 		// The comment after the indicator and over the next key heads that key.
 		"? a\n# m\n:\n# n\nb: 2\n":                 "? a\n# m\n:\n# n\nb: 2\n",
 		"{a\n# m\n:\n# n\n, b: 2}\n":               "{? a\n  # m\n  : null\n  # n\n  , b: 2}\n",

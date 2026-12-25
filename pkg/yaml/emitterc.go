@@ -1586,20 +1586,14 @@ func yaml_emitter_emit_block_mapping_key(emitter *yaml_emitter_t, event *yaml_ev
 	// At the root mapping's end, a comment that would read back as the
 	// document's foot is written as one, so the document formats to itself:
 	// a head comment with nothing left to head (a value written as nothing,
-	// or inside a flow collection, leaves its head comment pending), and
-	// the last key's foot
-	// comment when that key's value was written as nothing, since a comment
-	// after "key:" is not the key's on reading. Only at the root: a nested
-	// mapping's foot is written after the enclosing mapping's remaining
-	// keys, which would carry the comment past them.
+	// or inside a flow collection, leaves its head comment pending). Only
+	// at the root: a nested mapping's foot is written after the enclosing
+	// mapping's remaining keys, which would carry the comment past them.
+	// The last key's foot is no such comment, its value written as nothing
+	// or not: right under the key's line, it reads back as the key's.
 	if event.typ == yaml_MAPPING_END_EVENT && len(emitter.states) > 0 &&
 		emitter.states[len(emitter.states)-1] == yaml_EMIT_DOCUMENT_END_STATE {
 		var foot []byte
-
-		if len(emitter.tail_comment) > 0 && emitter.empty_value {
-			foot = append(foot, emitter.tail_comment...)
-			emitter.tail_comment = emitter.tail_comment[:0]
-		}
 
 		if len(emitter.head_comment) > 0 {
 			foot = yaml_emitter_join_comments(foot, emitter.head_comment)

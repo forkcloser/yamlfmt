@@ -100,7 +100,7 @@ func TestContractAnEntrysFootCommentsAreWrittenInTheirOrder(t *testing.T) {
 		"? a\n# m\n\n:\n  - x\n# n\n\nb: 2\n":    "? a\n# m\n: - x\n# n\n\nb: 2\n",
 		"? a\n# m\n\n:\n  x: 1\n# n\n\nb: 2\n":   "? a\n# m\n: x: 1\n# n\n\nb: 2\n",
 		"- ? a\n  # m\n\n  :\n  # n\n\n  b: 2\n": "- ? a\n  # m\n  :\n  # n\n\n  b: 2\n",
-		"? a\n# m\n\n:\n# n\n":                   "? a\n# m\n:\n\n# n\n",
+		"? a\n# m\n\n:\n# n\n":                   "? a\n# m\n:\n# n\n",
 		"? a\n# m\n\n:\n  - x\n  # v\n# n\n":     "? a\n# m\n: - x\n  # v\n# n\n",
 		"{a\n# m\n\n: 1\n# n\n}\n":               "{? a\n  # m\n  : 1,\n  # n\n}\n",
 		"{a\n# m\n\n:\n# n\n}\n":                 "{? a\n  # m\n  : null,\n  # n\n}\n",

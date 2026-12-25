@@ -72,9 +72,9 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		// there: in a nested mapping the comment stays where it is, before
 		// the enclosing mapping's next key, as a key with a value keeps its
 		// foot at its own indent.
-		{"explicit null key then a comment", "?\n#", false, "null:\n\n#\n"},
-		{"explicit null key after a key then a comment", "a:\n?\n#", false, "a:\nnull:\n\n#\n"},
-		{"explicit null key after a sequence value then a comment", "0:\n- 0\n?\n#", false, "0:\n    - 0\nnull:\n\n#\n"},
+		{"explicit null key then a comment", "?\n#", false, "null:\n#\n"},
+		{"explicit null key after a key then a comment", "a:\n?\n#", false, "a:\nnull:\n#\n"},
+		{"explicit null key after a sequence value then a comment", "0:\n- 0\n?\n#", false, "0:\n    - 0\nnull:\n#\n"},
 		{"nested key with a value then its indented foot", "a:\n  b: 1\n  # c\n", false, "a:\n    b: 1\n    # c\n"},
 		{"nested key with an empty value then a comment at the root", "a:\n  b:\n# c\n", false, "a:\n    b:\n# c\n"},
 		{"nested empty value, its comment, then a sibling", "a:\n  b:\n  # c\nd: 1\n", false, "a:\n    b:\n    # c\nd: 1\n"},
@@ -250,9 +250,9 @@ func TestEncodeIdempotentWithComments(t *testing.T) {
 		// A comment after an explicit key with no value is that key's foot;
 		// the decoder moved it to the prior key as a dedented foot, which
 		// now reaches the prior entry as a tail of its own.
-		{"explicit last key then a comment", "a: 1\n? 0\n#\n", false, "a: 1\n0:\n\n#\n"},
-		{"two explicit null keys then a comment", "?\n? 0\n#\n", false, "null:\n0:\n\n#\n"},
-		{"two explicit keys then a comment", "? 0\n? 1\n#\n", false, "0:\n1:\n\n#\n"},
+		{"explicit last key then a comment", "a: 1\n? 0\n#\n", false, "a: 1\n0:\n#\n"},
+		{"two explicit null keys then a comment", "?\n? 0\n#\n", false, "null:\n0:\n#\n"},
+		{"two explicit keys then a comment", "? 0\n? 1\n#\n", false, "0:\n1:\n#\n"},
 		// A comment after an empty value, an empty line, then a key at the
 		// same indent is the first key's foot, not the second's head with
 		// the empty line in it.

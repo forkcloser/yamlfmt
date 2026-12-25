@@ -54,7 +54,7 @@ func TestContractACommentBetweenAnEmptyNodesPropertiesIsWritten(t *testing.T) {
 		"k: &0\n  # m\n  !t\n":                        "k:\n    # m\n    &0 !t\n",
 		"k: !t\n  # m\n  &0\nj: 1\n":                  "k:\n    # m\n    &0 !t\nj: 1\n",
 		"k: !t\n  # m\n  &0\n# f\nj: 1\n":             "k:\n    # m\n    &0 !t\n\n# f\nj: 1\n",
-		"k: !t\n  # m\n  &0\n# f\n":                   "k:\n    # m\n    &0 !t\n\n# f\n",
+		"k: !t\n  # m\n  &0\n# f\n":                   "k:\n    # m\n    &0 !t\n# f\n",
 		"- k: !t\n    # m\n    &0\n- b\n":             "- k:\n    # m\n    &0 !t\n- b\n",
 		"a:\n  k: !t\n    # m\n    &0\n  # f\nb: 1\n": "a:\n    k:\n        # m\n        &0 !t\n    # f\nb: 1\n",
 		"- !t\n  # m\n  &0\n":                         "# m\n- &0 !t\n",

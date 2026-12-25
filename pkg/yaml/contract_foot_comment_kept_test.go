@@ -1,5 +1,5 @@
-// What the encoder writes when a comment it has made the document's foot
-// meets the foot comment the document has.
+// What the encoder writes when the comment after a last key that has no
+// value meets the foot comment the document has.
 
 package yaml_test
 
@@ -10,23 +10,25 @@ import (
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
 
-// TestContractACommentMadeTheDocumentsFootIsKept: at the root mapping's
-// end the comment after a last key that has no value is written as the
-// document's foot, which is how it is read back. A document that has a
-// foot comment of its own keeps both, the mapping's first, an empty line
-// between the two as there was: the document's took the other's place.
-func TestContractACommentMadeTheDocumentsFootIsKept(t *testing.T) {
+// TestContractACommentUnderALastKeyWithNoValueIsKept: at the root
+// mapping's end the comment right under a last key that has no value is
+// the key's foot, and is written right under the key, as it was read: no
+// empty line is added, which made it the document's. A document that has
+// a foot comment of its own keeps both, the key's first, an empty line
+// between the two as there was. After an empty line the comment is the
+// document's, and stays after one.
+func TestContractACommentUnderALastKeyWithNoValueIsKept(t *testing.T) {
 	t.Parallel()
 
 	for in, want := range map[string]string{
-		"a:\n# f\n\n# h\n":              "a:\n\n# f\n\n# h\n",
-		"a:\n# f\n\n\n# h\n":            "a:\n\n# f\n\n# h\n",
-		"a:\n  # f\n\n# h\n":            "a:\n\n# f\n\n# h\n",
-		"a:\n# f\n# g\n\n# h\n\n# i\n":  "a:\n\n# f\n# g\n\n# h\n\n# i\n",
-		"a: 1\nb:\n# f\n\n# h\n":        "a: 1\nb:\n\n# f\n\n# h\n",
-		"a: |\n  t\nb:\n  # f\n\n# h\n": "a: |\n  t\nb:\n\n# f\n\n# h\n",
+		"a:\n# f\n\n# h\n":              "a:\n# f\n\n# h\n",
+		"a:\n# f\n\n\n# h\n":            "a:\n# f\n\n# h\n",
+		"a:\n  # f\n\n# h\n":            "a:\n# f\n\n# h\n",
+		"a:\n# f\n# g\n\n# h\n\n# i\n":  "a:\n# f\n# g\n\n# h\n\n# i\n",
+		"a: 1\nb:\n# f\n\n# h\n":        "a: 1\nb:\n# f\n\n# h\n",
+		"a: |\n  t\nb:\n  # f\n\n# h\n": "a: |\n  t\nb:\n# f\n\n# h\n",
 		// One comment, and the document has none of its own.
-		"a:\n# f\n":          "a:\n\n# f\n",
+		"a:\n# f\n":          "a:\n# f\n",
 		"a:\n\n# f\n\n# h\n": "a:\n\n# f\n\n# h\n",
 	} {
 		got := written(t, in, asRead)
