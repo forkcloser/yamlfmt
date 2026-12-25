@@ -246,7 +246,7 @@ func getConfigPathFromDir(dir string) (string, error) {
 }
 
 func validatePath(path string) error {
-	info, err := xos.Stat(path)
+	info, err := os.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return &configPathError{
