@@ -395,6 +395,11 @@ type yaml_event_t struct {
 	comma_comment        []byte
 	comma_comment_column int
 
+	// joined is whether the flow sequence the event starts is written with
+	// its brackets against those of its items, which are collections: the
+	// items add no indent and take no line of their own.
+	joined bool
+
 	// line_comment_column is the source column of the '#' of line_comment,
 	// carried so the emitter can restore manual comment alignment (see
 	// preserve_comment_indents on the emitter). Zero when unknown.
@@ -894,6 +899,8 @@ type yaml_emitter_t struct {
 	preserve_comment_indents  bool                // Restore each line comment to its original source column when possible.
 	correct_alias_keys        bool                // Whether to correct alias nodes used as map keys.
 	quote_style               yaml_scalar_style_t // The quotes of a scalar that cannot be written in its own style, when single or double.
+	expand_flow               bool                // Each entry of a flow collection takes a line, the last one a comma.
+	split_quoted              bool                // A double-quoted scalar that holds line feeds takes a line for each of its own.
 
 	state  yaml_emitter_state_t   // The current emitter state.
 	states []yaml_emitter_state_t // The stack of states.
@@ -908,6 +915,10 @@ type yaml_emitter_t struct {
 	indent int // The current indentation level.
 
 	flow_level int // The current flow level.
+
+	// joined is, for each open flow sequence, whether it is written with
+	// its brackets against those of its items.
+	joined []bool
 
 	root_context       bool // Is it the document root context?
 	sequence_context   bool // Is it a sequence context?

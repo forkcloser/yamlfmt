@@ -121,11 +121,19 @@ The formatter reads every document as [YAML 1.2](https://yaml.org/spec/1.2.2/), 
 
 ## KYAML Formatter
 
-The `kyaml` formatter will read any YAML file and output it in [KYAML format](https://kubernetes.io/docs/reference/encodings/kyaml/). This formatter can read any valid YAML document and output it in KYAML format (this includes KYAML documents, which are themselves valid YAML documents).
+The `kyaml` formatter reads any YAML file and writes it in the [KYAML style](https://kubernetes.io/docs/reference/encodings/kyaml/). It is the basic formatter with the rules of that style set in place of its options:
 
-KYAML holds what JSON holds. What has no form in it is refused with an error, and the file is left as it is: a key that is a sequence or a mapping, an alias used as a key, a merge key (`<<`), an anchor whose node holds an alias to itself, a tag KYAML does not have (`!!binary`, or a tag of your own), and a sequence item that is empty (`- `, or an alias to an empty value), which KYAML's encoder writes as nothing. What has a form is written in it: every key as a string (`1`, `true` and `null` become `"1"`, `"true"` and `"null"`), a timestamp as a string, `!!float 1` as `1`, and an alias as a copy of what its anchor holds. A file that holds no document, such as one of comments only, is left as it is, but for its line endings.
+* every document starts with `---`;
+* every mapping and every sequence is written in flow style, with each entry on a line of its own, indented by two, and a comma after the last one too; an empty one is `{}` or `[]`;
+* a sequence whose items are all mappings or sequences is written against them (`[{`, `}, {`, `}]`), unless an item has a comment before or after it;
+* every string is written in double quotes, and one that holds a line feed with each of its lines on a line of its own;
+* a key that is a string is written with no quotes when it starts with an ASCII letter or an underscore, is made of ASCII letters, digits and underscores, with dashes, dots and slashes between them, and spells no boolean, null or number to any YAML reader, in any letter case and with or without its underscores (`no`, `on`, `y`, `True`, `nulL`, `inf`, `_10`, `1a`, `2001-02-30`, `café` are quoted).
 
-This is a completely separate formatter: it does not accept the [Basic Formatter config options](#configuration), and `yamlfmt` fails if you give it one. `line_ending` alone is its own too: the file is written with it, or with the global `line_ending` where it is not set.
+The style changes how a document is written, and nothing of what it holds. A scalar that is no string is written as it is: a number, a boolean, a null, a date, as a value or as a key. Comments, anchors and aliases, tags, merge keys (`<<`) and keys that are sequences or mappings are kept, and no document the basic formatter reads is refused. A file that holds no document, such as one of comments only, is left as it is, but for its line endings.
+
+The Kubernetes encoder of KYAML writes a document as JSON holds it: it copies what an alias names, turns a date and a key that is no string into strings, and drops tags. This formatter does none of that, so that what it writes reads back as what it read.
+
+It takes none of the [Basic Formatter config options](#configuration), and `yamlfmt` fails if you give it one. `line_ending` alone is its own too: the file is written with it, or with the global `line_ending` where it is not set.
 
 [1]: ../pkg/yaml/
 [Specifying Paths]: ./paths.md

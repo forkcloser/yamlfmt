@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // placeBases are the documents the comments are put in.
@@ -510,7 +512,7 @@ func words(text string) []string {
 // their %YAML directives, as nodes: the oracle refuses a document that says
 // it is YAML 1.2.
 func oracleNodes(data []byte) (string, error) {
-	return readAsNodes(versionDirective.ReplaceAll(data, nil))
+	return judge.ReadAsNodes(versionDirective.ReplaceAll(data, nil))
 }
 
 // placeFailures is what fails of the document, base with comments in it,

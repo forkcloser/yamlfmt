@@ -562,6 +562,30 @@ func (e *encoder) inFlow(node *Node) bool {
 	return node.Style&FlowStyle != 0 || e.flowDepth > 0 || len(node.Content) == 0
 }
 
+// joinsItems reports a sequence written, when its entries take a line each,
+// with its brackets against those of its items: one whose items are all
+// collections, with no comment written outside an item's own brackets,
+// where there is no line for one.
+func joinsItems(node *Node) bool {
+	if len(node.Content) == 0 || node.OpenComment != "" {
+		return false
+	}
+
+	for _, item := range node.Content {
+		if item.Kind != MappingNode && item.Kind != SequenceNode {
+			return false
+		}
+
+		if item.HeadComment != "" || item.LineComment != "" || item.FootComment != "" ||
+			item.IndicatorComment != "" || item.IndicatorHeadComment != "" || item.PropertiesComment != "" ||
+			item.CommaComment != "" || item.EndComment != "" {
+			return false
+		}
+	}
+
+	return true
+}
+
 // endAsFoot is node with the lines of its EndComment after its FootComment
 // when it is no document: only a document has an end marker.
 func endAsFoot(node *Node) *Node {
@@ -683,6 +707,7 @@ func (e *encoder) node(node *Node, tail string) {
 		e.event.properties_comment_column = node.PropertiesCommentColumn
 		e.event.open_comment = []byte(node.OpenComment)
 		e.event.open_comment_column = node.OpenCommentColumn
+		e.event.joined = style == yaml_FLOW_SEQUENCE_STYLE && e.emitter.expand_flow && joinsItems(node)
 
 		// The line comment of a block collection that is a key is written
 		// under the key, before its value indicator, which the emitter

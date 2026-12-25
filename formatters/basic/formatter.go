@@ -259,9 +259,17 @@ func (f *BasicFormatter) decode(text []byte) ([]yaml.Node, error) {
 	}
 }
 
+// foldedAsLiteral is whether a folded scalar is read as its lines and
+// written as them. ScanFoldedAsLiteral keeps the lines of a folded scalar
+// as they are written; with QuoteStrings no string is written as one, and
+// its lines in quotes would be another text than the one they fold to.
+func (f *BasicFormatter) foldedAsLiteral() bool {
+	return f.Config.ScanFoldedAsLiteral && !f.Config.QuoteStrings
+}
+
 func (f *BasicFormatter) getNewDecoder(reader io.Reader) *yaml.Decoder {
 	d := yaml.NewDecoder(reader)
-	if f.Config.ScanFoldedAsLiteral {
+	if f.foldedAsLiteral() {
 		d.SetScanBlockScalarAsLiteral(true)
 	}
 
@@ -549,12 +557,14 @@ func (f *BasicFormatter) getNewEncoder(buf *bytes.Buffer) *yaml.Encoder {
 	}
 
 	e.SetExplicitDocumentStart(f.Config.IncludeDocumentStart)
-	e.SetAssumeBlockAsLiteral(f.Config.ScanFoldedAsLiteral)
+	e.SetAssumeBlockAsLiteral(f.foldedAsLiteral())
 	e.SetRetainEmptyLines(f.retains(), f.Config.RetainLineBreaksSingle)
 	e.SetIndentlessBlockSequence(f.Config.IndentlessArrays)
 	e.SetDropMergeTag(f.Config.DropMergeTag)
 	e.SetPadLineComments(f.Config.PadLineComments)
 	e.SetPreserveCommentIndents(f.Config.PreserveCommentIndents)
+	e.SetExpandFlow(f.Config.ExpandFlow)
+	e.SetSplitQuotedLines(f.Config.SplitQuotedLines)
 
 	switch f.Config.ForceQuoteStyle {
 	case yamlFeature.SingleQuoteStyle:

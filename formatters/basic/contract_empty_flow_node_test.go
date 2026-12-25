@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // emptyFlowNodes are flow collections with a comment after an empty node: a
@@ -93,12 +95,12 @@ func TestContractCommentsAfterEmptyFlowNodesKeepTheirOrder(t *testing.T) {
 					t.Errorf("%q was written as %q: its comments are %q, want %q", in, out, got, want)
 				}
 
-				before, err := decode([]byte(in))
+				before, err := judge.Decode([]byte(in))
 				if err != nil {
 					t.Fatalf("%q: %v", in, err)
 				}
 
-				after, err := decode(out)
+				after, err := judge.Decode(out)
 				if err != nil {
 					t.Errorf("%q was written as %q, which does not parse: %v", in, out, err)
 

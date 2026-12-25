@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // TestContractAMoreIndentedLineOfAFoldedScalarIsNotBroken: in a folded
@@ -124,7 +126,7 @@ func held(t *testing.T, config map[string]any, document string) {
 
 	f := formatter(t, config)
 
-	before, err := readAsOwnNodes([]byte(document))
+	before, err := judge.ReadAsOwnNodes([]byte(document))
 	if err != nil {
 		t.Fatalf("%q: %v", document, err)
 	}
@@ -136,7 +138,7 @@ func held(t *testing.T, config map[string]any, document string) {
 		return
 	}
 
-	if after, err := readAsOwnNodes(out); err != nil || after != before {
+	if after, err := judge.ReadAsOwnNodes(out); err != nil || after != before {
 		t.Errorf("%v: %q was written as %q, which reads as another document (%v)", config, document, out, err)
 
 		return

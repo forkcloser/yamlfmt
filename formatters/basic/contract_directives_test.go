@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/forkcloser/yamlfmt/formatters/basic"
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // The oracle refuses a document that says it is YAML 1.2.
@@ -20,7 +21,7 @@ var versionDirective = regexp.MustCompile(`(?m)^%YAML[^\n]*\n`)
 func meaning(t *testing.T, text []byte) []any {
 	t.Helper()
 
-	read, err := decode(versionDirective.ReplaceAll(text, nil))
+	read, err := judge.Decode(versionDirective.ReplaceAll(text, nil))
 	if err != nil {
 		t.Fatalf("%q: the oracle: %v", text, err)
 	}

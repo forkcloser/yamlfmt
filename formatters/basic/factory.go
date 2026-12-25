@@ -34,10 +34,11 @@ func (f *BasicFormatterFactory) NewFormatter(configData map[string]any) (yamlfmt
 		}
 	}
 
-	return newFormatter(config)
+	return NewFormatter(config)
 }
 
-func newFormatter(config *Config) (yamlfmt.Formatter, error) {
+// NewFormatter is the formatter config describes.
+func NewFormatter(config *Config) (yamlfmt.Formatter, error) {
 	if _, err := config.LineEnding.Separator(); err != nil {
 		return nil, err
 	}

@@ -39,6 +39,21 @@ type Config struct {
 	DisableAliasKeyCorrection bool                       `yaml:"disable_alias_key_correction"`
 	ForceArrayStyle           yamlFeatures.SequenceStyle `yaml:"force_array_style"`
 	ForceQuoteStyle           yamlFeatures.QuoteStyle    `yaml:"force_quote_style"`
+
+	// The rules below have no key in a configuration: a formatter built on
+	// this one sets them.
+
+	// FlowStyle has every collection written in flow style.
+	FlowStyle bool `yaml:"-"`
+	// ExpandFlow has a flow collection written with a line for each entry.
+	ExpandFlow bool `yaml:"-"`
+	// QuoteStrings has every string written in double quotes, but a key
+	// that needs none. No folded scalar is written then, and
+	// ScanFoldedAsLiteral has no lines to keep.
+	QuoteStrings bool `yaml:"-"`
+	// SplitQuotedLines has a double-quoted scalar that holds line feeds
+	// written with a line for each of its own, whatever MaxLineLength.
+	SplitQuotedLines bool `yaml:"-"`
 }
 
 func DefaultConfig() *Config {

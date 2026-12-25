@@ -54,6 +54,14 @@ func ConfigureYAMLFeaturesFromConfig(config *Config) (yamlFeatures.YAMLFeatureLi
 		featureList = append(featureList, sequenceStyleFeature)
 	}
 
+	if config.FlowStyle {
+		featureList = append(featureList, yamlFeatures.FlowStyle)
+	}
+
+	if config.QuoteStrings {
+		featureList = append(featureList, yamlFeatures.QuoteStrings)
+	}
+
 	if config.ForceQuoteStyle != "" {
 		quoteStyleFeature, err := yamlFeatures.FeatureForceQuoteStyle(config.ForceQuoteStyle)
 		if err != nil {

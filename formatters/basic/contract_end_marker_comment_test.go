@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"regexp"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 var commentText = regexp.MustCompile(`#[^\r\n]*`)
@@ -43,12 +45,12 @@ func kept(t *testing.T, name string, config map[string]any, input string) []byte
 		t.Errorf("%s: %q was written as %q: comments %q, want %q", name, input, out, got, had)
 	}
 
-	meant, err := decode([]byte(input))
+	meant, err := judge.Decode([]byte(input))
 	if err != nil {
 		t.Fatalf("%q: the oracle: %v", input, err)
 	}
 
-	if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
+	if read, err := judge.Decode(out); err != nil || !reflect.DeepEqual(read, meant) {
 		t.Errorf("%s: %q was written as %q, which reads back as %#v (%v), want %#v", name, input, out, read, err, meant)
 	}
 

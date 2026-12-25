@@ -11,12 +11,12 @@ import (
 )
 
 // made is the formatter the factory makes for settings.
-func made(t *testing.T, settings map[string]any) yamlfmt.Formatter {
-	t.Helper()
+func made(tb testing.TB, settings map[string]any) yamlfmt.Formatter {
+	tb.Helper()
 
 	formatter, err := (&kyaml.KYAMLFormatterFactory{}).NewFormatter(settings)
 	if err != nil {
-		t.Fatalf("%v: %v", settings, err)
+		tb.Fatalf("%v: %v", settings, err)
 	}
 
 	return formatter

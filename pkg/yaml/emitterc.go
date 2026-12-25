@@ -832,12 +832,19 @@ func yaml_emitter_write_flow_end_indent(emitter *yaml_emitter_t, entries int) bo
 
 // Expect a flow item node.
 func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_event_t, first, trail bool) bool {
+	// A sequence joined to its items is written as one that is not expanded,
+	// and adds no indent: its items stand on its opening and closing lines.
+	joined := emitter.joined[len(emitter.joined)-1]
+	expand := emitter.canonical || emitter.expand_flow && !joined
+
 	if first {
 		if !yaml_emitter_write_indicator(emitter, []byte{'['}, true, true, false) {
 			return false
 		}
 
-		if !yaml_emitter_increase_indent(emitter, true, false) {
+		if joined {
+			emitter.indents = append(emitter.indents, emitter.indent)
+		} else if !yaml_emitter_increase_indent(emitter, true, false) {
 			return false
 		}
 
@@ -853,18 +860,19 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 			return false
 		}
 
-		if emitter.canonical && !first && !trail {
+		if expand && !first && !trail {
 			if !yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) {
 				return false
 			}
 		}
 
 		emitter.flow_level--
+		emitter.joined = emitter.joined[:len(emitter.joined)-1]
 		entries := emitter.indent
 		emitter.indent = emitter.indents[len(emitter.indents)-1]
 
 		emitter.indents = emitter.indents[:len(emitter.indents)-1]
-		if emitter.column == 0 || emitter.canonical && !first {
+		if emitter.column == 0 || expand && !first {
 			if !yaml_emitter_write_flow_end_indent(emitter, entries) {
 				return false
 			}
@@ -906,7 +914,7 @@ func yaml_emitter_emit_flow_sequence_item(emitter *yaml_emitter_t, event *yaml_e
 		}
 	}
 
-	if emitter.canonical || emitter.column > emitter.best_width {
+	if expand || emitter.column > emitter.best_width {
 		if !yaml_emitter_write_indent(emitter) {
 			return false
 		}
@@ -1086,7 +1094,7 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		// entry's head or tail) puts the comment on a line of its own; the
 		// mapping's own foot comment is written after the closing brace and
 		// takes no comma.
-		if (emitter.canonical || len(emitter.head_comment)+len(emitter.tail_comment) > 0) &&
+		if (emitter.canonical || emitter.expand_flow || len(emitter.head_comment)+len(emitter.tail_comment) > 0) &&
 			!first &&
 			!trail {
 			if !yaml_emitter_write_indicator(emitter, []byte{','}, false, false, false) {
@@ -1103,7 +1111,7 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		emitter.indent = emitter.indents[len(emitter.indents)-1]
 
 		emitter.indents = emitter.indents[:len(emitter.indents)-1]
-		if emitter.column == 0 || emitter.canonical && !first {
+		if emitter.column == 0 || (emitter.canonical || emitter.expand_flow) && !first {
 			if !yaml_emitter_write_flow_end_indent(emitter, entries) {
 				return false
 			}
@@ -1145,7 +1153,7 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 		}
 	}
 
-	if emitter.canonical || emitter.column > emitter.best_width {
+	if emitter.canonical || emitter.expand_flow || emitter.column > emitter.best_width {
 		if !yaml_emitter_write_indent(emitter) {
 			return false
 		}
@@ -2283,6 +2291,7 @@ func yaml_emitter_emit_sequence_start(emitter *yaml_emitter_t, event *yaml_event
 	if !block {
 		emitter.state = yaml_EMIT_FLOW_SEQUENCE_FIRST_ITEM_STATE
 		emitter.leaf_indicated = false
+		emitter.joined = append(emitter.joined, event.joined)
 	}
 
 	return true
@@ -2643,13 +2652,18 @@ func yaml_emitter_check_simple_key(emitter *yaml_emitter_t) bool {
 		length += len(emitter.anchor_data.anchor)
 	case yaml_SCALAR_EVENT:
 		// A folded scalar that no block can hold is written in quotes, as
-		// its text: a key is judged by what is written.
-		if (!emitter.scalar_data.block_allowed || emitter.flow_level > 0) &&
+		// its text: a key is judged by what is written. So is one whose
+		// lines would have it written in quotes on the key's line.
+		if (!emitter.scalar_data.block_allowed || emitter.flow_level > 0 ||
+			emitter.split_quoted && emitter.scalar_data.multiline) &&
 			!yaml_emitter_fold_scalar(emitter, &emitter.events[emitter.events_head]) {
 			return false
 		}
 
-		if emitter.scalar_data.multiline {
+		// A key that holds a line break is written in double quotes, with
+		// the break as its escape, whatever its style: judged by its style
+		// here, it would be a simple key only once it is written in them.
+		if emitter.scalar_data.multiline && !emitter.split_quoted {
 			return false
 		}
 
@@ -3961,10 +3975,45 @@ func yaml_emitter_write_single_quoted_scalar(emitter *yaml_emitter_t, value []by
 	return true
 }
 
+// yaml_emitter_start_quoted_line ends a line of a double-quoted scalar
+// written over lines, with the backslash that has a reader skip the line
+// break and the white space that starts the next line, and starts the
+// next line, which holds the text from rest on: one column past the
+// indent, where the quotes stand, after a backslash when the text starts
+// with a space, which the reader would skip with the indent.
+func yaml_emitter_start_quoted_line(emitter *yaml_emitter_t, rest []byte) bool {
+	if !put(emitter, '\\') {
+		return false
+	}
+
+	// A foot comment written at this indent asks for an empty line before
+	// what follows it: one here would be a line feed of the scalar.
+	emitter.foot_indent = -1
+
+	if !yaml_emitter_write_indent(emitter) {
+		return false
+	}
+
+	if len(rest) == 0 {
+		return true
+	}
+
+	if rest[0] == ' ' {
+		return put(emitter, '\\')
+	}
+
+	return put(emitter, ' ')
+}
+
 func yaml_emitter_write_double_quoted_scalar(emitter *yaml_emitter_t, value []byte, allow_breaks bool) bool {
 	spaces := false
 
 	if !yaml_emitter_write_indicator(emitter, []byte{'"'}, true, false, false) {
+		return false
+	}
+
+	split := emitter.split_quoted && allow_breaks && bytes.IndexByte(value, '\n') >= 0
+	if split && !yaml_emitter_start_quoted_line(emitter, value) {
 		return false
 	}
 
@@ -4060,9 +4109,16 @@ func yaml_emitter_write_double_quoted_scalar(emitter *yaml_emitter_t, value []by
 				return false
 			}
 
+			if split && v == 0x0A && !yaml_emitter_start_quoted_line(emitter, value[i:]) {
+				return false
+			}
+
 			spaces = false
 		} else if is_space(value, i) {
-			if allow_breaks && !spaces && emitter.column > emitter.best_width && i > 0 && i < len(value)-1 {
+			// A scalar written over the lines of its text is not broken at
+			// the width too: a break here would take the space that the
+			// backslash before it keeps.
+			if allow_breaks && !split && !spaces && emitter.column > emitter.best_width && i > 0 && i < len(value)-1 {
 				if !yaml_emitter_write_indent(emitter) {
 					return false
 				}
@@ -4086,6 +4142,10 @@ func yaml_emitter_write_double_quoted_scalar(emitter *yaml_emitter_t, value []by
 
 			spaces = false
 		}
+	}
+
+	if split && value[len(value)-1] != '\n' && !yaml_emitter_start_quoted_line(emitter, nil) {
+		return false
 	}
 
 	if !yaml_emitter_write_indicator(emitter, []byte{'"'}, false, false, false) {
