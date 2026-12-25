@@ -55,7 +55,7 @@ func (c *FilepathCollector) CollectPaths() ([]string, error) {
 	pathsFound := []string{}
 
 	for _, inclPath := range c.Include {
-		info, err := xos.Stat(inclPath)
+		info, err := os.Stat(inclPath)
 		if err != nil {
 			if !os.IsNotExist(err) {
 				return nil, err
@@ -89,7 +89,7 @@ func (c *FilepathCollector) CollectPaths() ([]string, error) {
 	pathsToFormat := collections.SliceToSet(pathsFound)
 
 	for _, exclPath := range c.Exclude {
-		info, err := xos.Stat(exclPath)
+		info, err := os.Stat(exclPath)
 		if err != nil {
 			if !os.IsNotExist(err) {
 				return nil, err
@@ -226,7 +226,7 @@ func leftOut(path string, info fs.FileInfo) bool {
 	const kinds = fs.ModeDir | fs.ModeNamedPipe | fs.ModeDevice | fs.ModeCharDevice | fs.ModeSocket
 
 	if info.Mode()&fs.ModeSymlink != 0 {
-		target, err := xos.Stat(path)
+		target, err := os.Stat(path)
 		if err != nil {
 			return false
 		}
@@ -401,7 +401,7 @@ var errNoGitignore = errors.New("no gitignore found")
 func findGitIgnorePath(gitignorePath string) (string, error) {
 	// if path is absolute, check if exists and return
 	if filepath.IsAbs(gitignorePath) {
-		_, err := xos.Stat(gitignorePath)
+		_, err := os.Stat(gitignorePath)
 		return gitignorePath, err
 	}
 
@@ -414,13 +414,13 @@ func findGitIgnorePath(gitignorePath string) (string, error) {
 	for {
 		// check if gitignore is there
 		gitIgnore := filepath.Join(dir, gitignorePath)
-		if _, err := xos.Stat(gitIgnore); err == nil {
+		if _, err := os.Stat(gitIgnore); err == nil {
 			return gitIgnore, nil
 		}
 
 		// check if we are at the git root directory
 		gitRoot := filepath.Join(dir, ".git")
-		if _, err := xos.Stat(gitRoot); err == nil {
+		if _, err := os.Stat(gitRoot); err == nil {
 			return gitignorePath, errNoGitignore
 		}
 
@@ -484,7 +484,7 @@ func everyGitignore(name string) (string, gitignored, error) {
 	}
 
 	for {
-		if _, err := xos.Stat(filepath.Join(root, ".git")); err == nil {
+		if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
 			break
 		}
 
