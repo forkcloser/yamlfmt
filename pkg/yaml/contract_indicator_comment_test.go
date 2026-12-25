@@ -333,7 +333,7 @@ func encodedTwice(t *testing.T, name string, document *yaml.Node, want string) {
 // space when it is empty, and the others follow. No empty line is written
 // between the indicator's line and the comments under it, whatever the
 // entry before. Where no indicator's line is written for the
-// node, the root of a document or an entry of a flow collection, the
+// node, the root of a document or an entry of a flow sequence, the
 // lines of the comment take lines of their own before the node, after the
 // node's head comment. What is read from the text is written the same.
 func TestContractANodeWithAnIndicatorCommentIsWrittenUnderItsIndicator(t *testing.T) {

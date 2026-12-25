@@ -1168,9 +1168,14 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 	//
 	// So does the key of a value with comments before its value indicator,
 	// a place the other form has none of.
-	explicit := false
+	//
+	// And the key with a comment on its question mark's line, before it.
+	comment := emitter.indicator_comment
+	emitter.indicator_comment = nil
+
+	explicit := len(comment) > 0
 	if value := yaml_emitter_value_event(emitter); value != nil {
-		explicit = len(value.indicator_head_comment) > 0
+		explicit = explicit || len(value.indicator_head_comment) > 0
 
 		if len(value.indicator_comment) > 0 && value.indicator_comment[0] != '\n' {
 			explicit = explicit || len(emitter.key_line_comment)+len(value.head_comment) > 0
@@ -1184,6 +1189,14 @@ func yaml_emitter_emit_flow_mapping_key(emitter *yaml_emitter_t, event *yaml_eve
 
 	if !yaml_emitter_write_indicator(emitter, []byte{'?'}, true, false, false) {
 		return false
+	}
+
+	// The key starts the line under the comments of its indicator's.
+	if len(comment) > 0 {
+		if !yaml_emitter_pad_line_comment(emitter, 0) || !yaml_emitter_write_comment(emitter, comment) ||
+			!yaml_emitter_write_indent(emitter) {
+			return false
+		}
 	}
 
 	emitter.states = append(emitter.states, yaml_EMIT_FLOW_MAPPING_VALUE_STATE)
@@ -3505,6 +3518,18 @@ func yaml_emitter_analyze_event(emitter *yaml_emitter_t, event *yaml_event_t) bo
 			emitter.head_comment = yaml_emitter_join_comments(
 				emitter.head_comment, bytes.TrimPrefix(comment, []byte{'\n'}),
 			)
+		case yaml_EMIT_FLOW_MAPPING_FIRST_KEY_STATE, yaml_EMIT_FLOW_MAPPING_KEY_STATE,
+			yaml_EMIT_FLOW_MAPPING_TRAIL_KEY_STATE:
+			// The comment of a question mark's line is written after that
+			// indicator, which the key keeps for it: with none on that line
+			// the key needs no indicator.
+			if event.indicator_comment[0] != '\n' {
+				emitter.indicator_comment = event.indicator_comment
+
+				break
+			}
+
+			fallthrough
 		default:
 			// No indicator's line is written for the node: the comments
 			// take lines of their own before it, after those before it.

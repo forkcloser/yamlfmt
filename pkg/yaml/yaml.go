@@ -629,14 +629,16 @@ type Node struct {
 	// A node with one is written under its indicator's line: a key after
 	// a question mark, and a value after a value indicator that starts
 	// its line, its key after a question mark, with its HeadComment
-	// under them. Where no indicator is written before the node, at the
-	// root of a document and in a flow collection, its lines are written
-	// before the node, after its HeadComment. A node that reads as
-	// nothing has no later line: the comment on its indicator's line is
-	// its LineComment. A value written as nothing that has a LineComment
-	// has it on the line of its value indicator, its key after a question
-	// mark: after a key written without one the comment is read as the
-	// key's.
+	// under them. So is a key of a flow mapping, which has one when its
+	// question mark's line has a comment: with none on that line the
+	// comments under it are the key's HeadComment. Where no indicator is
+	// written before the node, at the root of a document and for an entry
+	// of a flow sequence, its lines are written before the node, after
+	// its HeadComment. A node that reads as nothing has no later line:
+	// the comment on its indicator's line is its LineComment. A value
+	// written as nothing that has a LineComment has it on the line of its
+	// value indicator, its key after a question mark: after a key written
+	// without one the comment is read as the key's.
 	IndicatorComment string
 	// IndicatorCommentColumn holds the source column (0-based) of the '#'
 	// of the first line of IndicatorComment, as LineCommentColumn does for

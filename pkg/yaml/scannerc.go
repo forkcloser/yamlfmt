@@ -830,9 +830,13 @@ func yaml_parser_fetch_next_token(parser *yaml_parser_t) (ok bool) {
 		complex := colon && parser.flow_level > 0 && parser.value_complex &&
 			parser.tokens[len(parser.tokens)-1].typ == yaml_VALUE_TOKEN
 
+		// And the comment of a flow collection's question mark, which
+		// stands before the key: the key may start on a later line.
+		question := parser.flow_level > 0 && parser.tokens[len(parser.tokens)-1].typ == yaml_KEY_TOKEN
+
 		// It waits for the token after the indicator: the key is read
 		// before it.
-		if (alone || complex) && len(parser.comments) == queued+1 {
+		if (alone || complex || question) && len(parser.comments) == queued+1 {
 			comment := &parser.comments[queued]
 			comment.indicator, comment.line, comment.indicated = comment.line, nil, true
 			comment.token_mark = parser.tokens[len(parser.tokens)-1].end_mark
@@ -4177,13 +4181,22 @@ func yaml_parser_scan_flow_comments(parser *yaml_parser_t, scan_mark yaml_mark_t
 	comma := next == ',' && !opens && token.typ != yaml_FLOW_ENTRY_TOKEN
 
 	if next != ']' && next != '}' && !comma {
+		first := slices.IndexFunc(lines, func(line yaml_comment_line_t) bool { return line.text != nil })
+
+		// The comment on an indicator's line was scanned with it: the empty
+		// lines that set it apart from the comments under it are one break
+		// after it, as in a block mapping.
+		if queued := len(parser.comments); first > 0 && !beside && !parser.retain_lines && queued > 0 {
+			if comment := &parser.comments[queued-1]; len(comment.indicator) > 0 &&
+				comment.token_mark.index == token.end_mark.index {
+				comment.indicator = append(comment.indicator, '\n')
+			}
+		}
+
 		// After a value indicator that starts its line they stand between
 		// it and the value, after it: the first one marks the place, as in
 		// a block mapping. After one on its key's line they head the value.
-		if first := slices.IndexFunc(
-			lines,
-			func(line yaml_comment_line_t) bool { return line.text != nil },
-		); first >= 0 && (first > 0 || !beside) && token.typ == yaml_VALUE_TOKEN && parser.flow_value_alone {
+		if first >= 0 && (first > 0 || !beside) && token.typ == yaml_VALUE_TOKEN && parser.flow_value_alone {
 			parser.comments = append(parser.comments, yaml_comment_t{
 				token_mark: lines[first].mark,
 				start_mark: lines[first].mark,

@@ -1530,6 +1530,10 @@ func yaml_parser_parse_node(parser *yaml_parser_t, event *yaml_event_t, block, i
 // as nothing, the pending comment of the line of the indicator that
 // introduces it: it has no later line, and the comment is its line's.
 func yaml_parser_take_indicator_comment_as_line(parser *yaml_parser_t, event *yaml_event_t) {
+	// A line comment is one line: the break that set it apart from the
+	// comments under it is none of it.
+	parser.indicator_comment = bytes.TrimSuffix(parser.indicator_comment, []byte{'\n'})
+
 	switch {
 	case len(parser.indicator_comment) == 0:
 	case len(event.line_comment) > 0:
@@ -2482,6 +2486,10 @@ func yaml_parser_process_empty_flow_key(
 	if !yaml_parser_closes_on(token, parser.key_line) && !yaml_parser_value_ends_on(parser, token, parser.key_line) {
 		yaml_parser_take_properties_line_comment(parser, event, true, parser.key_line)
 	}
+
+	// The comment of the question mark's line is the key's own line's: it
+	// has no later line.
+	yaml_parser_take_indicator_comment_as_line(parser, event)
 
 	return true
 }
