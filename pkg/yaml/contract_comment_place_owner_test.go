@@ -208,7 +208,7 @@ func TestContractAPlaceIsWrittenTheSameWhicheverNodeHeldItsComment(t *testing.T)
 				mapping(scalar("q"), with(anchored(null()), "", "", "", "#p\n#q")),
 				mapping(footed(scalar("q"), "#q"), with(anchored(null()), "", "", "", "#p")),
 			},
-			"q: &x #p\n\n#q\n",
+			"q: &x #p\n#q\n",
 		},
 		{
 			"under the line of a value written as nothing", "",

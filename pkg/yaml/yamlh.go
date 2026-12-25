@@ -960,8 +960,7 @@ type yaml_emitter_t struct {
 	// holds it, at whose indent it is written.
 	ended_foot []byte
 	// empty_value says the last thing written was an empty plain scalar, a
-	// key's value written as nothing: a comment after it reads back as the
-	// enclosing node's, not the key's.
+	// key's value written as nothing: the lines under it are its key's foot.
 	empty_value bool
 	// value_tail is the lines under the line of a mapping's value written
 	// as nothing, for the next event: its key's foot comment on reading.
