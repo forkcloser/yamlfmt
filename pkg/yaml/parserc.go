@@ -705,6 +705,11 @@ func yaml_parser_gather_end_comments(parser *yaml_parser_t, event *yaml_event_t)
 		// The empty line after it is between it and what follows.
 		apart := len(own) > 0 && yaml_parser_take_apart(parser, token.start_mark.line)
 
+		// The one under a marker with no comment on its line is taken
+		// whatever the marker: a first marker's is of no use, and stays
+		// for the whole stream otherwise.
+		bare := yaml_parser_take_line(&parser.marker_apart, token.start_mark.line)
+
 		if marker {
 			foot = yaml_parser_join_comment(pending, before, "\n")
 			line = own
@@ -723,6 +728,10 @@ func yaml_parser_gather_end_comments(parser *yaml_parser_t, event *yaml_event_t)
 			if len(own) > 0 ||
 				(yaml_holds_comment(line) || yaml_holds_comment(after)) && token.typ == yaml_DOCUMENT_END_TOKEN {
 				after = yaml_parser_join_comment(after, yaml_parser_marker_line(own, column), "\n")
+
+				// So is the one after a marker written with no comment on
+				// its line: under it, what follows would read as its own.
+				apart = apart || len(own) == 0 && bare
 			}
 
 			if apart {

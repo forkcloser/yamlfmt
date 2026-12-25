@@ -3795,6 +3795,8 @@ func yaml_parser_scan_block_comments(parser *yaml_parser_t, scan_mark yaml_mark_
 			parser.comments[queued].apart = true
 		case taken >= 0 && parser.line_comment_lines[taken] == marker.line:
 			parser.line_comment_apart = append(parser.line_comment_apart, marker.line)
+		default:
+			parser.marker_apart = append(parser.marker_apart, marker.line)
 		}
 	}
 

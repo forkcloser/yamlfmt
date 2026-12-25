@@ -620,8 +620,12 @@ type yaml_parser_t struct {
 	// are not retained: the two may be pending at once.
 	// under_marker are the lines of the end markers a comment starts
 	// under, on the next line, where empty lines are not retained.
+	// marker_apart are the lines of the end markers with no comment on
+	// their line that an empty line sets apart from the comments under
+	// them, where empty lines are not retained.
 	under_marker       []int
 	line_comment_apart []int
+	marker_apart       []int
 
 	// properties_apart are the lines of the last anchors and tags scanned
 	// that an empty line follows, with comments under it before the content,

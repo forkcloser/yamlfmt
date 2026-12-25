@@ -105,6 +105,15 @@ func TestContractCommentsAroundAnEndMarkerAreKept(t *testing.T) {
 		"t\n...\n# z2\n\n... # z3\n- a\n":               "t\n...\n# z2\n\n... # z3\n---\n- a\n",
 		"a\n... # z2\n\n# z3\n... # z4\n---\n":          "a\n... # z2\n\n# z3\n... # z4\n---\n",
 		"a\n... # z0\n\n# z1\nb\n":                      "a\n... # z0\n---\n# z1\nb\n",
+		// The empty line under a marker more with no comment on its line.
+		"0\n... #\n...\n\n#\n\n---\n":      "0\n... #\n...\n\n#\n\n---\n",
+		"0\n... #\n...\n\n#\n\n---":        "0\n... #\n...\n\n#\n\n---\n",
+		"0\n... #\n...\n\n#\n---\n":        "0\n... #\n...\n\n#\n---\n",
+		"0\n... #\n...\n...\n\n#\n\n---\n": "0\n... #\n...\n...\n\n#\n\n---\n",
+		"0\n... #\n...\n\n#\n\n---\n---\n": "0\n... #\n...\n\n#\n\n---\n---\n",
+		"0\n... #\n...\n\n#\n\n--- a\n":    "0\n... #\n...\n\n#\n---\na\n",
+		"0\n... #\n...\n#\n\n---\n":        "0\n... #\n...\n#\n---\n",
+		"0\n... #\n...\n\n---\n":           "0\n... #\n...\n---\n",
 	}
 
 	for input, want := range cases {
@@ -124,6 +133,8 @@ func TestContractCommentsAroundAnEndMarkerUnderEveryConfiguration(t *testing.T) 
 		"a: 1\n# foot\n... # end\n# after\n\n# far\n",
 		"- a\n... # end\n... # more\n---\nb: [1, 2]\n... # last\n",
 		"--- # start\n... # end\n",
+		"0\n... #\n...\n\n#\n\n---\n",
+		"0\n... # a\n...\n...\n\n# b\n\n---\n- c\n",
 	}
 
 	for name, config := range configurations() {
