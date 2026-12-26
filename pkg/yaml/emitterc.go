@@ -4262,7 +4262,14 @@ func yaml_emitter_write_folded_scalar(emitter *yaml_emitter_t, value []byte) boo
 				leading_spaces = is_blank(value, i)
 			}
 
-			if !breaks && is_space(value, i) && !is_space(value, i+1) && emitter.column > emitter.best_width {
+			// A line that starts with a blank is not folded by a reader: a
+			// break written inside it, or before a tab, which would start
+			// such a line, is a line break of the text. Where the lines
+			// are the value, one that ends with a blank is no line of a
+			// block scalar the next time it is read.
+			if !breaks && !leading_spaces && is_space(value, i) && i+1 < len(value) && !is_blank(value, i+1) &&
+				(!emitter.assume_folded_as_literal || !is_blank(value, i-1)) &&
+				emitter.column > emitter.best_width {
 				if !yaml_emitter_write_indent(emitter) {
 					return false
 				}
