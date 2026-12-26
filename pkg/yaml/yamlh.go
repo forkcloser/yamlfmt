@@ -1003,6 +1003,7 @@ type yaml_emitter_t struct {
 		value                 []byte              // The scalar value.
 		multiline             bool                // Does the scalar contain line breaks?
 		flow_plain_allowed    bool                // Can the scalar be expessed in the flow plain style?
+		flow_plain_but_colons bool                // Could it be, but for colons that the text goes on after?
 		block_plain_allowed   bool                // Can the scalar be expressed in the block plain style?
 		single_quoted_allowed bool                // Can the scalar be expressed in the single quoted style?
 		block_allowed         bool                // Can the scalar be expressed in the literal or folded styles?
