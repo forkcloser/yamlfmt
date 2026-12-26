@@ -2715,6 +2715,20 @@ func yaml_emitter_select_scalar_style(emitter *yaml_emitter_t, event *yaml_event
 			style = quoted
 		}
 
+		// With no quotes and no tag a scalar is what its text resolves to,
+		// and in quotes a string. One that is none stays as it is where
+		// only its colons ask for quotes, a timestamp in a flow collection,
+		// and takes its tag before the quotes anywhere else.
+		if style == quoted && no_tag && event.implicit {
+			if tag, _ := resolve("", string(emitter.scalar_data.value)); tag != strTag {
+				if emitter.flow_level > 0 && emitter.scalar_data.flow_plain_but_colons {
+					style = yaml_PLAIN_SCALAR_STYLE
+				} else if !yaml_emitter_analyze_tag(emitter, []byte(longTag(tag))) {
+					return false
+				}
+			}
+		}
+
 		if no_tag && !event.implicit {
 			style = quoted
 		}
@@ -3259,6 +3273,7 @@ func yaml_emitter_analyze_scalar(emitter *yaml_emitter_t, value []byte) bool {
 	var (
 		block_indicators   = false
 		flow_indicators    = false
+		flow_colons        = false
 		line_breaks        = false
 		special_characters = false
 		tab_characters     = false
@@ -3281,6 +3296,7 @@ func yaml_emitter_analyze_scalar(emitter *yaml_emitter_t, value []byte) bool {
 	if len(value) == 0 {
 		emitter.scalar_data.multiline = false
 		emitter.scalar_data.flow_plain_allowed = false
+		emitter.scalar_data.flow_plain_but_colons = false
 		emitter.scalar_data.block_plain_allowed = true
 		emitter.scalar_data.single_quoted_allowed = true
 		emitter.scalar_data.block_allowed = false
@@ -3322,10 +3338,18 @@ func yaml_emitter_analyze_scalar(emitter *yaml_emitter_t, value []byte) bool {
 			case ',', '?', '[', ']', '{', '}':
 				flow_indicators = true
 			case ':':
-				flow_indicators = true
-
 				if followed_by_whitespace {
+					flow_indicators = true
 					block_indicators = true
+
+					break
+				}
+
+				switch value[i+w] {
+				case ',', '[', ']', '{', '}':
+					flow_indicators = true
+				default:
+					flow_colons = true
 				}
 			case '#':
 				if preceded_by_whitespace {
@@ -3419,6 +3443,14 @@ func yaml_emitter_analyze_scalar(emitter *yaml_emitter_t, value []byte) bool {
 	}
 
 	if flow_indicators {
+		emitter.scalar_data.flow_plain_allowed = false
+	}
+
+	// A colon that the text goes on after is no indicator in a flow
+	// collection either, and is written in quotes there all the same, as
+	// libyaml does for the readers that take it for one.
+	emitter.scalar_data.flow_plain_but_colons = flow_colons && emitter.scalar_data.flow_plain_allowed
+	if flow_colons {
 		emitter.scalar_data.flow_plain_allowed = false
 	}
 
