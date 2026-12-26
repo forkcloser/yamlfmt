@@ -25,6 +25,7 @@ Fork of https://github.com/google/yamlfmt (`main`).
 | `line_ending` defaults to `lf` on every platform | https://github.com/forkcloser/yamlfmt/pull/5 |
 | Retaining line breaks leaves block scalars' blank lines alone | https://github.com/forkcloser/yamlfmt/pull/21 |
 | The emitter keeps a folded scalar's more-indented line as it is | https://github.com/forkcloser/yamlfmt/pull/25 |
+| `max_line_length` (`Encoder.SetWidth`) breaks no line of a folded scalar that starts with a blank, none before a tab, and, where a folded scalar is read as its lines, none inside a run of blanks; go-yaml v3 has the condition this replaces and no line width to meet it, and go.yaml.in/yaml/v4 v4.0.0 breaks neither of the first two | https://github.com/forkcloser/yamlfmt/pull/422 |
 | Retaining line breaks leaves quoted and plain multi-line scalars alone | https://github.com/forkcloser/yamlfmt/pull/26 |
 | Retaining line breaks keeps an input's missing final newline | https://github.com/forkcloser/yamlfmt/pull/27 |
 | Retaining line breaks keeps a block scalar's trailing lines of spaces | https://github.com/forkcloser/yamlfmt/pull/28 |
