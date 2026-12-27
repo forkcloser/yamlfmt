@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf16"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // inUTF16 is text in UTF-16 of the byte order given, after its mark.
@@ -41,7 +43,7 @@ func encodings(text string) map[string][]byte {
 func TestContractAnEncodedFileIsFormattedAsItsText(t *testing.T) {
 	t.Parallel()
 
-	texts := slices.Collect(maps.Values(corpus()))
+	texts := slices.Collect(maps.Values(judge.Shapes()))
 	texts = append(texts,
 		"",
 		"\n",

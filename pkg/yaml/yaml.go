@@ -428,6 +428,28 @@ func (e *Encoder) SetPreserveCommentIndents(preserve bool) {
 	yaml_emitter_set_preserve_comment_indents(&e.encoder.emitter, preserve)
 }
 
+// SetExpandFlow sets whether a flow collection that holds anything is
+// written over lines: each entry on a line of its own, a comma after the
+// last one too, and the closing bracket on the line after it. A sequence
+// whose items are all collections, none with a comment before or after it,
+// is written against them instead: its brackets on the lines of theirs,
+// and its items with no line or indent of their own.
+func (e *Encoder) SetExpandFlow(expand bool) {
+	yaml_emitter_set_expand_flow(&e.encoder.emitter, expand)
+}
+
+// SetSplitQuotedLines sets whether a double-quoted scalar that holds line
+// feeds is written over lines: each line of the text on one of its own,
+// ended by its escaped line feed, under the opening quote and over the
+// closing one, and with no break at the width inside a line. A key that
+// holds a line break, whatever its style, is written in double quotes on
+// one line, where it is otherwise written after a question mark; a key of
+// more than 128 bytes is written after one whatever is set, and over lines
+// as a value is.
+func (e *Encoder) SetSplitQuotedLines(split bool) {
+	yaml_emitter_set_split_quoted(&e.encoder.emitter, split)
+}
+
 // SetQuoteStyle sets the quotes of a scalar that cannot be written in the
 // style it has: SingleQuotedStyle, where single quotes can hold the value,
 // or DoubleQuotedStyle. With any other style, a scalar that had no quotes

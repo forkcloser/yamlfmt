@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // flowClosingLines are flow collections in a block one, with a comment or
@@ -159,8 +161,8 @@ func TestContractFlowLinesStandPastWhatHoldsThem(t *testing.T) {
 				}
 
 				// The oracle refuses a collection as a key.
-				if before, refused := decode([]byte(in)); refused == nil {
-					after, unread := decode(out)
+				if before, refused := judge.Decode([]byte(in)); refused == nil {
+					after, unread := judge.Decode(out)
 					if unread != nil {
 						t.Errorf("%q was written as %q, which does not parse: %v", in, out, unread)
 					} else if !reflect.DeepEqual(before, after) {

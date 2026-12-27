@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/forkcloser/yamlfmt/internal/judge"
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
 
@@ -62,7 +63,7 @@ func TestContractATagWithANumberSignIsFormatted(t *testing.T) {
 				t.Errorf("written %q, with the tags %q, want %q", out, got, want)
 			}
 
-			if _, refusal := decode(out); refusal != nil {
+			if _, refusal := judge.Decode(out); refusal != nil {
 				t.Errorf("written %q, which the oracle refuses: %v", out, refusal)
 			}
 

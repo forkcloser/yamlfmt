@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/forkcloser/yamlfmt/internal/judge"
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
 
@@ -73,7 +74,7 @@ func TestContractRetainLineBreaksKeepsTheFinalLineBreak(t *testing.T) {
 
 			for _, document := range documents {
 				for _, input := range []string{document, strings.ReplaceAll(document, "\n", "\r\n")} {
-					meant, err := decode([]byte(input))
+					meant, err := judge.Decode([]byte(input))
 					if err != nil {
 						t.Fatalf("%q: %v", input, err)
 					}
@@ -83,7 +84,7 @@ func TestContractRetainLineBreaksKeepsTheFinalLineBreak(t *testing.T) {
 						t.Fatalf("%s, %s: %q: %v", option, ending, input, err)
 					}
 
-					if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
+					if read, err := judge.Decode(out); err != nil || !reflect.DeepEqual(read, meant) {
 						t.Errorf("%s, %s: %q was written as %q, which reads back as %#v (%v), want %#v",
 							option, ending, input, out, read, err, meant)
 					}
@@ -120,7 +121,7 @@ func TestContractRetainLineBreaksSingleKeepsOneEmptyLineOfAGroup(t *testing.T) {
 		"x: 1\n\n? # c1\n\n  # c2\n  y # c3\n",
 		"[!!str # c1\n\n  &y # c2\n\n\n  v\n]\n",
 	} {
-		meant, err := decode([]byte(document))
+		meant, err := judge.Decode([]byte(document))
 		if err != nil {
 			t.Fatalf("%q: %v", document, err)
 		}
@@ -134,7 +135,7 @@ func TestContractRetainLineBreaksSingleKeepsOneEmptyLineOfAGroup(t *testing.T) {
 			t.Errorf("%q was written as %q, with two empty lines in a row", document, out)
 		}
 
-		if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
+		if read, err := judge.Decode(out); err != nil || !reflect.DeepEqual(read, meant) {
 			t.Errorf("%q was written as %q, which reads back as %#v (%v), want %#v", document, out, read, err, meant)
 		}
 	}
@@ -401,12 +402,12 @@ func sameDocuments(t *testing.T, name, in string, out []byte) {
 		t.Errorf("%s: %q was written as %q, which reads back as\n%s\nwant\n%s", name, in, out, after, before)
 	}
 
-	meant, err := decode([]byte(in))
+	meant, err := judge.Decode([]byte(in))
 	if err != nil {
 		return
 	}
 
-	if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
+	if read, err := judge.Decode(out); err != nil || !reflect.DeepEqual(read, meant) {
 		t.Errorf("%s: %q was written as %q, which reads back as %#v (%v), want %#v", name, in, out, read, err, meant)
 	}
 }
@@ -473,7 +474,7 @@ func TestContractRetainLineBreaksWritesNoEmptyLineOfItsOwn(t *testing.T) {
 
 	var inputs []string
 
-	for _, document := range corpus() {
+	for _, document := range judge.Shapes() {
 		lines := strings.SplitAfter(document, "\n")
 		inputs = append(inputs, document, strings.Join(lines, "\n"))
 
@@ -492,7 +493,7 @@ func TestContractRetainLineBreaksWritesNoEmptyLineOfItsOwn(t *testing.T) {
 			if err != nil {
 				// A line of tabs among the lines of a block scalar, or
 				// right after them, is no YAML: the oracle refuses it too.
-				if _, refused := decode([]byte(in)); refused == nil {
+				if _, refused := judge.Decode([]byte(in)); refused == nil {
 					t.Errorf("%s: %q: %v", option, in, err)
 				}
 

@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // TestContractABareDocumentFollowsAnEndMarker: after a document end marker
@@ -156,7 +158,7 @@ func TestContractAnEndMarkerWithNoDocumentIsText(t *testing.T) {
 			t.Errorf("%q was written as %q (%v), want it as it is", input, out, err)
 		}
 
-		if docs, err := decode([]byte(input)); err != nil || len(docs) != 0 {
+		if docs, err := judge.Decode([]byte(input)); err != nil || len(docs) != 0 {
 			t.Fatalf("%q: the oracle reads %#v (%v), want no document", input, docs, err)
 		}
 	}
@@ -184,7 +186,7 @@ func TestContractADocumentAfterNoMarkerIsRefused(t *testing.T) {
 			t.Errorf("%q was written as %q (%v), want an error with %q", input, out, err, want)
 		}
 
-		if _, err := decode([]byte(input)); err == nil {
+		if _, err := judge.Decode([]byte(input)); err == nil {
 			t.Errorf("%q: the oracle reads it", input)
 		}
 	}

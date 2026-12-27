@@ -15,6 +15,7 @@ import (
 	"github.com/forkcloser/yamlfmt"
 	"github.com/forkcloser/yamlfmt/formatters/basic"
 	"github.com/forkcloser/yamlfmt/formatters/kyaml"
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // options is every option of the basic formatter, and one it does not have.
@@ -179,7 +180,7 @@ func TestContractLineCommentStaysAComment(t *testing.T) {
 			t.Fatalf("pad_line_comments 1: %q: %v", input, err)
 		}
 
-		meant, err := decode([]byte(input))
+		meant, err := judge.Decode([]byte(input))
 		if err != nil {
 			t.Fatalf("%q: %v", input, err)
 		}
@@ -200,7 +201,7 @@ func TestContractLineCommentStaysAComment(t *testing.T) {
 				)
 			}
 
-			if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
+			if read, err := judge.Decode(out); err != nil || !reflect.DeepEqual(read, meant) {
 				t.Errorf("pad_line_comments %d: %q reads back as %v (%v), want %v", pad, input, read, err, meant)
 			}
 		}
@@ -211,7 +212,7 @@ func TestContractLineCommentStaysAComment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	read, err := decode(out)
+	read, err := judge.Decode(out)
 	if err != nil {
 		t.Fatal(err)
 	}

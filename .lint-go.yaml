@@ -72,6 +72,15 @@ golangci:
           linters:
             - forbidigo
           text: go\.farcloser\.world/xos
+        # internal/judge is the judgment the tests of the formatters make of
+        # what they write, in no test file since more than one package's
+        # tests make it: it is exempt from what a test file is.
+        - path: ^internal/judge/
+          linters:
+            - gocognit
+            - varnamelen
+            - wrapcheck
+            - mnd
         # The vendored go-yaml's tests exercise its legacy bare struct tags
         # (`",inline"`, `"a,flow"`) on purpose; tagalign cannot parse them, so
         # there is nothing to align.
@@ -249,10 +258,6 @@ golangci:
           linters: # 9 findings
             - revive # 8
             - modernize # 1
-        - path: ^formatters/kyaml/formatter\.go$
-          linters: # 10 findings
-            - revive # 9
-            - wrapcheck # 1
         - path: ^formatters/kyaml/formatter_test\.go$
           linters: # 2 findings
             - paralleltest # 2
@@ -520,15 +525,15 @@ golangci:
           main:
             allow:
               # What the formatter is built on: doublestar matches the include
-              # and exclude globs, kyaml is the kyaml formatter, yaml/v3 is
-              # the parser kyaml reads with, which the kyaml formatter reads
-              # the aliases with before kyaml copies them, and go-cmp computes
-              # the diffs the dry run and lint print and the golden-file
-              # helpers compare with.
+              # and exclude globs, and go-cmp computes the diffs the dry run
+              # and lint print and the golden-file helpers compare with.
               - github.com/bmatcuk/doublestar/v4
-              - sigs.k8s.io/yaml/kyaml
-              - go.yaml.in/yaml/v3
               - github.com/google/go-cmp/cmp
+              # The parser the tests judge the formatters against, in
+              # internal/judge, which is no test file since the tests of
+              # more than one package use it. Nothing the command is built
+              # from reads with it.
+              - go.yaml.in/yaml/v4
               # The files the formatter opens, through the one way this
               # organization opens files.
               - go.farcloser.world/xos

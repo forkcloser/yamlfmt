@@ -203,6 +203,16 @@ func yaml_emitter_set_indentless_block_sequence(emitter *yaml_emitter_t, indentl
 	emitter.indentless_block_sequence = indentless_block_sequence
 }
 
+// Set expand flow.
+func yaml_emitter_set_expand_flow(emitter *yaml_emitter_t, expand_flow bool) {
+	emitter.expand_flow = expand_flow
+}
+
+// Set split quoted.
+func yaml_emitter_set_split_quoted(emitter *yaml_emitter_t, split_quoted bool) {
+	emitter.split_quoted = split_quoted
+}
+
 // Set pad line comments.
 func yaml_emitter_set_pad_line_comments(emitter *yaml_emitter_t, pad_line_comments int) {
 	// A comment needs a blank before it: with no padding it is written

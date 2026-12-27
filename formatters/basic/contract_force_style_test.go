@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"reflect"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // forced formats each document with the option set and holds the result to
@@ -25,7 +27,7 @@ func forcedBy(t *testing.T, config map[string]any, documents map[string]string) 
 	f := formatter(t, config)
 
 	for input, want := range documents {
-		meant, err := decode([]byte(input))
+		meant, err := judge.Decode([]byte(input))
 		if err != nil {
 			t.Fatalf("%q: %v", input, err)
 		}
@@ -39,7 +41,7 @@ func forcedBy(t *testing.T, config map[string]any, documents map[string]string) 
 			t.Errorf("%v: %q was written as %q, not %q", config, input, out, want)
 		}
 
-		read, err := decode(out)
+		read, err := judge.Decode(out)
 		if err != nil {
 			t.Errorf("%v: %q was written as %q, which does not parse: %v", config, input, out, err)
 

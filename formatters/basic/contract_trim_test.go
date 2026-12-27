@@ -6,6 +6,8 @@ import (
 	"maps"
 	"reflect"
 	"testing"
+
+	"github.com/forkcloser/yamlfmt/internal/judge"
 )
 
 // TestContractTrimLeavesScalarsAlone: trim_trailing_whitespace never changes
@@ -42,7 +44,7 @@ func TestContractTrimLeavesScalarsAlone(t *testing.T) {
 	f := formatter(t, map[string]any{"trim_trailing_whitespace": true})
 
 	for _, input := range append(unchanged, content...) {
-		meant, err := decode([]byte(input))
+		meant, err := judge.Decode([]byte(input))
 		if err != nil {
 			t.Fatalf("%q: %v", input, err)
 		}
@@ -52,7 +54,7 @@ func TestContractTrimLeavesScalarsAlone(t *testing.T) {
 			t.Fatalf("%q: %v", input, err)
 		}
 
-		if read, err := decode(out); err != nil || !reflect.DeepEqual(read, meant) {
+		if read, err := judge.Decode(out); err != nil || !reflect.DeepEqual(read, meant) {
 			t.Errorf("%q was written as %q, which reads back as %#v (%v), want %#v", input, out, read, err, meant)
 		}
 	}
