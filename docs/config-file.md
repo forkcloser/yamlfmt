@@ -127,11 +127,19 @@ The `kyaml` formatter reads any YAML file and writes it in the [KYAML style](htt
 * every mapping and every sequence is written in flow style, with each entry on a line of its own, indented by two, and a comma after the last one too; an empty one is `{}` or `[]`;
 * a sequence whose items are all mappings or sequences is written against them (`[{`, `}, {`, `}]`), unless an item has a comment before or after it;
 * every string is written in double quotes, and one that holds a line feed with each of its lines on a line of its own;
-* a key that is a string is written with no quotes when it starts with an ASCII letter or an underscore, is made of ASCII letters, digits and underscores, with dashes, dots and slashes between them, and spells no boolean, null or number to any YAML reader, in any letter case and with or without its underscores (`no`, `on`, `y`, `True`, `nulL`, `inf`, `_10`, `1a`, `2001-02-30`, `café` are quoted).
+* a key that is a string is written with no quotes when it is made of letters and numbers of any script and underscores, with dashes, dots and slashes between them, and spells no boolean, null, number or date, in any letter case and with or without its underscores (`1a`, `10-config`, `café` have none; `no`, `on`, `y`, `True`, `nulL`, `inf`, `_10`, `2001-12-14` are quoted).
 
 The style changes how a document is written, and nothing of what it holds. A scalar that is no string is written as it is: a number, a boolean, a null, a date, as a value or as a key. Comments, anchors and aliases, tags, merge keys (`<<`) and keys that are sequences or mappings are kept, and no document the basic formatter reads is refused. A file that holds no document, such as one of comments only, is left as it is, but for its line endings.
 
 The Kubernetes encoder of KYAML writes a document as JSON holds it: it copies what an alias names, turns a date and a key that is no string into strings, and drops tags. This formatter does none of that, so that what it writes reads back as what it read.
+
+It writes a key with or without quotes as that encoder does, and quotes these besides, which the encoder leaves with none and a YAML reader takes for something other than a string, or fails on:
+
+* a number too large for 64 bits (`0xFFFFFFFFFFFFFFFFF`, `1e999`);
+* a boolean word spelled with a letter that folds to an ASCII one (`yeſ`, `oﬀ`);
+* `0b` or `0o` before a signed number (`0b-1`), which this formatter's own reader takes for a number;
+* `0x` or `0b` before underscores alone (`0x_`), and the shape of a date the calendar does not have (`2001-02-30`), on both of which PyYAML fails;
+* 29 February of a year that is a leap year by the Julian calendar alone (`1500-2-29`), a date to Ruby.
 
 It takes none of the [Basic Formatter config options](#configuration), and `yamlfmt` fails if you give it one. `line_ending` alone is its own too: the file is written with it, or with the global `line_ending` where it is not set.
 
