@@ -94,9 +94,13 @@ func TestContractKYAMLQuotesStrings(t *testing.T) {
 			"---", "{", "  a: 12,", "  b: 1.5,", "  c: 0x1f,", "  d: true,", "  e: null,", "  g: ~,", "  h: null,",
 			"  i: 2001-12-14,", "}",
 		),
-		"it's\n":              lines("---", "\"it's\""),
-		"- say \"hi\"\n":      lines("---", "[", "  \"say \\\"hi\\\"\",", "]"),
-		"a: \"tab\\there\"\n": lines("---", "{", "  a: \"tab\\there\",", "}"),
+		// A sign after the prefix of a base makes no number, as a value or
+		// as a key.
+		"a: 0b-1\nb: 0o+7\nc: -0b1\n":  lines("---", "{", "  a: \"0b-1\",", "  b: \"0o+7\",", "  c: -0b1,", "}"),
+		"0b-1: 1\n_0b-1: 2\n-0b1: 3\n": lines("---", "{", "  \"0b-1\": 1,", "  _0b-1: 2,", "  -0b1: 3,", "}"),
+		"it's\n":                       lines("---", "\"it's\""),
+		"- say \"hi\"\n":               lines("---", "[", "  \"say \\\"hi\\\"\",", "]"),
+		"a: \"tab\\there\"\n":          lines("---", "{", "  a: \"tab\\there\",", "}"),
 	} {
 		writtenTwice(t, in, want)
 	}

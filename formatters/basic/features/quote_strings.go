@@ -72,7 +72,7 @@ func bare(key string) bool {
 	// wherever they stand.
 	plain := strings.ReplaceAll(key, "_", "")
 
-	return !number(plain) && !radixAlone(key, plain) && !dated(key)
+	return !number(plain) && !radixAlone(key, plain) && !signedRadix(key, plain) && !dated(key)
 }
 
 // number reports the spelling of a number, of any size: one too large for
@@ -100,6 +100,34 @@ func number(text string) bool {
 // its shape to a reader of YAML 1.1, which then fails on it.
 func radixAlone(key, plain string) bool {
 	return (plain == "0x" || plain == "0b") && key != plain && strings.HasPrefix(key, plain)
+}
+
+// signedRadix reports 0b or 0o before a number with its sign: a reader
+// built on go-yaml v3 reads what follows the prefix on its own, sign
+// included, and takes the whole for that number. It looks no further at a
+// key an underscore starts.
+func signedRadix(key, plain string) bool {
+	const (
+		binary = 2
+		octal  = 8
+	)
+
+	if !strings.HasPrefix(key, "0") {
+		return false
+	}
+
+	return numberAfter(plain, "0b", binary) || numberAfter(plain, "0o", octal)
+}
+
+func numberAfter(plain, prefix string, base int) bool {
+	rest, found := strings.CutPrefix(plain, prefix)
+	if !found {
+		return false
+	}
+
+	_, err := strconv.ParseInt(rest, base, 64)
+
+	return err == nil
 }
 
 // dated reports a date to a reader with another calendar than this
