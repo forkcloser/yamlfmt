@@ -2,8 +2,11 @@ package features
 
 import (
 	"errors"
+	"math/big"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/forkcloser/yamlfmt/pkg/yaml"
 )
@@ -11,8 +14,8 @@ import (
 const stringTag = "!!str"
 
 // QuoteStrings has every string under the node written in double quotes,
-// but a mapping's key that no reader takes for anything else, which is
-// written with none. A scalar that is no string keeps its spelling: quotes
+// but a mapping's key that the KYAML style leaves bare, which is written
+// with none. A scalar that is no string keeps its spelling: quotes
 // would make it one.
 func QuoteStrings(n yaml.Node) error {
 	quoteUnder(&n, false)
@@ -35,11 +38,10 @@ func quoteUnder(node *yaml.Node, key bool) {
 	}
 }
 
-// bare reports a key that is a string to every reader with no quotes: an
-// ASCII letter or an underscore, then ASCII letters, digits and
-// underscores, with dashes, dots and slashes between them, that spell no
-// boolean, no null and no number, in YAML 1.2, in YAML 1.1, or to a reader
-// that asks its language's own parsers.
+// bare reports a key written with no quotes: one the Kubernetes encoder
+// of KYAML writes so, but for those a reader takes for a boolean, a null, a
+// number or a date, which that encoder misses when the spelling is none to
+// Go's own parsers.
 func bare(key string) bool {
 	if !bareShape(key) {
 		return false
@@ -50,10 +52,16 @@ func bare(key string) bool {
 		return false
 	}
 
-	// A reader of YAML 1.1 takes these in any letter case.
-	switch strings.ToLower(key) {
-	case "y", "n", "yes", "no", "on", "off", "true", "false", "null":
-		return false
+	// A reader of YAML 1.1 takes these in any letter case, and one that
+	// folds case as Unicode does takes a long s for an s, which EqualFold
+	// knows, and the ligature of two f for them, which it does not: no
+	// other character folds to letters that follow each other in a word
+	// of these.
+	folded := strings.ReplaceAll(key, "\ufb00", "ff")
+	for _, word := range [...]string{"y", "n", "yes", "no", "on", "off", "true", "false", "null"} {
+		if strings.EqualFold(folded, word) {
+			return false
+		}
 	}
 
 	if _, err := strconv.ParseBool(key); err == nil {
@@ -62,33 +70,94 @@ func bare(key string) bool {
 
 	// A reader of YAML 1.1 reads a number with its underscores taken out,
 	// wherever they stand.
-	return !number(strings.ReplaceAll(key, "_", ""))
+	plain := strings.ReplaceAll(key, "_", "")
+
+	return !number(plain) && !radixAlone(key, plain) && !dated(key)
 }
 
 // number reports the spelling of a number, of any size: one too large for
 // this language's types is a number to a reader with larger ones.
 func number(text string) bool {
-	if _, err := strconv.ParseInt(text, 0, 64); err == nil || errors.Is(err, strconv.ErrRange) {
+	_, err := strconv.ParseInt(text, 0, 64)
+	if err == nil {
 		return true
 	}
 
-	_, err := strconv.ParseFloat(text, 64)
+	// The range error comes at the digit that passes 64 bits, whatever
+	// follows it.
+	if errors.Is(err, strconv.ErrRange) {
+		if _, whole := new(big.Int).SetString(text, 0); whole {
+			return true
+		}
+	}
+
+	_, err = strconv.ParseFloat(text, 64)
 
 	return err == nil || errors.Is(err, strconv.ErrRange)
 }
 
-// bareShape keeps to ASCII: what a reader makes of the other letters and
-// digits, which fold and count in more ways than one, is not known of
-// every reader. And it starts with no digit: every reader has its own
-// spellings of a number and of a date, each of which starts with one, a
-// sign or a dot, and some fail on what has the shape of one and is none.
-func bareShape(key string) bool {
-	if key == "" || !bareEdge(key[0]) || '0' <= key[0] && key[0] <= '9' || !bareEdge(key[len(key)-1]) {
+// radixAlone reports 0x or 0b followed by underscores alone: a number by
+// its shape to a reader of YAML 1.1, which then fails on it.
+func radixAlone(key, plain string) bool {
+	return (plain == "0x" || plain == "0b") && key != plain && strings.HasPrefix(key, plain)
+}
+
+// dated reports a date to a reader with another calendar than this
+// package's, which the reading above does not see. Four digits, two and
+// two: a reader of YAML 1.1 takes the shape for a date and fails on one
+// the calendar does not have. And 29 February of a year that is a leap
+// year by the Julian calendar alone: a date to a reader that counts the
+// years before the Gregorian one as they were counted.
+func dated(key string) bool {
+	const (
+		yearDigits = 4
+		gregorian  = 1582
+		leap       = 4
+	)
+
+	year, rest, found := strings.Cut(key, "-")
+	month, day, also := strings.Cut(rest, "-")
+
+	if !found || !also || len(year) != yearDigits || !digits(year) || !digits(month) || !digits(day) {
 		return false
 	}
 
-	for i := range len(key) {
-		if c := key[i]; !bareEdge(c) && c != '-' && c != '.' && c != '/' {
+	if len(month) == len("02") && len(day) == len("29") {
+		return true
+	}
+
+	count, _ := strconv.Atoi(year)
+
+	return count < gregorian && count%leap == 0 && month == "2" && day == "29"
+}
+
+func digits(text string) bool {
+	for i := range len(text) {
+		if text[i] < '0' || '9' < text[i] {
+			return false
+		}
+	}
+
+	return text != ""
+}
+
+// bareShape is the shape the Kubernetes encoder leaves with no quotes:
+// letters and numbers of any script and underscores, with dashes, dots and
+// slashes between them.
+func bareShape(key string) bool {
+	if key == "" {
+		return false
+	}
+
+	first, _ := utf8.DecodeRuneInString(key)
+	last, _ := utf8.DecodeLastRuneInString(key)
+
+	if !bareEdge(first) || !bareEdge(last) {
+		return false
+	}
+
+	for _, r := range key {
+		if !bareEdge(r) && r != '-' && r != '.' && r != '/' {
 			return false
 		}
 	}
@@ -96,6 +165,6 @@ func bareShape(key string) bool {
 	return true
 }
 
-func bareEdge(c byte) bool {
-	return c == '_' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9'
+func bareEdge(r rune) bool {
+	return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r)
 }

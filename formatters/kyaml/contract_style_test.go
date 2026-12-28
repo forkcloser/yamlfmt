@@ -103,17 +103,19 @@ func TestContractKYAMLQuotesStrings(t *testing.T) {
 }
 
 // TestContractKYAMLWritesAKeyWithoutQuotesWhenItNeedsNone: a key that is a
-// string is written without quotes when it starts with an ASCII letter or
-// an underscore, is made of ASCII letters, digits and underscores, with
-// dashes, dots and slashes between them, and spells nothing else to any
-// reader: no boolean, no null, no number, in YAML 1.2 or 1.1. Any other is
-// in double quotes. A key that is no string is written as it is.
+// string is written without quotes when it is made of letters and numbers
+// of any script and underscores, with dashes, dots and slashes between
+// them, and spells nothing else to a reader: no boolean, no null, no
+// number, no date. Any other is in double quotes. A key that is no string
+// is written as it is.
 func TestContractKYAMLWritesAKeyWithoutQuotesWhenItNeedsNone(t *testing.T) {
 	t.Parallel()
 
 	for _, key := range []string{
 		"a", "apiVersion", "pod-template-hash", "x_y", "_a", "__", "a.b", "app.kubernetes.io/name", "a1",
-		"v1.1.1", "nulls", "truey", "A", "x_1",
+		"v1.1.1", "nulls", "truey", "A", "x_1", "1a", "1-1", "1.1.1", "10-config", "0xg", "1e",
+		"20261228010937123456-backup",
+		"caf\u00e9", "\u0661\u0662\u0663",
 	} {
 		writtenTwice(t, "\""+key+"\": 1\n", lines("---", "{", "  "+key+": 1,", "}"))
 	}
@@ -123,7 +125,7 @@ func TestContractKYAMLWritesAKeyWithoutQuotesWhenItNeedsNone(t *testing.T) {
 		"yes", "No", "ON", "off", "y", "N", "t", "F", "true", "False", "null", "Null", "~", "nan", ".inf", "Inf",
 		"1", "01", "-1", "1.5", "1e3", "0x1f", "0o7", "0b1", "1_000", "2001-12-14", "<<",
 		"truE", "tRue", "falsE", "FALSe", "nulL", "NuLL", "yEs", "oFF", "_10", "in_f", "1e309", "0xFFFFFFFFFFFFFFFFF",
-		"caf\u00e9", "fal\u017fe", "\u0661\u0662\u0663", "1a", "1-1", "1.1.1", "0xg", "1e", "0x_", "2001-02-30",
+		"fal\u017fe", "o\ufb00", "0x_", "2001-02-30", "0b-1", "1500-2-29",
 	} {
 		writtenTwice(t, "\""+key+"\": 1\n", lines("---", "{", "  \""+key+"\": 1,", "}"))
 	}
