@@ -3,7 +3,7 @@ module github.com/forkcloser/yamlfmt
 go 1.27.0
 
 require (
-	github.com/bmatcuk/doublestar/v4 v4.10.7
+	github.com/bmatcuk/doublestar/v4 v4.10.9
 	github.com/google/go-cmp v0.7.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	go.farcloser.world/xos v1.0.0-rc.3
