@@ -137,7 +137,7 @@ It writes a key with or without quotes as that encoder does, and quotes these be
 
 * a number too large for 64 bits (`0xFFFFFFFFFFFFFFFFF`, `1e999`);
 * a boolean word spelled with a letter that folds to an ASCII one (`yeſ`, `oﬀ`);
-* `0b` or `0o` before a signed number (`0b-1`), which this formatter's own reader takes for a number;
+* `0b` or `0o` before a signed number (`0b-1`), which a reader built on go-yaml v3 takes for a number;
 * `0x` or `0b` before underscores alone (`0x_`), and the shape of a date the calendar does not have (`2001-02-30`), on both of which PyYAML fails;
 * 29 February of a year that is a leap year by the Julian calendar alone (`1500-2-29`), a date to Ruby.
 

@@ -78,7 +78,7 @@ func TestContractQuoteStringsQuotesEveryString(t *testing.T) {
 // boolean, no null, no number and no date. Past what the Kubernetes encoder
 // quotes, so is a key that a reader of YAML takes for one of those: a
 // boolean word under Unicode's case folding, a number too large for 64
-// bits, a number of this package's reader alone, 0x or 0b before
+// bits, 0b or 0o before a signed number, 0x or 0b before
 // underscores alone, the shape of a date that is none, and 29 February of
 // a year that the Julian calendar alone has it in.
 func TestContractQuoteStringsLeavesAKeyBareAsTheKubernetesEncoderDoes(t *testing.T) {
@@ -89,6 +89,7 @@ func TestContractQuoteStringsLeavesAKeyBareAsTheKubernetesEncoderDoes(t *testing
 		"nulls", "truey", "x_1", "e1", "inff",
 		"1a", "1-1", "1.1.1", "10-config", "8080-tcp", "0xg", "1e", "0x", "0b", "0_x", "_0x", "2001-02-30a", "2001-2-30", "1700-2-29", "1501-2-29", "1500-2-2a",
 		"99999999999999999999a", "0xFFFFFFFFFFFFFFFFFg", "20261228010937123456-backup", "1e999a",
+		"0b-2", "0o-8", "0x-1", "0B-1", "_0b-1", "_0o-7", "_0b-_1",
 		"caf\u00e9", "\u65e5\u672c", "\u0661\u0662\u0663", "\uff11\uff12\uff13", "\u00b2", "k\u017f", "\uff4eull",
 	} {
 		if out := restyled(t, features.QuoteStrings, "'"+key+"': 1\n"); out != key+": 1\n" {
@@ -101,7 +102,7 @@ func TestContractQuoteStringsLeavesAKeyBareAsTheKubernetesEncoderDoes(t *testing
 		"y", "Y", "n", "yes", "No", "ON", "off", "t", "F", "T", "f", "true", "False", "TRUE", "null", "Null", "~",
 		"nan", "NaN", "inf", "Infinity", ".inf", "1", "01", "-1", "+1", "1.5", "1e3", "0x1f", "0o7", "0b1", "1_000",
 		"2001-12-14", "<<", "TrUe", "truE", "tRUE", "falsE", "fAlse", "FALSe", "nulL", "NuLL", "nUll", "yEs", "oN", "oFF",
-		"fal\u017fe", "Ye\u017f", "o\ufb00", "a\u0301", "0x_", "0b__", "2001-02-30", "0000-00-00", "2001-02-3", "0b-1", "0o-7",
+		"fal\u017fe", "Ye\u017f", "o\ufb00", "a\u0301", "0x_", "0b__", "2001-02-30", "0000-00-00", "2001-02-3", "0b-1", "0o-7", "0b-_1", "0o-0", "0_b-1",
 		"1500-2-29", "0100-2-29", "1500-02-29", "99999999999999999999.5",
 		"_10", "1__0", "10_", "in_f", "_nan", "0x_ff", "1e309", "1__0e999", "0x1p9999", "99999999999999999999",
 		"0xFFFFFFFFFFFFFFFFF", "0XFFFF__FFFFFFFFFFFFFF", "0o7777777777777777777777", "0b" + strings.Repeat("1", 65),

@@ -384,6 +384,37 @@ func isOldBool(s string) (result bool) {
 	}
 }
 
+// isSignedRadix reports 0b or 0o before a number with its sign: a string to
+// this package, and marshalled in quotes because a reader built on go-yaml v3
+// reads what follows the prefix on its own, sign included, and takes the whole
+// for that number. That reader looks no further at a scalar an underscore
+// starts.
+func isSignedRadix(s string) bool {
+	const (
+		binary = 2
+		octal  = 8
+	)
+
+	if !strings.HasPrefix(s, "0") {
+		return false
+	}
+
+	plain := strings.ReplaceAll(s, "_", "")
+
+	return isNumberAfter(plain, "0b", binary) || isNumberAfter(plain, "0o", octal)
+}
+
+func isNumberAfter(plain, prefix string, base int) bool {
+	rest, found := strings.CutPrefix(plain, prefix)
+	if !found {
+		return false
+	}
+
+	_, err := strconv.ParseInt(rest, base, 64)
+
+	return err == nil
+}
+
 func (e *encoder) stringv(tag string, in reflect.Value) {
 	var style yaml_scalar_style_t
 
@@ -408,7 +439,7 @@ func (e *encoder) stringv(tag string, in reflect.Value) {
 		// tag when encoded unquoted. If it doesn't,
 		// there's no need to quote it.
 		rtag, _ := resolve("", s)
-		canUsePlain = rtag == strTag && !(isBase60Float(s) || isOldBool(s))
+		canUsePlain = rtag == strTag && !(isBase60Float(s) || isOldBool(s) || isSignedRadix(s))
 	}
 	// Note: it's possible for user code to emit invalid YAML
 	// if they explicitly specify a tag and a string containing
